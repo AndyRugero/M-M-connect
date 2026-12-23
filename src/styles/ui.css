@@ -63,18 +63,20 @@
   background: #2ea86f;
 }
 
-/* Featured Important Notice Card with rich app-matching brand background */
+/* Featured Important Notice Card — M&M Catering terracotta (#B8553A) on deep dark background */
 .card--notice-brand {
-  background: linear-gradient(140deg, #1d3c47 0%, #26505e 58%, #1e4d47 100%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(140deg, #1b1211 0%, #3a1d17 52%, #5c2b20 100%);
+  border: 1px solid rgba(184, 85, 58, 0.48);
+  border-top: 3px solid #b8553a;
   color: #ffffff;
-  box-shadow: 0 10px 28px rgba(24, 52, 62, 0.24);
+  box-shadow: 0 10px 28px rgba(45, 18, 12, 0.36);
 }
 
 :root[data-theme='dark'] .card--notice-brand {
-  background: linear-gradient(140deg, #172e36 0%, #20424e 58%, #183d38 100%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+  background: linear-gradient(140deg, #171010 0%, #321914 52%, #52261c 100%);
+  border: 1px solid rgba(184, 85, 58, 0.45);
+  border-top: 3px solid #b8553a;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56);
 }
 
 .card--notice-brand .ui-card-head {
@@ -90,8 +92,8 @@
 }
 
 .card--notice-brand .mm-mini-row {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(15, 10, 10, 0.36);
+  border-color: rgba(184, 85, 58, 0.34);
   box-shadow: none;
 }
 
@@ -100,7 +102,7 @@
 }
 
 .card--notice-brand .mm-mini-row span:not(.mm-company-badge):not(.badge) {
-  color: rgba(255, 255, 255, 0.78) !important;
+  color: rgba(255, 255, 255, 0.8) !important;
 }
 
 .card--white {
@@ -925,7 +927,7 @@
   flex-direction: column;
   width: 100%;
   max-width: 560px;
-  max-height: 92vh;
+  max-height: 90dvh;
   overflow: hidden;
   background: var(--canvas);
   color: var(--text);
@@ -935,10 +937,11 @@
 
 .ui-dialog-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-5) var(--space-6);
+  padding: var(--space-4) var(--space-5);
   background: var(--ink-900);
   color: var(--ink-text);
 }
@@ -956,7 +959,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-6);
+  padding: var(--space-4) var(--space-5) var(--space-5);
   overflow-y: auto;
 }
 

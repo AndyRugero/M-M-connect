@@ -40,13 +40,13 @@ export default function NotificationsView({ me, lang, notices, onAcknowledge }: 
           return (
             <article key={n.id} className={`card ${highlight ? 'card--notice-brand' : ''}`}>
               <div className="ui-card-head">
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minWidth: 0, flex: '1 1 220px' }}>
                   {n.type === 'shift_change' ? (
                     <AlertTriangle size={18} style={{ marginTop: 2, flexShrink: 0 }} />
                   ) : (
                     <Bell size={18} style={{ marginTop: 2, flexShrink: 0 }} />
                   )}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       {n.company && <CompanyBadge company={n.company} short />}
                       <span
@@ -64,7 +64,7 @@ export default function NotificationsView({ me, lang, notices, onAcknowledge }: 
                         {n.type === 'shift_change' ? t(lang, 'shiftChangeTag') : t(lang, 'announcementTag')}
                       </span>
                     </div>
-                    <h3 className="ui-section-title">{renderMmText(n.title)}</h3>
+                    <h3 className="ui-section-title" style={{ overflowWrap: 'anywhere' }}>{renderMmText(n.title)}</h3>
                     <span className="ui-caption">{renderMmText(n.createdBy)}</span>
                   </div>
                 </div>
@@ -80,9 +80,10 @@ export default function NotificationsView({ me, lang, notices, onAcknowledge }: 
               </div>
               <div
                 style={{
-                  padding: 'var(--space-5) var(--space-6)',
+                  padding: 'var(--space-4) var(--space-5)',
                   color: highlight ? 'rgba(255,255,255,0.92)' : 'var(--text-body)',
                   lineHeight: 1.6,
+                  overflowWrap: 'anywhere',
                 }}
               >
                 {renderMmText(n.body)}

@@ -32,7 +32,7 @@ export default function App() {
   const [workspace, setWorkspace] = useState<WorkspaceState>(() => loadWorkspace());
   const [view, setView] = useState<View>('dashboard');
   const [lang, setLang] = useState<AppLanguage>(() => (localStorage.getItem('mm_lang') === 'en' ? 'en' : 'de'));
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => (localStorage.getItem('mm_theme') === 'dark' ? 'dark' : 'light'));
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => (localStorage.getItem('mm_theme') === 'light' ? 'light' : 'dark'));
   const [collapsed, setCollapsed] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 

@@ -29,7 +29,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-6);
+  padding: var(--space-4);
 }
 
 .page-hero-text {
@@ -89,20 +89,21 @@
 .page-hero-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
+  gap: 8px;
   margin: 0;
-  padding: 0 var(--space-6) var(--space-6);
+  padding: 0 var(--space-4) var(--space-4);
 }
 
 .page-hero-stat {
   display: flex;
   flex-direction: column-reverse;
   gap: 4px;
-  padding: var(--space-4);
+  padding: var(--space-3);
   background: var(--surface-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-tile);
   box-shadow: var(--shadow-2xs);
+  min-width: 0;
 }
 
 .page-hero-stat dt {
@@ -194,7 +195,24 @@
 }
 
 .page-hero--compact .page-hero-main {
-  padding: var(--space-5);
+  padding: var(--space-4);
+}
+
+@media (max-width: 639px) {
+  .page-hero-actions {
+    width: 100%;
+  }
+
+  .page-hero-actions .btn,
+  .page-hero-actions .segmented {
+    max-width: 100%;
+  }
+
+  .page-hero-actions .btn {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+  }
 }
 
 @media (min-width: 768px) {

@@ -361,12 +361,13 @@ export default function AvailabilityView({
                 {isNextWeek && (
                   isAvailable ? (
                     <span className="mm-avail-day-tag">
-                      <Check size={10} aria-hidden="true" /> {t(lang, 'availableTag')}
+                      <Check size={10} aria-hidden="true" />
+                      <span className="mm-avail-day-label">{t(lang, 'availableTag')}</span>
                     </span>
                   ) : (
                     !planningWindow.isLocked && (
                       <span className="mm-avail-day-hint">
-                        {lang === 'de' ? '+ Wählen' : '+ Select'}
+                        +<span className="mm-avail-day-label"> {lang === 'de' ? 'Wählen' : 'Select'}</span>
                       </span>
                     )
                   )

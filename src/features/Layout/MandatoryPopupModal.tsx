@@ -35,7 +35,7 @@ export default function MandatoryPopupModal({ notice, lang, onAcknowledge }: Man
         <div
           className="ui-dialog-head"
           style={{
-            background: 'linear-gradient(135deg, #1d3c47 0%, #26505e 60%, #1e4d47 100%)',
+            background: 'linear-gradient(135deg, #1b1211 0%, #3a1d17 52%, #5c2b20 100%)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>

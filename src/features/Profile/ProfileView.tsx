@@ -228,7 +228,7 @@ export default function ProfileView({ me, lang, isDemo }: ProfileViewProps) {
                 <code style={{ fontSize: 12, padding: '6px 10px', borderRadius: 'var(--radius-xs)', background: 'var(--surface-elevated)', border: '1px solid var(--border)' }}>
                   {twoFaSecret}
                 </code>
-                <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+                <div style={{ display: 'flex', gap: 8, width: '100%', flexWrap: 'wrap' }}>
                   <input
                     className="ui-input"
                     maxLength={6}
@@ -236,9 +236,9 @@ export default function ProfileView({ me, lang, isDemo }: ProfileViewProps) {
                     value={twoFaCode}
                     onChange={(e) => setTwoFaCode(e.target.value)}
                     placeholder="6-stelliger Code"
-                    style={{ flex: 1 }}
+                    style={{ flex: '1 1 160px' }}
                   />
-                  <button type="submit" className="btn btn--primary">
+                  <button type="submit" className="btn btn--orange">
                     {lang === 'de' ? 'Bestätigen' : 'Verify'}
                   </button>
                 </div>

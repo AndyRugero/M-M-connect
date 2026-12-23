@@ -4,8 +4,8 @@
   "description": "Mitarbeiter-App & Admin-Plattform der M&M Unternehmensgruppe",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FFFFFF",
-  "theme_color": "#202328",
+  "background_color": "#090A0D",
+  "theme_color": "#090A0D",
   "icons": [
     {
       "src": "/icons/PWA_192.png",

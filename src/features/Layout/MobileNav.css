@@ -69,6 +69,20 @@
   outline-offset: -2px;
 }
 
+@media (max-width: 389px) {
+  .mm-mobile-nav {
+    left: 8px;
+    right: 8px;
+    padding: 4px;
+  }
+
+  .mm-mobile-nav-btn {
+    min-height: 46px;
+    font-size: 9.5px;
+    padding: 5px 2px;
+  }
+}
+
 @media (min-width: 1024px) {
   .mm-mobile-nav {
     display: none;

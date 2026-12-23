@@ -216,7 +216,7 @@ export default function HoursView({
             </span>
           </div>
 
-          <form onSubmit={handleSubmit} style={{ padding: 'var(--space-6)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16 }}>
+          <form onSubmit={handleSubmit} style={{ padding: 'var(--space-4) var(--space-5) var(--space-5)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 145px), 1fr))', gap: 14 }}>
             <div className="mm-auth-field mm-company-combo">
               <label htmlFor="mm-hours-company">{t(lang, 'company')}</label>
               <input

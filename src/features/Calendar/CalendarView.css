@@ -212,6 +212,7 @@
   cursor: pointer;
   transition: border-color var(--dur-fast), background-color var(--dur-fast), box-shadow var(--dur-fast);
   min-width: 0;
+  overflow: hidden;
 }
 
 .mm-cal-cell:hover {
@@ -612,23 +613,53 @@
 @media (max-width: 639px) {
   .mm-cal-head {
     padding: 10px 12px;
+    gap: 8px;
   }
 
-  .mm-cal-weekdays,
+  .mm-cal-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .mm-cal-month-label {
+    min-width: 0;
+    flex: 1;
+    font-size: 13px;
+  }
+
+  .mm-cal-weekdays {
+    gap: 3px;
+    padding: 8px 6px;
+  }
+
+  .mm-cal-weekday {
+    font-size: 9.5px;
+    letter-spacing: 0.02em;
+  }
+
   .mm-cal-grid {
-    gap: 4px;
-    padding-left: 8px;
-    padding-right: 8px;
+    gap: 3px;
+    padding: 8px 6px;
+  }
+
+  .mm-cal-footer {
+    padding: 6px 10px 10px;
   }
 
   .mm-cal-cell,
   .mm-cal-spacer {
-    min-height: 54px;
-    padding: 4px;
+    min-height: 52px;
+    padding: 4px 3px;
+    gap: 2px;
+  }
+
+  .mm-cal-day-num {
+    font-size: 11px;
   }
 
   .mm-cal-shift-pill {
     padding: 2px 3px;
+    border-left-width: 2px;
   }
 
   .mm-cal-shift-time {
@@ -636,6 +667,6 @@
   }
 
   .mm-cal-shift-client {
-    font-size: 9px;
+    display: none;
   }
 }
