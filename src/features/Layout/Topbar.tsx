@@ -194,7 +194,7 @@ export default function Topbar({
           {unread > 0 && <span className="topbar-dot" aria-hidden="true" />}
         </button>
 
-        <button type="button" className="btn btn--primary topbar-cta" onClick={onPrimaryAction}>
+        <button type="button" className="btn btn--orange topbar-cta" onClick={onPrimaryAction}>
           {isAdmin ? <Plus size={16} aria-hidden="true" /> : <Clock size={16} aria-hidden="true" />}
           <span className="topbar-cta-label">
             {isAdmin ? (lang === 'de' ? 'Dienst planen' : 'Plan Shift') : t(lang, 'sendHours')}

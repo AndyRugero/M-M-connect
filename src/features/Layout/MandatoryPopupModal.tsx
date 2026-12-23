@@ -23,9 +23,21 @@ export default function MandatoryPopupModal({ notice, lang, onAcknowledge }: Man
       aria-labelledby="mandatory-notice-title"
       style={{ zIndex: 1200 }}
     >
-      <div className="ui-dialog" style={{ maxWidth: 520 }}>
+      <div
+        className="ui-dialog"
+        style={{
+          maxWidth: 520,
+          borderRadius: 20,
+          border: '1px solid rgba(255, 255, 255, 0.14)',
+        }}
+      >
         <MmFourColorBar />
-        <div className="ui-dialog-head">
+        <div
+          className="ui-dialog-head"
+          style={{
+            background: 'linear-gradient(135deg, #1d3c47 0%, #26505e 60%, #1e4d47 100%)',
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
             {notice.type === 'shift_change' ? (
               <AlertTriangle size={20} aria-hidden="true" style={{ marginTop: 2, flexShrink: 0 }} />
@@ -58,7 +70,7 @@ export default function MandatoryPopupModal({ notice, lang, onAcknowledge }: Man
 
           <button
             type="button"
-            className="btn btn--primary btn--lg btn--block"
+            className="btn btn--orange btn--lg btn--block"
             onClick={() => onAcknowledge(notice.id)}
           >
             <CheckCircle2 size={18} aria-hidden="true" />

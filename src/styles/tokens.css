@@ -97,21 +97,21 @@
   --qr-bg: #ffffff;
   --scrim: rgba(32, 35, 40, 0.52);
 
-  /* Klare, eckige Formen — keine Pillen, keine Farbverläufe, keine Schatten/Leuchteffekte */
-  --radius-card: 2px;
-  --radius-tile: 2px;
-  --radius-control: 2px;
-  --radius-chip: 2px;
-  --radius-icon: 2px;
-  --radius-xs: 2px;
-  --radius-bar: 0px;
-  --radius-pill: 2px;
+  /* Modern rounded corners & subtle elevation shadows */
+  --radius-card: 16px;
+  --radius-tile: 12px;
+  --radius-control: 12px;
+  --radius-chip: 8px;
+  --radius-icon: 10px;
+  --radius-xs: 8px;
+  --radius-bar: 999px;
+  --radius-pill: 999px;
 
-  --shadow-2xs: none;
-  --shadow-xs: none;
-  --shadow-card: none;
-  --shadow-lift: none;
-  --shadow-pop: 0 12px 32px rgba(32, 35, 40, 0.14);
+  --shadow-2xs: 0 1px 2px rgba(16, 20, 28, 0.04);
+  --shadow-xs: 0 1px 4px rgba(16, 20, 28, 0.06);
+  --shadow-card: 0 4px 16px rgba(16, 20, 28, 0.06), 0 1px 3px rgba(16, 20, 28, 0.04);
+  --shadow-lift: 0 8px 24px rgba(16, 20, 28, 0.09);
+  --shadow-pop: 0 16px 40px rgba(16, 20, 28, 0.16);
   --shadow-glow-accent: none;
   --focus-ring: 0 0 0 2px var(--canvas), 0 0 0 4px var(--ink-900);
 
@@ -203,25 +203,25 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --canvas: #16181c;
-  --surface: #202328;
-  --surface-elevated: #282c33;
-  --surface-muted: #1b1e23;
-  --surface-hover: #2d323a;
-  --border: #343942;
-  --border-subtle: #2b3038;
+  --canvas: #090a0d;
+  --surface: #15171d;
+  --surface-elevated: #1d2028;
+  --surface-muted: #111318;
+  --surface-hover: #242833;
+  --border: #2a2f3a;
+  --border-subtle: #20242e;
 
   --text-strong: #ffffff;
   --text: #f4f4f2;
-  --text-body: #d2d5dc;
-  --text-muted: #9ea4b0;
-  --text-faint: #808794;
-  --chart-empty: #2a2e35;
+  --text-body: #d2d6de;
+  --text-muted: #9ca3b0;
+  --text-faint: #7b8290;
+  --chart-empty: #242833;
 
-  --ink-900: #111317;
-  --ink-800: #1b1e23;
-  --ink-700: #282c33;
-  --ink-line: #2f343d;
+  --ink-900: #111318;
+  --ink-800: #191c24;
+  --ink-700: #252934;
+  --ink-line: #2d323f;
   --ink-text: #ffffff;
   --ink-muted: #a6acb8;
 
@@ -260,7 +260,11 @@
   --danger-700: #eba096;
   --danger-contrast: #ffffff;
 
-  --scrim: rgba(0, 0, 0, 0.68);
-  --shadow-pop: 0 14px 36px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(0, 0, 0, 0.76);
+  --shadow-2xs: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-xs: 0 4px 12px rgba(0, 0, 0, 0.42);
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --shadow-lift: 0 12px 30px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 18px 44px rgba(0, 0, 0, 0.65);
   --focus-ring: 0 0 0 2px var(--canvas), 0 0 0 4px #ffffff;
 }

@@ -108,7 +108,7 @@ export default function VacationView({ me, lang, vacations, onRequestVacation }:
               <input className="ui-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={lang === 'de' ? 'Kurze Notiz fürs Büro (optional)…' : 'Optional note for the office…'} />
             </div>
             <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="submit" className="btn btn--primary">
+              <button type="submit" className="btn btn--orange">
                 <Plus size={16} aria-hidden="true" /> {t(lang, 'requestVacation')}
               </button>
             </div>

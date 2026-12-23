@@ -18,8 +18,9 @@
   max-width: 880px;
   margin: 0 auto;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   border: 1px solid #d5e4da;
+  border-top: 4px solid #166534;
   background-color: #f3f8f5;
   background-image: repeating-linear-gradient(
     -45deg,
@@ -29,29 +30,7 @@
     transparent 28px
   );
   color: #202328;
-  box-shadow: 0 6px 20px rgba(20, 83, 45, 0.06);
-}
-
-.mm-cal-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  z-index: 2;
-  background: linear-gradient(
-    to right,
-    #2f5d6b 0%,
-    #2f5d6b 25%,
-    #b8553a 25%,
-    #b8553a 50%,
-    #fc6a22 50%,
-    #fc6a22 75%,
-    #287b70 75%,
-    #287b70 100%
-  );
-  pointer-events: none;
+  box-shadow: var(--shadow-card);
 }
 
 /* Top Bar: M&M Calendar title + Month switcher */
@@ -471,10 +450,11 @@
 
 :root[data-theme='dark'] .mm-cal-card {
   border-color: #232b28;
-  background-color: #11151c;
+  border-top: 4px solid #2ea86f;
+  background-color: #13161d;
   background-image: none;
   color: #f3f4f6;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  box-shadow: var(--shadow-card);
 }
 
 :root[data-theme='dark'] .mm-cal-head {

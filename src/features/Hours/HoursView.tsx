@@ -180,7 +180,7 @@ export default function HoursView({
         actions={
           <button
             type="button"
-            className="btn btn--primary btn--lg"
+            className="btn btn--orange btn--lg"
             disabled={unsentCount === 0}
             onClick={handleSendAll}
           >
@@ -301,7 +301,7 @@ export default function HoursView({
               <input className="ui-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={lang === 'de' ? 'z.B. DON Catering, Tagesbetrieb, Aufbau…' : 'e.g. DON Catering, setup…'} />
             </div>
             <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="submit" className="btn btn--primary">
+              <button type="submit" className="btn btn--orange">
                 <Plus size={16} aria-hidden="true" /> {t(lang, 'saveEntry')}
               </button>
             </div>
@@ -309,7 +309,7 @@ export default function HoursView({
         </section>
 
         {/* Automatic Month-End Mail Info */}
-        <section className="card">
+        <section className="card card--accent-orange">
           <div className="ui-card-head">
             <div>
               <h2 className="ui-section-title">{lang === 'de' ? 'Versand ans Büro' : 'Office Email Delivery'}</h2>
@@ -326,7 +326,7 @@ export default function HoursView({
                 ? 'Klick auf „Stunden schicken“, um deine aktuellen Einträge direkt ans Büro zu senden. Am Monatsende gehen offene Stunden zusätzlich automatisch raus.'
                 : 'Click "Send Hours" to submit your current entries directly to the office. Any remaining entries are also sent automatically at month-end.'}
             </p>
-            <button type="button" className="btn btn--primary btn--block" disabled={unsentCount === 0} onClick={handleSendAll}>
+            <button type="button" className="btn btn--orange btn--block" disabled={unsentCount === 0} onClick={handleSendAll}>
               <Send size={15} aria-hidden="true" /> {t(lang, 'sendHours')}
             </button>
           </div>

@@ -427,10 +427,10 @@ export default function AvailabilityView({
         </div>
       </section>
 
-      {/* Split Row: Plan Preview Card (up to now) + Notes Card */}
+      {/* Split Row: Plan Preview Card (only green top accent) + Notes Card (clean) */}
       <div className="mm-avail-grid">
         {/* Card showing up to now how your next-week plan looks */}
-        <section className="card">
+        <section className="card card--accent-green">
           <div className="ui-card-head">
             <div>
               <h2 className="ui-section-title">{t(lang, 'nextWeekPlanTitle')}</h2>
@@ -579,7 +579,7 @@ export default function AvailabilityView({
             <div className="mm-avail-actions">
               <button
                 type="button"
-                className="btn btn--primary btn--lg"
+                className="btn btn--orange btn--lg"
                 disabled={planningWindow.isLocked}
                 onClick={handleSave}
               >

@@ -36,8 +36,9 @@ export default function NotificationsView({ me, lang, notices, onAcknowledge }: 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
         {notices.map((n) => {
           const acked = n.acknowledgedByIds.includes(me.id);
+          const highlight = !acked || n.mandatoryPopup;
           return (
-            <article key={n.id} className="card">
+            <article key={n.id} className={`card ${highlight ? 'card--notice-brand' : ''}`}>
               <div className="ui-card-head">
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
                   {n.type === 'shift_change' ? (
@@ -48,7 +49,18 @@ export default function NotificationsView({ me, lang, notices, onAcknowledge }: 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       {n.company && <CompanyBadge company={n.company} short />}
-                      <span className="badge badge--neutral">
+                      <span
+                        className="badge badge--neutral"
+                        style={
+                          highlight
+                            ? {
+                                background: 'rgba(255,255,255,0.14)',
+                                borderColor: 'rgba(255,255,255,0.22)',
+                                color: '#ffffff',
+                              }
+                            : undefined
+                        }
+                      >
                         {n.type === 'shift_change' ? t(lang, 'shiftChangeTag') : t(lang, 'announcementTag')}
                       </span>
                     </div>
@@ -61,12 +73,18 @@ export default function NotificationsView({ me, lang, notices, onAcknowledge }: 
                     <CheckCircle2 size={13} /> {lang === 'de' ? 'Bestätigt' : 'Confirmed'}
                   </span>
                 ) : (
-                  <button type="button" className="btn btn--primary btn--sm" onClick={() => onAcknowledge(n.id)}>
+                  <button type="button" className="btn btn--orange btn--sm" onClick={() => onAcknowledge(n.id)}>
                     {t(lang, 'confirmRead')}
                   </button>
                 )}
               </div>
-              <div style={{ padding: 'var(--space-5) var(--space-6)', color: 'var(--text-body)', lineHeight: 1.6 }}>
+              <div
+                style={{
+                  padding: 'var(--space-5) var(--space-6)',
+                  color: highlight ? 'rgba(255,255,255,0.92)' : 'var(--text-body)',
+                  lineHeight: 1.6,
+                }}
+              >
                 {renderMmText(n.body)}
               </div>
             </article>

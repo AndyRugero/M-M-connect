@@ -1,26 +1,30 @@
 /*
- * M&M Connect Mobile Bottom Tab Bar — Native-feel phone navigation (< 1024px)
- * Respects iOS/Android safe-area-inset-bottom, clean high-contrast M&M design.
+ * M&M Connect Mobile Bottom Pill Dock — Modern floating navigation (< 1024px)
+ * Frosted rounded pill bar with subtle elevation shadow and soft active pill highlight.
  */
 
 .mm-mobile-nav {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 12px;
+  right: 12px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   z-index: 60;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
-  background: var(--canvas);
-  border-top: 1px solid var(--border);
-  box-shadow: 0 -4px 16px rgba(32, 35, 40, 0.06);
+  gap: 2px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(16, 20, 28, 0.14);
 }
 
 :root[data-theme='dark'] .mm-mobile-nav {
-  background: #16181c;
-  border-top-color: #2b3038;
-  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.4);
+  background: rgba(21, 23, 29, 0.92);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
 }
 
 .mm-mobile-nav-btn {
@@ -30,14 +34,14 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  min-height: 54px;
-  padding: 6px 2px;
+  min-height: 50px;
+  padding: 6px 4px;
   border: none;
-  border-radius: var(--radius-xs);
+  border-radius: 999px;
   background: transparent;
   color: var(--text-muted);
   font-family: var(--font-sans);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1.1;
   cursor: pointer;
@@ -46,26 +50,22 @@
 }
 
 .mm-mobile-nav-btn:active {
-  background: var(--surface);
+  transform: scale(0.97);
 }
 
 .mm-mobile-nav-btn.is-active {
-  color: var(--text-strong);
+  background: rgba(232, 91, 42, 0.12);
+  color: #d64e1f;
   font-weight: 800;
 }
 
-.mm-mobile-nav-btn.is-active::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 16%;
-  right: 16%;
-  height: 3px;
-  background: var(--text-strong);
+:root[data-theme='dark'] .mm-mobile-nav-btn.is-active {
+  background: rgba(240, 101, 52, 0.2);
+  color: #ff8c61;
 }
 
 .mm-mobile-nav-btn:focus-visible {
-  outline: 2px solid var(--text-strong);
+  outline: 2px solid #e85b2a;
   outline-offset: -2px;
 }
 

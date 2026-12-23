@@ -17,17 +17,22 @@
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-card);
-  border: 1px solid var(--warning-200);
-  border-left: 4px solid var(--warning-600);
-  background: var(--warning-50);
-  color: var(--warning-700);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(135deg, #1d3c47 0%, #26505e 60%, #1e4d47 100%);
+  color: #ffffff;
+  box-shadow: var(--shadow-card);
 }
 
 .mm-avail-deadline-box.is-locked {
-  border-color: var(--danger-200);
-  border-left-color: var(--danger-600);
-  background: var(--danger-50);
-  color: var(--danger-700);
+  border-color: rgba(232, 91, 42, 0.45);
+  background: linear-gradient(135deg, #3c1c16 0%, #56251b 100%);
+  color: #ffffff;
+}
+
+.mm-avail-deadline-box .badge {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
 }
 
 .mm-avail-deadline-main {

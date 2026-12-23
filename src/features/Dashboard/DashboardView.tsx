@@ -109,22 +109,22 @@ export default function DashboardView({
             >
               <CalendarCheck2 size={16} aria-hidden="true" /> {t(lang, 'nextWeekAvailabilityBtn')}
             </button>
-            <button type="button" className="btn btn--primary btn--lg" onClick={() => onNavigate('hours')}>
+            <button type="button" className="btn btn--orange btn--lg" onClick={() => onNavigate('hours')}>
               {t(lang, 'sendHours')} <ArrowRight size={16} aria-hidden="true" />
             </button>
           </>
         }
       />
 
-      {/* Quick Action KPI Tiles */}
+      {/* Quick Action KPI Tiles — selective single-color accent on Hours (orange) & Calendar (green), others clean */}
       <div className="mm-quick-grid">
-        <button type="button" className="mm-quick-tile" onClick={() => onNavigate('hours')}>
+        <button type="button" className="mm-quick-tile mm-quick-tile--orange" onClick={() => onNavigate('hours')}>
           <span className="mm-quick-tile-label">
             <Clock size={15} aria-hidden="true" /> {t(lang, 'hours')}
           </span>
           <span className="mm-quick-tile-val">{formatWorkedHours(totalMinutes)}</span>
         </button>
-        <button type="button" className="mm-quick-tile" onClick={() => onNavigate('calendar')}>
+        <button type="button" className="mm-quick-tile mm-quick-tile--green" onClick={() => onNavigate('calendar')}>
           <span className="mm-quick-tile-label">
             <CalendarDays size={15} aria-hidden="true" /> {t(lang, 'calendar')}
           </span>
@@ -145,8 +145,8 @@ export default function DashboardView({
       </div>
 
       <div className="mm-dash-row">
-        {/* Main Next Assignment Card */}
-        <section className="card">
+        {/* Main Next Assignment Card — single warm orange top border */}
+        <section className="card card--accent-orange">
           <div className="ui-card-head">
             <div>
               <h2 className="ui-section-title">{t(lang, 'nextShift')}</h2>
@@ -288,12 +288,21 @@ export default function DashboardView({
             </div>
           </section>
 
-          <section className="card">
+          <section className="card card--notice-brand">
             <div className="ui-card-head">
               <div>
-                <h2 className="ui-section-title">{t(lang, 'notifications')}</h2>
+                <h2 className="ui-section-title">
+                  {lang === 'de' ? 'Wichtige Mitteilungen' : 'Important Notices'}
+                </h2>
                 <span className="ui-caption">{lang === 'de' ? 'Aktuelle Infos fürs Team' : 'Latest team updates'}</span>
               </div>
+              <button
+                type="button"
+                className="btn btn--orange btn--sm"
+                onClick={() => onNavigate('notifications')}
+              >
+                {lang === 'de' ? 'Alle ansehen' : 'View all'} <ArrowRight size={13} aria-hidden="true" />
+              </button>
             </div>
             <div className="mm-list-pad">
               {notices.slice(0, 3).map((n) => (
