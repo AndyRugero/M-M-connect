@@ -288,7 +288,7 @@ export default function DashboardView({
             </div>
           </section>
 
-          <section className="card card--notice-brand">
+          <section className="card card--notice-green-slash">
             <div className="ui-card-head">
               <div>
                 <h2 className="ui-section-title">

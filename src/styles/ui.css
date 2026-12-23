@@ -105,6 +105,95 @@
   color: rgba(255, 255, 255, 0.8) !important;
 }
 
+/* Dashboard-only "Wichtige Mitteilungen" card: deep dark green with fading multi-color diagonal slash lines */
+.card--notice-green-slash {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0d2219 0%, #143a2b 52%, #1a4d38 100%);
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  border-top: 3px solid #2ea86f;
+  color: #ffffff;
+  box-shadow: 0 10px 28px rgba(7, 28, 19, 0.42);
+}
+
+:root[data-theme='dark'] .card--notice-green-slash {
+  background: linear-gradient(135deg, #0a1b14 0%, #123326 52%, #184734 100%);
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  border-top: 3px solid #34d399;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.58);
+}
+
+.card--notice-green-slash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      114deg,
+      transparent 0%,
+      transparent 44%,
+      rgba(184, 85, 58, 0.36) 44%,
+      rgba(184, 85, 58, 0.36) 47.5%,
+      transparent 47.5%,
+      transparent 52%,
+      rgba(252, 106, 34, 0.24) 52%,
+      rgba(252, 106, 34, 0.24) 56%,
+      transparent 56%,
+      transparent 60%,
+      rgba(52, 211, 153, 0.16) 60%,
+      rgba(52, 211, 153, 0.16) 72%,
+      rgba(47, 93, 107, 0.32) 72%,
+      rgba(47, 93, 107, 0.32) 82%,
+      rgba(255, 255, 255, 0.09) 82%,
+      rgba(255, 255, 255, 0.09) 90%,
+      transparent 90%
+    ),
+    repeating-linear-gradient(
+      114deg,
+      rgba(255, 255, 255, 0.045) 0px,
+      rgba(255, 255, 255, 0.045) 14px,
+      transparent 14px,
+      transparent 30px
+    );
+  -webkit-mask-image: linear-gradient(108deg, rgba(0, 0, 0, 0.08) 12%, rgba(0, 0, 0, 0.72) 58%, rgba(0, 0, 0, 1) 100%);
+  mask-image: linear-gradient(108deg, rgba(0, 0, 0, 0.08) 12%, rgba(0, 0, 0, 0.72) 58%, rgba(0, 0, 0, 1) 100%);
+}
+
+.card--notice-green-slash > * {
+  position: relative;
+  z-index: 1;
+}
+
+.card--notice-green-slash .ui-card-head {
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+}
+
+.card--notice-green-slash .ui-section-title {
+  color: #ffffff;
+}
+
+.card--notice-green-slash .ui-caption {
+  color: rgba(209, 250, 229, 0.8);
+}
+
+.card--notice-green-slash .mm-mini-row {
+  background: rgba(8, 22, 16, 0.56);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border-color: rgba(52, 211, 153, 0.24);
+  box-shadow: none;
+}
+
+.card--notice-green-slash .mm-mini-row strong {
+  color: #ffffff !important;
+}
+
+.card--notice-green-slash .mm-mini-row span:not(.mm-company-badge):not(.badge) {
+  color: rgba(209, 250, 229, 0.82) !important;
+}
+
 .card--white {
   background: var(--surface-elevated);
   border: 1px solid var(--border-subtle);
