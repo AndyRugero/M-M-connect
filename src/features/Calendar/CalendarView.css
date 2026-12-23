@@ -13,6 +13,7 @@
 /* ---------- Card Shell (Light Mode Default) ---------- */
 
 .mm-cal-card {
+  position: relative;
   width: 100%;
   max-width: 880px;
   margin: 0 auto;
@@ -29,6 +30,28 @@
   );
   color: #202328;
   box-shadow: 0 6px 20px rgba(20, 83, 45, 0.06);
+}
+
+.mm-cal-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  z-index: 2;
+  background: linear-gradient(
+    to right,
+    #2f5d6b 0%,
+    #2f5d6b 25%,
+    #b8553a 25%,
+    #b8553a 50%,
+    #fc6a22 50%,
+    #fc6a22 75%,
+    #287b70 75%,
+    #287b70 100%
+  );
+  pointer-events: none;
 }
 
 /* Top Bar: M&M Calendar title + Month switcher */

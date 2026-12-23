@@ -386,7 +386,7 @@ export default function AdminView({
             </div>
             <div className="mm-auth-field">
               <label>{t(lang, 'client')}</label>
-              <input className="ui-input" required placeholder="z.B. Raiffeisen Gala" value={shiftClient} onChange={(e) => setShiftClient(e.target.value)} />
+              <input className="ui-input" required placeholder="z.B. DON Catering" value={shiftClient} onChange={(e) => setShiftClient(e.target.value)} />
             </div>
             <div className="mm-auth-field">
               <label>{t(lang, 'location')}</label>

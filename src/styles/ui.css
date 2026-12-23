@@ -31,7 +31,7 @@
 .card {
   position: relative;
   background: var(--surface);
-  border: none;
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
   box-shadow: none;
 }
@@ -42,15 +42,20 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 3px;
+  height: 4px;
+  z-index: 2;
   border-top-left-radius: var(--radius-card);
   border-top-right-radius: var(--radius-card);
   background: linear-gradient(
     to right,
-    #2f5d6b 0% 25%,
-    #b8553a 25% 50%,
-    #fc6a22 50% 75%,
-    #287b70 75% 100%
+    #2f5d6b 0%,
+    #2f5d6b 25%,
+    #b8553a 25%,
+    #b8553a 50%,
+    #fc6a22 50%,
+    #fc6a22 75%,
+    #287b70 75%,
+    #287b70 100%
   );
   pointer-events: none;
 }

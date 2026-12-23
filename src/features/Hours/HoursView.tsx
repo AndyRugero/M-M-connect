@@ -298,7 +298,7 @@ export default function HoursView({
             </div>
             <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
               <label>{t(lang, 'notesLabel')}</label>
-              <input className="ui-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={lang === 'de' ? 'z.B. Gala Dinner, Tagesbetrieb, Aufbau…' : 'e.g. Gala dinner, setup…'} />
+              <input className="ui-input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={lang === 'de' ? 'z.B. DON Catering, Tagesbetrieb, Aufbau…' : 'e.g. DON Catering, setup…'} />
             </div>
             <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
               <button type="submit" className="btn btn--primary">
