@@ -122,6 +122,8 @@
 }
 
 .mm-quick-tile {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -133,6 +135,23 @@
   cursor: pointer;
   color: var(--text-strong);
   transition: background-color var(--dur-base);
+}
+
+.mm-quick-tile::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(
+    to right,
+    #2f5d6b 0% 25%,
+    #b8553a 25% 50%,
+    #fc6a22 50% 75%,
+    #287b70 75% 100%
+  );
+  pointer-events: none;
 }
 
 .mm-quick-tile:hover {

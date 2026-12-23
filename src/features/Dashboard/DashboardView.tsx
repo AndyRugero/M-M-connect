@@ -212,20 +212,24 @@ export default function DashboardView({
                 </div>
               </div>
 
-              <div className="mm-detail-box">
-                <span className="mm-detail-label">
-                  <UserCheck size={13} aria-hidden="true" /> {t(lang, 'contactPerson')}
-                </span>
-                <span className="mm-detail-value">{nextShift.contactPerson}</span>
-                <span style={{ fontSize: 12, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <Phone size={11} aria-hidden="true" /> {nextShift.contactPhone}
-                </span>
-                {nextShift.contactEmail && (
-                  <span style={{ fontSize: 12, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                    <Mail size={11} aria-hidden="true" /> {nextShift.contactEmail}
+              {(nextShift.contactPerson || nextShift.contactPhone || nextShift.contactEmail) && (
+                <div className="mm-detail-box">
+                  <span className="mm-detail-label">
+                    <UserCheck size={13} aria-hidden="true" /> {t(lang, 'contactPerson')}
                   </span>
-                )}
-              </div>
+                  {nextShift.contactPerson && <span className="mm-detail-value">{nextShift.contactPerson}</span>}
+                  {nextShift.contactPhone && (
+                    <span style={{ fontSize: 12, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <Phone size={11} aria-hidden="true" /> {nextShift.contactPhone}
+                    </span>
+                  )}
+                  {nextShift.contactEmail && (
+                    <span style={{ fontSize: 12, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <Mail size={11} aria-hidden="true" /> {nextShift.contactEmail}
+                    </span>
+                  )}
+                </div>
+              )}
 
               <div className="mm-detail-box">
                 <span className="mm-detail-label">

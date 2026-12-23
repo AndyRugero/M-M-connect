@@ -36,6 +36,25 @@
   box-shadow: none;
 }
 
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-top-left-radius: var(--radius-card);
+  border-top-right-radius: var(--radius-card);
+  background: linear-gradient(
+    to right,
+    #2f5d6b 0% 25%,
+    #b8553a 25% 50%,
+    #fc6a22 50% 75%,
+    #287b70 75% 100%
+  );
+  pointer-events: none;
+}
+
 .card--white {
   background: var(--surface-elevated);
   border: 1px solid var(--border-subtle);

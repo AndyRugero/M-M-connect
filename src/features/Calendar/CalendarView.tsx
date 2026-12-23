@@ -418,24 +418,28 @@ export default function CalendarView({ me, lang, shifts }: CalendarViewProps) {
                   <span>{renderMmText(s.location)}</span>
                 </div>
 
-                <div style={{ fontSize: 13, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <UserCheck size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
-                    <span>{s.contactPerson}</span>
-                  </span>
-                  {s.contactPhone && (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <Phone size={12} aria-hidden="true" style={{ flexShrink: 0 }} />
-                      <span>{s.contactPhone}</span>
-                    </span>
-                  )}
-                  {s.contactEmail && (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <Mail size={12} aria-hidden="true" style={{ flexShrink: 0 }} />
-                      <span>{s.contactEmail}</span>
-                    </span>
-                  )}
-                </div>
+                {(s.contactPerson || s.contactPhone || s.contactEmail) && (
+                  <div style={{ fontSize: 13, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    {s.contactPerson && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <UserCheck size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+                        <span>{s.contactPerson}</span>
+                      </span>
+                    )}
+                    {s.contactPhone && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <Phone size={12} aria-hidden="true" style={{ flexShrink: 0 }} />
+                        <span>{s.contactPhone}</span>
+                      </span>
+                    )}
+                    {s.contactEmail && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <Mail size={12} aria-hidden="true" style={{ flexShrink: 0 }} />
+                        <span>{s.contactEmail}</span>
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <div style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Shirt size={14} aria-hidden="true" style={{ flexShrink: 0 }} />

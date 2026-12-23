@@ -667,10 +667,12 @@ export default function AvailabilityView({
                     <MapPin size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
                     <span>{renderMmText(s.location)}</span>
                   </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <UserCheck size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
-                    <span>{s.contactPerson}</span>
-                  </div>
+                  {s.contactPerson && (
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 7 }}>
+                      <UserCheck size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
+                      <span>{s.contactPerson}</span>
+                    </div>
+                  )}
                   <div style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 7 }}>
                     <Shirt size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
                     <span>{renderMmText(s.dressCode)}</span>

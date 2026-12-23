@@ -9,8 +9,8 @@ import type {
   WeeklyAvailabilityPlan,
 } from '../types/mmTypes';
 
-const STORE_KEY = 'mm_connect_workspace_v4';
-const LEGACY_STORE_KEY = 'mm_connect_workspace_v3';
+const STORE_KEY = 'mm_connect_workspace_v5';
+const LEGACY_STORE_KEY = 'mm_connect_workspace_v4';
 
 export interface WorkspaceState {
   staff: StaffUser[];
@@ -117,37 +117,36 @@ const INITIAL_STATE: WorkspaceState = {
       id: 'sh-2',
       company: 'foodworks',
       date: '2026-12-28',
-      startTime: '07:30',
-      endTimeApprox: '15:30',
-      client: 'Business Campus Tagesbetrieb & Frischeküche',
-      location: 'Europaring, 2345 Brunn am Gebirge / Vösendorf',
-      mapsUrl: 'https://maps.google.com/?q=Voesendorf+Oesterreich',
-      contactPerson: 'Lukas Berger',
-      contactPhone: '+43 660 7654321',
-      contactEmail: 'office@m-m.co.at',
-      dressCode: 'Kochjacke weiß, Sicherheitsschuhe, Schürze',
-      department: 'Koch',
+      startTime: '06:00',
+      endTimeApprox: '16:00',
+      client: 'DO&CO · Abteilung Bäckerei',
+      location: 'Dampfmühlgasse 5, 1110 Wien',
+      mapsUrl: 'https://maps.google.com/?q=Dampfm%C3%BChlgasse+5,+1110+Wien',
+      contactPerson: '',
+      contactPhone: '',
+      dressCode: 'Kochjacke weiß, Kochhose, Sicherheitsschuhe, Schürze (Küchengewand)',
+      department: 'Küchenhilfe',
       assignedStaffIds: [DEMO_ADMIN.id, DEMO_STAFF.id, '33333333-3333-4333-8333-333333333333'],
-      notes: 'Good Food, Better Workdays — Frischeausgabe & Frontcooking.',
-      updatedAt: '2026-12-21T19:00:00Z',
+      notes: 'Abteilung Bäckerei',
+      updatedAt: '2026-12-23T19:00:00Z',
     },
     {
       id: 'sh-3',
       company: 'management',
       date: '2027-01-08',
-      startTime: '09:00',
-      endTimeApprox: '17:00',
-      client: 'Jahresauftakt & Team-Koordination Jänner',
-      location: 'Marktstraße 5, 2331 Vösendorf',
-      mapsUrl: 'https://maps.google.com/?q=Marktstra%C3%9Fe+5,+2331+V%C3%B6sendorf',
+      startTime: '10:00',
+      endTimeApprox: '00:00',
+      client: "Walter's Restaurant · DON Catering",
+      location: "Walter's Restaurant, Wien",
+      mapsUrl: 'https://maps.google.com/?q=Walters+Restaurant+Wien',
       contactPerson: 'Maximilian A.',
       contactPhone: '+43 676 607 51 56',
       contactEmail: 'office@m-m.co.at',
-      dressCode: 'Business Elegant (Anzug / Kostüm, Hostess)',
-      department: 'Büro',
+      dressCode: 'Schwarze Stoffhose, weißes Hemd/Bluse, schwarze Schuhe',
+      department: 'Service',
       assignedStaffIds: [DEMO_ADMIN.id, DEMO_STAFF.id, '44444444-4444-4444-8444-444444444444'],
-      notes: 'Empfang & Ablaufplanung für Jänner-Events.',
-      updatedAt: '2026-12-21T20:00:00Z',
+      notes: "DON Catering — Walter's Restaurant",
+      updatedAt: '2026-12-23T20:00:00Z',
     },
   ],
   hours: [
