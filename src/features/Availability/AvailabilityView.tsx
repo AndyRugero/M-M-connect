@@ -269,8 +269,8 @@ export default function AvailabilityView({
               <span className="mm-cal-subtitle">
                 {planningWindow.isLocked
                   ? lang === 'de'
-                    ? 'Frist abgelaufen — nur Ansicht'
-                    : 'Deadline passed — read-only'
+                    ? 'Frist abgelaufen, nur Ansicht'
+                    : 'Deadline passed, read-only'
                   : lang === 'de'
                     ? 'Klicke auf Tage der nächsten Woche, um deine Verfügbarkeit auszuwählen'
                     : 'Click days in next week to mark when you can work'}
@@ -336,7 +336,7 @@ export default function AvailabilityView({
                 disabled={planningWindow.isLocked || !isNextWeek}
                 aria-pressed={isNextWeek ? isAvailable : undefined}
                 aria-label={`${formatShortDate(cell.isoDate, lang)}${
-                  isAvailable ? ` — ${t(lang, 'availableTag')}` : ''
+                  isAvailable ? `, ${t(lang, 'availableTag')}` : ''
                 }`}
                 title={
                   isNextWeek
@@ -458,8 +458,8 @@ export default function AvailabilityView({
             {selectedDates.length === 0 ? (
               <div className="mm-plan-empty">
                 {lang === 'de'
-                  ? 'Noch keine Tage ausgewählt — klicke oben im Kalender auf die Tage, an denen du nächste Woche arbeiten kannst.'
-                  : 'No dates selected yet — click the days in the calendar above when you can work next week.'}
+                  ? 'Noch keine Tage ausgewählt. Klicke oben im Kalender auf die Tage, an denen du nächste Woche arbeiten kannst.'
+                  : 'No dates selected yet. Click the days in the calendar above when you can work next week.'}
               </div>
             ) : (
               selectedDates.map((iso) => {
@@ -520,8 +520,8 @@ export default function AvailabilityView({
             }}
           >
             {lang === 'de'
-              ? 'Hinweis: Spätestens bis Donnerstag 14:30 Uhr eintragen — danach sind keine Änderungen mehr möglich und dein fertiger Dienst erscheint direkt auf deinem Bildschirm.'
-              : 'Note: Submit no later than Thursday 14:30 — after that no changes are allowed and your assigned shifts appear directly on your screen.'}
+              ? 'Hinweis: Spätestens bis Donnerstag 14:30 Uhr eintragen. Danach sind keine Änderungen mehr möglich und dein fertiger Dienst erscheint direkt auf deinem Bildschirm.'
+              : 'Note: Submit no later than Thursday 14:30. After that no changes are allowed and your assigned shifts appear directly on your screen.'}
           </div>
         </section>
 

@@ -699,6 +699,45 @@
   border-color: var(--danger-600);
 }
 
+/* Keep native iOS Safari date & time pickers strictly inside their card containers */
+.ui-input[type='date'],
+.ui-input[type='time'] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.mm-form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.mm-form-grid-hours {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+@media (min-width: 560px) {
+  .mm-form-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding: var(--space-6);
+  }
+
+  .mm-form-grid-hours {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 16px;
+    padding: var(--space-6);
+  }
+}
+
 .ui-field {
   display: flex;
   flex-direction: column;

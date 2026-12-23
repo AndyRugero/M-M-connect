@@ -94,7 +94,7 @@ export default function VacationView({ me, lang, vacations, onRequestVacation }:
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} style={{ padding: 'var(--space-6)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 16 }}>
+          <form onSubmit={handleSubmit} className="mm-form-grid-2">
             <div className="mm-auth-field">
               <label>{t(lang, 'fromDate')}</label>
               <input className="ui-input" type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} />

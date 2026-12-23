@@ -145,7 +145,7 @@ const INITIAL_STATE: WorkspaceState = {
       dressCode: 'Schwarze Stoffhose, weißes Hemd/Bluse, schwarze Schuhe',
       department: 'Service',
       assignedStaffIds: [DEMO_ADMIN.id, DEMO_STAFF.id, '44444444-4444-4444-8444-444444444444'],
-      notes: "DON Catering — Walter's Restaurant",
+      notes: "DON Catering, Walter's Restaurant",
       updatedAt: '2026-12-23T20:00:00Z',
     },
   ],

@@ -141,8 +141,8 @@ export default function AuthView({
           <p className="mm-auth-subtitle">
             {renderMmText(
               lang === 'de'
-                ? 'Willkommen bei M&M Connect — Dienste, Zeiten und Infos unserer Gruppe an einem Ort.'
-                : 'Welcome to M&M Connect — shifts, hours, and updates across our group in one place.'
+                ? 'Willkommen bei M&M Connect. Dienste, Zeiten und Infos unserer Gruppe an einem Ort.'
+                : 'Welcome to M&M Connect. Shifts, hours, and updates across our group in one place.'
             )}
           </p>
 

@@ -180,8 +180,8 @@ export default function SettingsView({
             <span className="ui-caption">
               {renderMmText(
                 lang === 'de'
-                  ? 'M&M Unternehmensgruppe aus Vösendorf — offizielle Firmenlogos & Firmenfarben'
-                  : 'M&M Group from Vösendorf — official company logos & brand colors'
+                  ? 'M&M Unternehmensgruppe aus Vösendorf · offizielle Firmenlogos & Firmenfarben'
+                  : 'M&M Group from Vösendorf · official company logos & brand colors'
               )}
             </span>
           </div>
