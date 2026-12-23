@@ -1,0 +1,78 @@
+import { AlertTriangle, Bell, CheckCircle2 } from 'lucide-react';
+import type { AppLanguage } from '@mm/shared';
+import type { MandatoryNotice, StaffUser } from '../../types/mmTypes';
+import { CompanyBadge, renderMmText } from '../../components/MmBrand';
+import { t } from '../../lib/i18n';
+import PageHero from '../Layout/PageHero';
+
+interface NotificationsViewProps {
+  me: StaffUser;
+  lang: AppLanguage;
+  notices: MandatoryNotice[];
+  onAcknowledge: (noticeId: string) => void;
+}
+
+export default function NotificationsView({ me, lang, notices, onAcknowledge }: NotificationsViewProps) {
+  const unreadCount = notices.filter((n) => !n.acknowledgedByIds.includes(me.id)).length;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
+      <PageHero
+        eyebrow="M&M Team-Infos"
+        title={t(lang, 'notifications')}
+        context={
+          <span>
+            {lang === 'de'
+              ? 'Alle Dienstplan-Updates und wichtigen Infos aus der Gruppe übersichtlich gesammelt.'
+              : 'All schedule updates and important news across the group in one place.'}
+          </span>
+        }
+        stats={[
+          { label: t(lang, 'notifications'), value: notices.length },
+          { label: t(lang, 'unreadNotices'), value: unreadCount },
+        ]}
+      />
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+        {notices.map((n) => {
+          const acked = n.acknowledgedByIds.includes(me.id);
+          return (
+            <article key={n.id} className="card">
+              <div className="ui-card-head">
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                  {n.type === 'shift_change' ? (
+                    <AlertTriangle size={18} style={{ marginTop: 2, flexShrink: 0 }} />
+                  ) : (
+                    <Bell size={18} style={{ marginTop: 2, flexShrink: 0 }} />
+                  )}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      {n.company && <CompanyBadge company={n.company} short />}
+                      <span className="badge badge--neutral">
+                        {n.type === 'shift_change' ? t(lang, 'shiftChangeTag') : t(lang, 'announcementTag')}
+                      </span>
+                    </div>
+                    <h3 className="ui-section-title">{renderMmText(n.title)}</h3>
+                    <span className="ui-caption">{renderMmText(n.createdBy)}</span>
+                  </div>
+                </div>
+                {acked ? (
+                  <span className="badge badge--success">
+                    <CheckCircle2 size={13} /> {lang === 'de' ? 'Bestätigt' : 'Confirmed'}
+                  </span>
+                ) : (
+                  <button type="button" className="btn btn--primary btn--sm" onClick={() => onAcknowledge(n.id)}>
+                    {t(lang, 'confirmRead')}
+                  </button>
+                )}
+              </div>
+              <div style={{ padding: 'var(--space-5) var(--space-6)', color: 'var(--text-body)', lineHeight: 1.6 }}>
+                {renderMmText(n.body)}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

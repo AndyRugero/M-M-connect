@@ -1,0 +1,121 @@
+/*
+ * M&M Connect AuthView — Bright, clean, angular login & registration screen
+ * White card on #F4F4F2 light-gray surface, official M&M Connect SVG logo, zero gradients.
+ */
+.mm-auth-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6) var(--space-4);
+  background: var(--surface);
+}
+
+.mm-auth-card {
+  width: 100%;
+  max-width: 480px;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+}
+
+.mm-auth-hero {
+  padding: var(--space-8) var(--space-8) var(--space-6);
+  background: var(--canvas);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.mm-auth-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.mm-auth-logo {
+  display: block;
+  height: 52px;
+  width: auto;
+  max-width: 240px;
+  object-fit: contain;
+}
+
+.mm-auth-subtitle {
+  margin: var(--space-4) 0 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.mm-auth-companies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--space-3);
+}
+
+.mm-auth-body {
+  padding: var(--space-6) var(--space-8) var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.mm-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.mm-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mm-auth-field label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.mm-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.mm-auth-divider::before,
+.mm-auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.mm-demo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+@media (max-width: 480px) {
+  .mm-auth-hero {
+    padding: var(--space-6) var(--space-5) var(--space-5);
+  }
+
+  .mm-auth-body {
+    padding: var(--space-5);
+  }
+
+  .mm-demo-grid {
+    grid-template-columns: 1fr;
+  }
+}

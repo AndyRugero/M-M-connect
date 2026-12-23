@@ -1,0 +1,266 @@
+/*
+ * M&M Connect — Design Tokens (Design-Handbuch M&M Unternehmensgruppe, Stand Dez. 2026)
+ *
+ * Grundregeln (Max Thumer, Head of Marketing):
+ * - 60 % Weiß (#FFFFFF), 30 % Dunkel (#202328), 10 % Farbe (nur dort, wo sie etwas bedeutet).
+ * - Hellgrau (#F4F4F2) für Flächen, die sich leicht vom weißen Hintergrund abheben.
+ * - Firmenfarben:
+ *     M&M Management GmbH  #2F5D6B (weiße Schrift)
+ *     M&M Catering GmbH    #B8553A (weiße Schrift, eher fett)
+ *     M&M Foodworks        #FC6A22 (dunkle Schrift #202328, nie weiß)
+ *   (M&M Vitalis #287B70 ist nur im 4-Farben-Balken des Logos enthalten, nicht in der App.)
+ * - Schrift überall Montserrat: Überschriften ExtraBold (800) / Bold (700), Text Regular (400) / Medium (500).
+ * - Klare, eckige Formen; Trennung über Abstand und hellgraue Flächen statt Rahmen, Schatten, Farbverläufen oder Leuchteffekten.
+ */
+:root {
+  color-scheme: light;
+
+  /* Core M&M Brand Palette */
+  --mm-dark: #202328;
+  --mm-white: #ffffff;
+  --mm-gray: #f4f4f2;
+
+  /* Firmenfarben (Active App Companies) */
+  --company-management: #2f5d6b;
+  --company-management-fg: #ffffff;
+  --company-management-soft: #eaf0f2;
+
+  --company-catering: #b8553a;
+  --company-catering-fg: #ffffff;
+  --company-catering-soft: #f6ebe7;
+
+  --company-foodworks: #fc6a22;
+  --company-foodworks-fg: #202328;
+  --company-foodworks-soft: #fff0e8;
+
+  /* Group 4th bar color (only for official group bar reference, never as an app company) */
+  --company-vitalis: #287b70;
+
+  /* Primary Brand Mapping (Management Petrol / Dark Charcoal) */
+  --brand-50: #eaf0f2;
+  --brand-100: #d5e2e6;
+  --brand-300: #89aab4;
+  --brand-400: #4b7d8c;
+  --brand-600: #2f5d6b;
+  --brand-700: #244853;
+  --brand-900: #19333b;
+  --brand-contrast: #ffffff;
+
+  /* Meaningful Accent Mapping (Catering Terracotta) */
+  --accent-50: #f6ebe7;
+  --accent-100: #ebd3cb;
+  --accent-600: #b8553a;
+  --accent-700: #99442d;
+  --accent-contrast: #ffffff;
+
+  /* Dunkel (#202328): Schrift, Icons, wichtigste Buttons, Navigation */
+  --ink-900: #202328;
+  --ink-800: #2a2e35;
+  --ink-700: #353a43;
+  --ink-line: #343942;
+  --ink-text: #ffffff;
+  --ink-muted: #b5bac3;
+
+  /* Surfaces & Text (60 % Weiß, Hellgrau #F4F4F2 zur Flächentrennung, 30 % Dunkel) */
+  --canvas: #ffffff;
+  --surface: #f4f4f2;
+  --surface-elevated: #ffffff;
+  --surface-muted: #ecece8;
+  --surface-hover: #e7e7e2;
+  --border: #e2e2dc;
+  --border-subtle: #eaeae5;
+  --text-strong: #202328;
+  --text: #202328;
+  --text-body: #383d45;
+  --text-muted: #5c626d;
+  --text-faint: #747b86;
+  --chart-empty: #e8e8e3;
+  --on-media: #ffffff;
+
+  /* Muted Semantic Status Tones (gedeckte Töne passend zu den Firmenfarben) */
+  --success-50: #eaf2ee;
+  --success-200: #c4dbd0;
+  --success-600: #2d6a54;
+  --success-700: #21513f;
+
+  --warning-50: #f6efe4;
+  --warning-200: #e4cfa9;
+  --warning-600: #9a6324;
+  --warning-700: #784c19;
+
+  --danger-50: #f7ecea;
+  --danger-200: #e3bfb9;
+  --danger-600: #a63a2b;
+  --danger-700: #852c20;
+  --danger-contrast: #ffffff;
+
+  --qr-bg: #ffffff;
+  --scrim: rgba(32, 35, 40, 0.52);
+
+  /* Klare, eckige Formen — keine Pillen, keine Farbverläufe, keine Schatten/Leuchteffekte */
+  --radius-card: 2px;
+  --radius-tile: 2px;
+  --radius-control: 2px;
+  --radius-chip: 2px;
+  --radius-icon: 2px;
+  --radius-xs: 2px;
+  --radius-bar: 0px;
+  --radius-pill: 2px;
+
+  --shadow-2xs: none;
+  --shadow-xs: none;
+  --shadow-card: none;
+  --shadow-lift: none;
+  --shadow-pop: 0 12px 32px rgba(32, 35, 40, 0.14);
+  --shadow-glow-accent: none;
+  --focus-ring: 0 0 0 2px var(--canvas), 0 0 0 4px var(--ink-900);
+
+  /* Typography — Montserrat überall */
+  --font-sans: 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Mobile-first Montserrat Font Sizes */
+  --fs-display-xl: 24px;
+  --fs-display-lg: 20px;
+  --fs-display-md: 18px;
+  --fs-display-sm: 16px;
+  --fs-score: 26px;
+  --fs-stat: 24px;
+  --fs-stat-sm: 20px;
+  --fs-hero: var(--fs-display-xl);
+  --fs-title: var(--fs-display-lg);
+  --fs-card: 15px;
+  --fs-kpi: var(--fs-stat);
+  --fs-body: 14px;
+  --fs-caption: 12px;
+  --fs-micro: 11px;
+
+  --lh-display: 1.18;
+  --lh-tight: 1.28;
+  --lh-body: 1.6;
+  --ls-display: -0.02em;
+  --ls-caps: 0.05em;
+
+  /* Motion */
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 260ms;
+  --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --lift: 0px;
+
+  /* Generous Spacing (4px base grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Control & Avatar Sizes */
+  --control-sm: 34px;
+  --control-md: 42px;
+  --control-lg: 48px;
+  --avatar-sm: 32px;
+  --avatar-md: 40px;
+  --avatar-lg: 48px;
+  --avatar-xl: 72px;
+
+  /* Layout */
+  --sidebar-width: 264px;
+  --sidebar-collapsed: 72px;
+  --topbar-height: 64px;
+  --content-max: 1320px;
+  --z-sticky: 50;
+  --z-drawer: 900;
+  --z-modal: 1000;
+  --z-toast: 1100;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --fs-display-xl: 30px;
+    --fs-display-lg: 24px;
+    --fs-display-md: 20px;
+    --fs-display-sm: 17px;
+    --fs-score: 30px;
+    --fs-stat: 28px;
+    --fs-stat-sm: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --canvas: #16181c;
+  --surface: #202328;
+  --surface-elevated: #282c33;
+  --surface-muted: #1b1e23;
+  --surface-hover: #2d323a;
+  --border: #343942;
+  --border-subtle: #2b3038;
+
+  --text-strong: #ffffff;
+  --text: #f4f4f2;
+  --text-body: #d2d5dc;
+  --text-muted: #9ea4b0;
+  --text-faint: #808794;
+  --chart-empty: #2a2e35;
+
+  --ink-900: #111317;
+  --ink-800: #1b1e23;
+  --ink-700: #282c33;
+  --ink-line: #2f343d;
+  --ink-text: #ffffff;
+  --ink-muted: #a6acb8;
+
+  --brand-50: #1d2e34;
+  --brand-100: #253d45;
+  --brand-300: #6894a2;
+  --brand-400: #87b0bd;
+  --brand-600: #3d7586;
+  --brand-700: #9bc1cd;
+  --brand-900: #17272c;
+  --brand-contrast: #ffffff;
+
+  --accent-50: #311d18;
+  --accent-100: #492a22;
+  --accent-600: #c96448;
+  --accent-700: #e59a85;
+  --accent-contrast: #ffffff;
+
+  --company-management-soft: #1e3137;
+  --company-catering-soft: #35201a;
+  --company-foodworks-soft: #382115;
+
+  --success-50: #182b23;
+  --success-200: #26483a;
+  --success-600: #4ca382;
+  --success-700: #8ad1b6;
+
+  --warning-50: #2f2414;
+  --warning-200: #543e1f;
+  --warning-600: #d19447;
+  --warning-700: #e8bc82;
+
+  --danger-50: #321b18;
+  --danger-200: #5c2b25;
+  --danger-600: #d45b4b;
+  --danger-700: #eba096;
+  --danger-contrast: #ffffff;
+
+  --scrim: rgba(0, 0, 0, 0.68);
+  --shadow-pop: 0 14px 36px rgba(0, 0, 0, 0.5);
+  --focus-ring: 0 0 0 2px var(--canvas), 0 0 0 4px #ffffff;
+}

@@ -1,0 +1,76 @@
+/*
+ * M&M Connect Mobile Bottom Tab Bar — Native-feel phone navigation (< 1024px)
+ * Respects iOS/Android safe-area-inset-bottom, clean high-contrast M&M design.
+ */
+
+.mm-mobile-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+  background: var(--canvas);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 16px rgba(32, 35, 40, 0.06);
+}
+
+:root[data-theme='dark'] .mm-mobile-nav {
+  background: #16181c;
+  border-top-color: #2b3038;
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.mm-mobile-nav-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 54px;
+  padding: 6px 2px;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  cursor: pointer;
+  transition: color var(--dur-fast), background-color var(--dur-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mm-mobile-nav-btn:active {
+  background: var(--surface);
+}
+
+.mm-mobile-nav-btn.is-active {
+  color: var(--text-strong);
+  font-weight: 800;
+}
+
+.mm-mobile-nav-btn.is-active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16%;
+  right: 16%;
+  height: 3px;
+  background: var(--text-strong);
+}
+
+.mm-mobile-nav-btn:focus-visible {
+  outline: 2px solid var(--text-strong);
+  outline-offset: -2px;
+}
+
+@media (min-width: 1024px) {
+  .mm-mobile-nav {
+    display: none;
+  }
+}

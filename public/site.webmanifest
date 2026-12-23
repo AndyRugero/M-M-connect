@@ -1,0 +1,29 @@
+{
+  "name": "M&M Connect",
+  "short_name": "M&M Connect",
+  "description": "Mitarbeiter-App & Admin-Plattform der M&M Unternehmensgruppe",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#202328",
+  "icons": [
+    {
+      "src": "/icons/PWA_192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/PWA_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/PWA_maskable_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

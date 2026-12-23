@@ -1,0 +1,237 @@
+/* M&M Connect Topbar — Clean white bar, angular search field, zero gradients */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--topbar-height);
+  padding: 0 var(--space-4);
+  background: var(--canvas);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.topbar-menu {
+  margin-left: calc(var(--space-2) * -1);
+}
+
+.topbar-mobile-brand {
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  background: none;
+  padding: 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.topbar-mobile-brand img {
+  display: block;
+  height: 26px;
+  width: auto;
+  object-fit: contain;
+}
+
+.topbar-crumbs {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.topbar-crumbs span {
+  color: var(--text-strong);
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-crumbs svg,
+.topbar-crumb-home,
+.topbar-kbd,
+.topbar-search,
+.topbar-cta-label {
+  display: none;
+}
+
+.topbar-crumb-home {
+  border: none;
+  background: none;
+  padding: 2px var(--space-1);
+  margin-left: calc(var(--space-1) * -1);
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: color var(--dur-base);
+}
+
+.topbar-crumb-home:hover {
+  color: var(--text-strong);
+}
+
+.topbar-crumb-home:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.topbar-search {
+  position: relative;
+  flex: 1;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.topbar-search-icon {
+  position: absolute;
+  left: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.topbar-search input {
+  width: 100%;
+  height: 40px;
+  padding: 0 72px 0 38px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: border-color var(--dur-base), background-color var(--dur-base);
+}
+
+.topbar-search input:hover {
+  border-color: var(--border);
+}
+
+.topbar-search input:focus-visible {
+  outline: none;
+  background: var(--canvas);
+  border-color: var(--text-strong);
+}
+
+.topbar-search input::placeholder {
+  color: var(--text-muted);
+}
+
+.topbar-kbd {
+  position: absolute;
+  right: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.topbar-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-tile);
+  background: var(--canvas);
+  box-shadow: var(--shadow-pop);
+  animation: ui-pop-in var(--dur-base) var(--ease-out);
+}
+
+.topbar-results li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 40px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-xs);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.topbar-results li.is-active {
+  background: var(--text-strong);
+  color: var(--canvas);
+}
+
+.topbar-results li.topbar-results-empty {
+  color: var(--text-muted);
+  font-weight: 500;
+  cursor: default;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.topbar-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-xs);
+  background: var(--company-catering);
+  border: 2px solid var(--canvas);
+}
+
+.topbar-cta {
+  display: none;
+  width: var(--control-md);
+  padding: 0;
+  margin-left: var(--space-1);
+}
+
+@media (min-width: 768px) {
+  .topbar-crumbs {
+    display: flex;
+  }
+
+  .topbar-crumbs svg,
+  .topbar-crumb-home,
+  .topbar-kbd {
+    display: initial;
+  }
+
+  .topbar-search {
+    display: block;
+  }
+
+  .topbar-cta-label {
+    display: inline;
+  }
+
+  .topbar-cta {
+    display: inline-flex;
+    width: auto;
+    padding: 0 var(--space-5);
+    margin-left: var(--space-2);
+  }
+}
+
+@media (min-width: 1024px) {
+  .topbar {
+    gap: var(--space-4);
+    padding: 0 var(--space-8);
+  }
+
+  .topbar-menu,
+  .topbar-mobile-brand {
+    display: none;
+  }
+}
