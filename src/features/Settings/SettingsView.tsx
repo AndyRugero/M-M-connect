@@ -71,20 +71,14 @@ export default function SettingsView({
         </div>
       </section>
 
-      {/* Official M&M Connect Branding & Typography Preview */}
+      {/* Official M&M Connect App Logos */}
       <section className="card">
         <div className="ui-card-head">
           <div>
             <h2 className="ui-section-title">
-              {renderMmText(lang === 'de' ? 'M&M Connect Design & Schrift' : 'M&M Connect Brand & Typography')}
+              {renderMmText('M&M Connect App Logos')}
             </h2>
-            <span className="ui-caption">
-              {lang === 'de'
-                ? 'Offizielle Logos (Hell & Dunkel) und Schriftart Montserrat aus dem Design-Paket'
-                : 'Official logos (light & dark) and Montserrat typeface from the Design Package'}
-            </span>
           </div>
-          <span className="badge badge--ink">Montserrat</span>
         </div>
         <div
           style={{
@@ -134,28 +128,6 @@ export default function SettingsView({
               width={185}
               height={46}
               style={{ height: 42, width: 'auto', maxWidth: '100%', objectFit: 'contain' }}
-            />
-          </div>
-
-          <div
-            style={{
-              padding: 'var(--space-5)',
-              background: '#ffffff',
-              color: '#202328',
-              borderRadius: 'var(--radius-tile)',
-              border: '1px solid var(--border)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: 96,
-            }}
-          >
-            <img
-              src="/brand/MM_Connect_Icon.svg"
-              alt="M&M Connect Icon"
-              width={52}
-              height={52}
-              style={{ width: 52, height: 52, border: '1px solid #e2e2dc', borderRadius: 2, flexShrink: 0 }}
             />
           </div>
         </div>
