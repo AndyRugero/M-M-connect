@@ -102,9 +102,9 @@ export default function SettingsView({
               borderRadius: 'var(--radius-tile)',
               border: '1px solid var(--border)',
               display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              gap: 14,
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: 96,
             }}
           >
             <img
@@ -112,11 +112,8 @@ export default function SettingsView({
               alt="M&M Connect Logo (Hell)"
               width={185}
               height={46}
-              style={{ height: 42, width: 'auto', maxWidth: '100%', objectFit: 'contain', alignSelf: 'flex-start' }}
+              style={{ height: 42, width: 'auto', maxWidth: '100%', objectFit: 'contain' }}
             />
-            <span style={{ fontSize: 12, fontWeight: 600, color: '#5c626d' }}>
-              {lang === 'de' ? 'Logo Dunkel · für helle Flächen (#FFFFFF)' : 'Dark logo · for light surfaces (#FFFFFF)'}
-            </span>
           </div>
 
           <div
@@ -126,9 +123,9 @@ export default function SettingsView({
               color: '#ffffff',
               borderRadius: 'var(--radius-tile)',
               display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              gap: 14,
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: 96,
             }}
           >
             <img
@@ -136,11 +133,8 @@ export default function SettingsView({
               alt="M&M Connect Logo (Weiß)"
               width={185}
               height={46}
-              style={{ height: 42, width: 'auto', maxWidth: '100%', objectFit: 'contain', alignSelf: 'flex-start' }}
+              style={{ height: 42, width: 'auto', maxWidth: '100%', objectFit: 'contain' }}
             />
-            <span style={{ fontSize: 12, fontWeight: 600, color: '#b5bac3' }}>
-              {lang === 'de' ? 'Logo Weiß · für dunkle Flächen (#202328)' : 'White logo · for dark surfaces (#202328)'}
-            </span>
           </div>
 
           <div
@@ -152,7 +146,8 @@ export default function SettingsView({
               border: '1px solid var(--border)',
               display: 'flex',
               alignItems: 'center',
-              gap: 16,
+              justifyContent: 'center',
+              minHeight: 96,
             }}
           >
             <img
@@ -162,12 +157,6 @@ export default function SettingsView({
               height={52}
               style={{ width: 52, height: 52, border: '1px solid #e2e2dc', borderRadius: 2, flexShrink: 0 }}
             />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <strong style={{ fontSize: 14, fontWeight: 800, color: '#202328' }}>Montserrat</strong>
-              <span style={{ fontSize: 12, fontWeight: 500, color: '#5c626d' }}>
-                Regular · Medium · SemiBold · Bold · ExtraBold
-              </span>
-            </div>
           </div>
         </div>
       </section>
@@ -216,9 +205,8 @@ export default function SettingsView({
                   style={{ maxHeight: 46, width: 'auto', maxWidth: '100%', objectFit: 'contain' }}
                 />
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
                 <CompanyBadge company={c.id} />
-                <code style={{ fontSize: 11, fontWeight: 700, color: '#5c626d' }}>{c.color}</code>
               </div>
             </div>
           ))}
