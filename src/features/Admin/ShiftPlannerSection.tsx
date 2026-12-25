@@ -32,6 +32,7 @@ import {
   type WeeklyAvailabilityPlan,
 } from '../../types/mmTypes';
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
+import { buildGoogleMapsSearchUrl } from '../../components/LocationMapEmbed';
 import TimePicker24, { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment, t } from '../../lib/i18n';
 import { openCateringDayPdf, openWorkerSchedulePdf } from '../../lib/pdfExport';
@@ -292,11 +293,13 @@ export default function ShiftPlannerSection({
           endTimeApprox: d.endTimeApprox,
           client: d.client.trim() || 'M&M Catering',
           location: d.location.trim() || 'Marktstraße 5, 2331 Vösendorf',
-          mapsUrl: `https://maps.google.com/?q=${encodeURIComponent(d.location.trim() || 'Vösendorf')}`,
+          mapsUrl: buildGoogleMapsSearchUrl(d.location.trim() || 'Marktstraße 5, 2331 Vösendorf'),
           contactPerson: d.contactPerson.trim(),
           contactPhone: d.contactPhone.trim(),
           dressCode: d.dressCode,
           department: d.department,
+          specialTask: d.specialTask.trim() || undefined,
+          warningNote: warningTrimmed || undefined,
           notes: noteParts.join(' · '),
           assignedStaffIds: [selectedWorker.id],
         },
@@ -436,11 +439,13 @@ export default function ShiftPlannerSection({
           endTimeApprox: grp.endTimeApprox,
           client: cleanClient,
           location: cleanLocation,
-          mapsUrl: `https://maps.google.com/?q=${encodeURIComponent(cleanLocation)}`,
+          mapsUrl: buildGoogleMapsSearchUrl(cleanLocation),
           contactPerson: cateringContact.trim(),
           contactPhone: cateringPhone.trim(),
           dressCode: cateringDress,
           department: grp.department,
+          specialTask: grp.specialTask.trim() || undefined,
+          warningNote: warningTrimmed || undefined,
           notes: noteParts.join(' · '),
           assignedStaffIds: grp.staffIds,
         },

@@ -7,7 +7,7 @@ import {
   loadPersistedSession,
   savePersistedSession,
 } from './lib/api';
-import { loadWorkspace, saveWorkspace, type WorkspaceState } from './lib/mmStore';
+import { STORE_KEY, loadWorkspace, saveWorkspace, type WorkspaceState } from './lib/mmStore';
 import {
   fullName,
   isNoticeForUser,
@@ -42,6 +42,13 @@ import ProfileView from './features/Profile/ProfileView';
 import SettingsView from './features/Settings/SettingsView';
 import AdminView from './features/Admin/AdminView';
 import './App.css';
+
+function createClientId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
 
 function generateLocalPin(length = 6): string {
   let out = '';
@@ -82,6 +89,17 @@ export default function App() {
   useEffect(() => {
     saveWorkspace(workspace);
   }, [workspace]);
+
+  // Live cross-tab sync: changes made in an Admin tab (shifts, notices, availability lock) reflect immediately in open Worker tabs
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORE_KEY) {
+        setWorkspace(loadWorkspace());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   // Silent background sync with live backend when online — NEVER logs out on offline/screen-wake/network error!
   useEffect(() => {
@@ -455,17 +473,19 @@ export default function App() {
 
   const handleCreateShift = (shift: Omit<ShiftItem, 'id' | 'updatedAt'>, notifyTeam: boolean) => {
     const now = new Date().toISOString();
-    const created: ShiftItem = { ...shift, id: `sh-${Date.now()}`, updatedAt: now };
+    const created: ShiftItem = { ...shift, id: createClientId('sh'), updatedAt: now };
     setWorkspace((prev) => {
       const nextNotices = notifyTeam
         ? [
             {
-              id: `not-${Date.now()}`,
+              id: createClientId('not'),
               company: shift.company,
               title: `Neuer Dienst: ${shift.client} am ${shift.date} ab ${shift.startTime}`,
               body: `Standort: ${shift.location}. Bereich: ${shift.department}. Arbeitskleidung: ${shift.dressCode}.`,
               type: 'shift_change' as const,
               mandatoryPopup: true,
+              targetScope: shift.assignedStaffIds.length > 0 ? ('staff' as const) : ('all' as const),
+              targetUserIds: shift.assignedStaffIds,
               createdAt: now,
               createdBy: fullName(me),
               acknowledgedByIds: [me.id],
@@ -767,6 +787,9 @@ export default function App() {
               onToggleStaffActive={handleToggleStaffActive}
               onResetStaffPassword={handleResetStaffPassword}
               onRemoveStaff={handleRemoveStaff}
+              onToggleAvailabilityLock={(locked) =>
+                handleSaveSettings({ ...workspace.settings, availabilityLocked: locked })
+              }
               onOverrideAvailability={handleOverrideAvailability}
               onCreateShift={handleCreateShift}
               onUpdateShift={handleUpdateShift}
@@ -790,6 +813,7 @@ export default function App() {
               hours={workspace.hours}
               vacations={workspace.vacations}
               notices={visibleNotices}
+              settings={workspace.settings}
               onNavigate={setView}
             />
           )}
@@ -799,6 +823,9 @@ export default function App() {
               me={me}
               lang={lang}
               shifts={workspace.shifts}
+              notices={visibleNotices}
+              settings={workspace.settings}
+              availabilityLocked={Boolean(workspace.settings.availabilityLocked)}
               savedPlans={workspace.availabilityPlans.filter((p) => p.userId === me.id)}
               onSavePlan={handleSaveAvailability}
               onNavigate={setView}

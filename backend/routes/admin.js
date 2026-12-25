@@ -24,6 +24,7 @@ const formatSettingsRow = (row) => {
       dressCodeTemplates: ['Schwarze Stoffhose, weißes Hemd/Bluse, schwarze Schuhe'],
       autoSendMonthlyHours: true,
       allowSelfRegistration: false,
+      availabilityLocked: false,
       availabilityCutoffDay: 4,
       availabilityCutoffTime: '14:30',
     };
@@ -36,6 +37,7 @@ const formatSettingsRow = (row) => {
     dressCodeTemplates: row.dress_code_templates,
     autoSendMonthlyHours: Boolean(row.auto_send_monthly_hours),
     allowSelfRegistration: Boolean(row.allow_self_registration ?? false),
+    availabilityLocked: Boolean(row.availability_locked ?? false),
     availabilityCutoffDay: Number(row.availability_cutoff_day ?? 4),
     availabilityCutoffTime: row.availability_cutoff_time || '14:30',
   };
@@ -63,9 +65,9 @@ module.exports = (db) => {
       await db.run(
         `INSERT INTO company_settings (
            id, company_name, hours_report_email, logo_url, departments, dress_code_templates,
-           auto_send_monthly_hours, allow_self_registration, availability_cutoff_day, availability_cutoff_time, updated_at
+           auto_send_monthly_hours, allow_self_registration, availability_locked, availability_cutoff_day, availability_cutoff_time, updated_at
          )
-         VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+         VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
          ON CONFLICT (id) DO UPDATE SET
            company_name = EXCLUDED.company_name,
            hours_report_email = EXCLUDED.hours_report_email,
@@ -74,6 +76,7 @@ module.exports = (db) => {
            dress_code_templates = EXCLUDED.dress_code_templates,
            auto_send_monthly_hours = EXCLUDED.auto_send_monthly_hours,
            allow_self_registration = EXCLUDED.allow_self_registration,
+           availability_locked = EXCLUDED.availability_locked,
            availability_cutoff_day = EXCLUDED.availability_cutoff_day,
            availability_cutoff_time = EXCLUDED.availability_cutoff_time,
            updated_at = NOW()`,
@@ -85,6 +88,7 @@ module.exports = (db) => {
           data.dressCodeTemplates,
           data.autoSendMonthlyHours,
           data.allowSelfRegistration,
+          Boolean(data.availabilityLocked),
           data.availabilityCutoffDay,
           data.availabilityCutoffTime,
         ]

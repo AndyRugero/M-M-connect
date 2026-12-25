@@ -15,6 +15,10 @@ import {
 import { formatShortDate, type AppLanguage } from '@mm/shared';
 import { MM_COMPANY_LIST, type MmCompanyId, type ShiftItem, type StaffUser } from '../../types/mmTypes';
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
+import LocationMapEmbed, {
+  buildGoogleMapsDirectionsUrl,
+  buildGoogleMapsSearchUrl,
+} from '../../components/LocationMapEmbed';
 import { localizeDepartment, t } from '../../lib/i18n';
 import PageHero from '../Layout/PageHero';
 import {
@@ -362,16 +366,27 @@ export default function CalendarView({ me, lang, shifts }: CalendarViewProps) {
                           </span>
                         </div>
                       </div>
-                      <a
-                        href={s.mapsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mm-cal-nav-btn"
-                        style={{ textDecoration: 'none' }}
-                      >
-                        <MapPin size={12} aria-hidden="true" /> {t(lang, 'openMaps')}{' '}
-                        <ExternalLink size={11} aria-hidden="true" />
-                      </a>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <a
+                          href={buildGoogleMapsDirectionsUrl(s.location)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mm-cal-nav-btn"
+                          style={{ textDecoration: 'none' }}
+                        >
+                          <MapPin size={12} aria-hidden="true" /> {lang === 'de' ? 'Route' : 'Directions'}{' '}
+                          <ExternalLink size={11} aria-hidden="true" />
+                        </a>
+                        <a
+                          href={buildGoogleMapsSearchUrl(s.location)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mm-cal-nav-btn"
+                          style={{ textDecoration: 'none' }}
+                        >
+                          Google Maps <ExternalLink size={11} aria-hidden="true" />
+                        </a>
+                      </div>
                     </div>
                   );
                 })}
@@ -447,14 +462,7 @@ export default function CalendarView({ me, lang, shifts }: CalendarViewProps) {
                 </div>
 
                 <div style={{ paddingTop: 6 }}>
-                  <a
-                    href={s.mapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn--secondary btn--sm"
-                  >
-                    <MapPin size={13} aria-hidden="true" /> {t(lang, 'openMaps')} <ExternalLink size={12} aria-hidden="true" />
-                  </a>
+                  <LocationMapEmbed location={s.location} lang={lang} compact />
                 </div>
               </div>
             </article>

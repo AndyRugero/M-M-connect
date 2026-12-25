@@ -4,6 +4,7 @@
 
 ALTER TABLE company_settings
   ADD COLUMN IF NOT EXISTS allow_self_registration BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS availability_locked BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS availability_cutoff_day INTEGER NOT NULL DEFAULT 4 CHECK (availability_cutoff_day BETWEEN 0 AND 6),
   ADD COLUMN IF NOT EXISTS availability_cutoff_time TEXT NOT NULL DEFAULT '14:30';
 

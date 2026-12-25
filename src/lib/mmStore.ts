@@ -13,7 +13,7 @@ import type {
   WorkerMessage,
 } from '../types/mmTypes';
 
-const STORE_KEY = 'mm_connect_workspace_v9';
+export const STORE_KEY = 'mm_connect_workspace_v9';
 
 export interface WorkspaceState {
   staff: StaffUser[];
@@ -158,7 +158,7 @@ const INITIAL_STATE: WorkspaceState = {
       endTimeApprox: '23:30',
       client: 'M&M Catering GmbH',
       location: 'Marktstraße 5, 2331 Vösendorf',
-      mapsUrl: 'https://maps.google.com/?q=Marktstra%C3%9Fe+5,+2331+V%C3%B6sendorf',
+      mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Marktstra%C3%9Fe%205%2C%202331%20V%C3%B6sendorf',
       contactPerson: 'Andy Rugero',
       contactPhone: '+43 676 9781869',
       contactEmail: 'office@m-m.co.at',
@@ -176,7 +176,7 @@ const INITIAL_STATE: WorkspaceState = {
       endTimeApprox: '16:00',
       client: 'DO&CO · Abteilung Bäckerei',
       location: 'Dampfmühlgasse 5, 1110 Wien',
-      mapsUrl: 'https://maps.google.com/?q=Dampfm%C3%BChlgasse+5,+1110+Wien',
+      mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Dampfm%C3%BChlgasse%205%2C%201110%20Wien',
       contactPerson: '',
       contactPhone: '',
       dressCode: 'Kochjacke weiß, Sicherheitsschuhe, Schürze',
@@ -193,7 +193,7 @@ const INITIAL_STATE: WorkspaceState = {
       endTimeApprox: '00:00',
       client: "Walter's Restaurant · DON Catering",
       location: "Walter's Restaurant, Wien",
-      mapsUrl: 'https://maps.google.com/?q=Walters+Restaurant+Wien',
+      mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Walters%20Restaurant%2C%20Wien',
       contactPerson: 'Andy Rugero',
       contactPhone: '+43 676 9781869',
       contactEmail: 'office@m-m.co.at',
@@ -359,6 +359,7 @@ const INITIAL_STATE: WorkspaceState = {
     dressCodeTemplates: [...DEFAULT_DRESS_CODES],
     autoSendMonthlyHours: true,
     allowSelfRegistration: false,
+    availabilityLocked: false,
     availabilityCutoffDay: 4,
     availabilityCutoffTime: '14:30',
   },

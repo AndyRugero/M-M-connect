@@ -69,6 +69,7 @@ export const companySettingsSchema = z.object({
   dressCodeTemplates: z.array(z.string().trim().min(1).max(240)).min(1),
   autoSendMonthlyHours: z.boolean().default(true),
   allowSelfRegistration: z.boolean().optional().default(false),
+  availabilityLocked: z.boolean().optional().default(false),
   availabilityCutoffDay: z.number().int().min(0).max(6).optional().default(4),
   availabilityCutoffTime: z
     .string()
@@ -101,6 +102,8 @@ export const shiftSchema = z.object({
   contactEmail: z.string().trim().max(180).optional().default(''),
   dressCode: z.string().trim().max(240).optional().default(''),
   department: z.string().trim().min(1).max(60).default('Service'),
+  specialTask: z.string().trim().max(120).optional().default(''),
+  warningNote: z.string().trim().max(1000).optional().default(''),
   assignedStaffIds: z.array(z.string().uuid()).default([]),
   notes: z.string().trim().max(1000).optional().default(''),
   notifyTeam: z.boolean().optional().default(true),

@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowRight,
   Bell,
   Briefcase,
@@ -6,7 +7,7 @@ import {
   CalendarCheck2,
   CalendarDays,
   Clock,
-  ExternalLink,
+  Download,
   Mail,
   MapPin,
   Palmtree,
@@ -21,6 +22,7 @@ import {
   type AppLanguage,
 } from '@mm/shared';
 import type {
+  CompanySettings,
   HoursEntry,
   MandatoryNotice,
   ShiftItem,
@@ -28,7 +30,10 @@ import type {
   VacationRequest,
 } from '../../types/mmTypes';
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
+import LocationMapEmbed from '../../components/LocationMapEmbed';
+import { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment, t } from '../../lib/i18n';
+import { extractShiftTaskAndWarning, openPersonalShiftsPdf } from '../../lib/pdfExport';
 import PageHero from '../Layout/PageHero';
 import type { View } from '../Layout/navigation';
 import './DashboardView.css';
@@ -40,6 +45,7 @@ interface DashboardViewProps {
   hours: HoursEntry[];
   vacations: VacationRequest[];
   notices: MandatoryNotice[];
+  settings: CompanySettings;
   onNavigate: (view: View) => void;
 }
 
@@ -50,6 +56,7 @@ export default function DashboardView({
   hours,
   vacations,
   notices,
+  settings,
   onNavigate,
 }: DashboardViewProps) {
   const myShifts = shifts
@@ -57,6 +64,7 @@ export default function DashboardView({
     .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
 
   const nextShift = myShifts[0] ?? null;
+  const nextParsed = nextShift ? extractShiftTaskAndWarning(nextShift) : null;
 
   const myHours = hours.filter((h) => h.userId === me.id);
   const totalMinutes = myHours.reduce(
@@ -66,6 +74,28 @@ export default function DashboardView({
 
   const myPendingVacations = vacations.filter((v) => v.userId === me.id && v.status === 'pending').length;
   const unreadNotices = notices.filter((n) => !n.acknowledgedByIds.includes(me.id)).length;
+
+  const handleDownloadSchedule = (subset?: ShiftItem[], label?: string) => {
+    const list = subset && subset.length > 0 ? subset : myShifts;
+    const periodLabel =
+      label ||
+      (list.length > 1
+        ? `${formatShortDate(list[0].date, lang)} – ${formatShortDate(list[list.length - 1].date, lang)}`
+        : list[0]
+          ? formatShortDate(list[0].date, lang)
+          : lang === 'de'
+            ? 'Aktueller Dienstplan'
+            : 'Current Schedule');
+
+    openPersonalShiftsPdf({
+      worker: me,
+      shifts: list,
+      adminNotices: notices,
+      settings,
+      lang,
+      periodLabel,
+    });
+  };
 
   return (
     <div className="mm-dash">
@@ -78,6 +108,9 @@ export default function DashboardView({
               <div className="mm-hero-shift-top">
                 <CompanyBadge company={nextShift.company} short />
                 <strong className="mm-hero-shift-client">{renderMmText(nextShift.client)}</strong>
+                {nextParsed?.specialTask && (
+                  <span className="badge badge--accent">{nextParsed.specialTask}</span>
+                )}
               </div>
               <div className="mm-hero-shift-schedule">
                 <span className="mm-hero-shift-date">
@@ -86,7 +119,12 @@ export default function DashboardView({
                 </span>
                 <span className="mm-hero-shift-time">
                   <Clock size={15} aria-hidden="true" />
-                  {t(lang, 'fromToApprox', { start: nextShift.startTime, end: nextShift.endTimeApprox })}
+                  {nextShift.startTime}–{nextShift.endTimeApprox} Uhr
+                  {isNextDayTime(nextShift.startTime, nextShift.endTimeApprox) && (
+                    <span className="badge badge--warning" style={{ marginLeft: 4 }}>
+                      {lang === 'de' ? '+1 Tag' : '+1 day'}
+                    </span>
+                  )}
                 </span>
               </div>
             </div>
@@ -109,6 +147,14 @@ export default function DashboardView({
             >
               <CalendarCheck2 size={16} aria-hidden="true" /> {t(lang, 'nextWeekAvailabilityBtn')}
             </button>
+            <button
+              type="button"
+              className="btn btn--secondary btn--lg"
+              disabled={myShifts.length === 0}
+              onClick={() => handleDownloadSchedule()}
+            >
+              <Download size={16} aria-hidden="true" /> {t(lang, 'downloadSchedulePdf')}
+            </button>
             <button type="button" className="btn btn--orange btn--lg" onClick={() => onNavigate('hours')}>
               {t(lang, 'sendHours')} <ArrowRight size={16} aria-hidden="true" />
             </button>
@@ -116,7 +162,7 @@ export default function DashboardView({
         }
       />
 
-      {/* Quick Action KPI Tiles — selective single-color accent on Hours (orange) & Calendar (green), others clean */}
+      {/* Quick Action KPI Tiles */}
       <div className="mm-quick-grid">
         <button type="button" className="mm-quick-tile mm-quick-tile--orange" onClick={() => onNavigate('hours')}>
           <span className="mm-quick-tile-label">
@@ -157,20 +203,43 @@ export default function DashboardView({
             {nextShift && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <CompanyBadge company={nextShift.company} />
-                <a
-                  href={nextShift.mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
                   className="btn btn--secondary btn--sm"
+                  onClick={() => handleDownloadSchedule([nextShift], formatShortDate(nextShift.date, lang))}
                 >
-                  <MapPin size={14} aria-hidden="true" /> {t(lang, 'openMaps')} <ExternalLink size={12} aria-hidden="true" />
-                </a>
+                  <Download size={13} aria-hidden="true" />{' '}
+                  {lang === 'de' ? 'Dienst PDF' : 'Shift PDF'}
+                </button>
               </div>
             )}
           </div>
 
           {nextShift ? (
             <div className="mm-shift-details">
+              {nextParsed?.warningNote && (
+                <div
+                  className="mm-detail-box mm-detail-box--wide"
+                  style={{
+                    borderColor: '#b8553a',
+                    background: 'rgba(252, 106, 34, 0.1)',
+                    flexDirection: 'row',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                  }}
+                >
+                  <AlertTriangle size={18} color="#b8553a" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                  <div>
+                    <strong style={{ display: 'block', fontSize: 12, color: '#9c2b23', textTransform: 'uppercase' }}>
+                      {lang === 'de' ? 'Wichtige Notiz / Warnung vom Büro' : 'Important Notice / Warning from Office'}
+                    </strong>
+                    <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-strong)' }}>
+                      {nextParsed.warningNote}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <div className="mm-detail-box">
                 <span className="mm-detail-label">
                   <CalendarDays size={13} aria-hidden="true" /> {t(lang, 'date')}
@@ -185,7 +254,12 @@ export default function DashboardView({
                   <Clock size={13} aria-hidden="true" /> {t(lang, 'time')}
                 </span>
                 <span className="mm-detail-value mm-detail-value--prominent">
-                  {t(lang, 'fromToApprox', { start: nextShift.startTime, end: nextShift.endTimeApprox })}
+                  {nextShift.startTime}–{nextShift.endTimeApprox} Uhr
+                  {isNextDayTime(nextShift.startTime, nextShift.endTimeApprox) && (
+                    <span className="badge badge--warning" style={{ marginLeft: 8, verticalAlign: 'middle' }}>
+                      {lang === 'de' ? '+1 Tag' : '+1 day'}
+                    </span>
+                  )}
                 </span>
               </div>
 
@@ -194,6 +268,11 @@ export default function DashboardView({
                   <MapPin size={13} aria-hidden="true" /> {t(lang, 'location')}
                 </span>
                 <span className="mm-detail-value">{renderMmText(nextShift.location)}</span>
+              </div>
+
+              {/* Real interactive Google Map for the exact shift venue */}
+              <div className="mm-detail-box--wide">
+                <LocationMapEmbed location={nextShift.location} lang={lang} />
               </div>
 
               <div className="mm-detail-box">
@@ -207,8 +286,11 @@ export default function DashboardView({
                 <span className="mm-detail-label">
                   <Briefcase size={13} aria-hidden="true" /> {t(lang, 'department')}
                 </span>
-                <div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   <span className="mm-dept-pill">{localizeDepartment(nextShift.department, lang)}</span>
+                  {nextParsed?.specialTask && (
+                    <span className="badge badge--accent">{nextParsed.specialTask}</span>
+                  )}
                 </div>
               </div>
 
@@ -240,10 +322,10 @@ export default function DashboardView({
                 </span>
               </div>
 
-              {nextShift.notes && (
+              {nextParsed?.cleanNotes && (
                 <div className="mm-detail-box mm-detail-box--wide">
                   <span className="mm-detail-label">{t(lang, 'notesLabel')}</span>
-                  <span style={{ fontSize: 13.5, color: 'var(--text-body)' }}>{renderMmText(nextShift.notes)}</span>
+                  <span style={{ fontSize: 13.5, color: 'var(--text-body)' }}>{renderMmText(nextParsed.cleanNotes)}</span>
                 </div>
               )}
             </div>
@@ -254,7 +336,7 @@ export default function DashboardView({
           )}
         </section>
 
-        {/* Right Panel: Upcoming Shifts & Team Notices */}
+        {/* Right Panel: Upcoming Shifts (with PDF Download) & Team Notices */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
           <section className="card">
             <div className="ui-card-head">
@@ -262,29 +344,70 @@ export default function DashboardView({
                 <h2 className="ui-section-title">{t(lang, 'upcomingShifts')}</h2>
                 <span className="ui-caption">{renderMmText('M&M Unternehmensgruppe')}</span>
               </div>
-              <button
-                type="button"
-                className="btn btn--secondary btn--sm"
-                onClick={() => onNavigate('calendar')}
-              >
-                {t(lang, 'calendar')}
-              </button>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn--orange btn--sm"
+                  disabled={myShifts.length === 0}
+                  onClick={() => handleDownloadSchedule()}
+                >
+                  <Download size={13} aria-hidden="true" />{' '}
+                  {lang === 'de' ? 'Dienst herunterladen' : 'Download PDF'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => onNavigate('calendar')}
+                >
+                  {t(lang, 'calendar')}
+                </button>
+              </div>
             </div>
             <div className="mm-list-pad">
-              {myShifts.map((s) => (
-                <div key={s.id} className="mm-mini-row">
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <CompanyBadge company={s.company} short />
-                      <span className="mm-dept-pill">{localizeDepartment(s.department, lang)}</span>
+              {myShifts.length === 0 ? (
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>{t(lang, 'noUpcomingShift')}</p>
+              ) : (
+                myShifts.map((s) => {
+                  const parsed = extractShiftTaskAndWarning(s);
+                  return (
+                    <div key={s.id} className="mm-mini-row">
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <CompanyBadge company={s.company} short />
+                          <span className="mm-dept-pill">{localizeDepartment(s.department, lang)}</span>
+                          {parsed.specialTask && <span className="badge badge--accent">{parsed.specialTask}</span>}
+                          {parsed.warningNote && (
+                            <span className="badge badge--danger">
+                              <AlertTriangle size={11} aria-hidden="true" />{' '}
+                              {lang === 'de' ? 'Warnung' : 'Notice'}
+                            </span>
+                          )}
+                        </div>
+                        <strong style={{ color: 'var(--text-strong)', fontSize: 14 }}>{renderMmText(s.client)}</strong>
+                        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          {formatShortDate(s.date, lang)} · {s.startTime}–{s.endTimeApprox} Uhr
+                          {isNextDayTime(s.startTime, s.endTimeApprox)
+                            ? ` (${lang === 'de' ? '+1 Tag' : '+1 day'})`
+                            : ''}
+                        </span>
+                        {parsed.warningNote && (
+                          <span style={{ fontSize: 12, fontWeight: 700, color: '#9c2b23' }}>
+                            ⚠️ {parsed.warningNote}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn--secondary btn--sm"
+                        title={lang === 'de' ? 'Diesen Dienst als PDF laden' : 'Download this shift as PDF'}
+                        onClick={() => handleDownloadSchedule([s], formatShortDate(s.date, lang))}
+                      >
+                        <Download size={13} aria-hidden="true" /> PDF
+                      </button>
                     </div>
-                    <strong style={{ color: 'var(--text-strong)', fontSize: 14 }}>{renderMmText(s.client)}</strong>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      {formatShortDate(s.date, lang)} · {s.startTime}–{s.endTimeApprox}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                  );
+                })
+              )}
             </div>
           </section>
 
@@ -314,8 +437,12 @@ export default function DashboardView({
                   {n.company ? (
                     <CompanyBadge company={n.company} short />
                   ) : (
-                    <span className={`badge ${n.type === 'shift_change' ? 'badge--accent' : 'badge--neutral'}`}>
-                      {n.type === 'shift_change' ? t(lang, 'shiftChangeTag') : 'Info'}
+                    <span className={`badge ${n.type === 'shift_change' ? 'badge--accent' : n.type === 'warning' ? 'badge--danger' : 'badge--neutral'}`}>
+                      {n.type === 'shift_change'
+                        ? t(lang, 'shiftChangeTag')
+                        : n.type === 'warning'
+                          ? t(lang, 'warningTag')
+                          : 'Info'}
                     </span>
                   )}
                 </div>

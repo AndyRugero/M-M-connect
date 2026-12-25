@@ -16,9 +16,10 @@ export const TRANSLATIONS = {
     availabilitySaveBtn: 'Plan speichern',
     availabilitySavedMsg: 'Dein Plan für nächste Woche wurde gespeichert.',
     availabilityDeadlineRule:
-      'Bitte trag deinen Plan spätestens bis Donnerstag 14:30 Uhr ein. Danach sind keine Änderungen mehr möglich und dein eingeteilter Dienst erscheint direkt auf deinem Bildschirm.',
+      'Wähle deine verfügbaren Tage für nächste Woche und speichere deinen Plan. Nur die Administration kann die Eingabe schließen – deine eingeteilten Dienste erscheinen direkt hier auf deinem Bildschirm.',
     availabilityLockedNotice:
-      'Frist abgelaufen (Donnerstag 14:30 Uhr): Änderungen für nächste Woche sind gesperrt. Dein aktueller Dienstplan erscheint direkt hier auf deinem Bildschirm.',
+      'Die Administration hat die Eingabe für nächste Woche geschlossen. Änderungen sind erst wieder möglich, wenn das Büro die Eingabe öffnet. Deine eingeteilten Dienste stehen direkt unten.',
+    downloadSchedulePdf: 'Dienstplan herunterladen (PDF)',
     availableTag: 'Kann arbeiten',
     notSelectedTag: 'Nicht eingetragen',
     calendar: 'Kalender & Dienste',
@@ -117,9 +118,10 @@ export const TRANSLATIONS = {
     availabilitySaveBtn: 'Save Plan',
     availabilitySavedMsg: 'Your availability plan for next week has been saved.',
     availabilityDeadlineRule:
-      'Please submit your plan no later than Thursday 14:30. After that, no changes are allowed and your assigned shifts will appear right on your screen.',
+      'Select your available days for next week and save your plan. Only the Administration can close submissions — your assigned shifts appear directly on this screen.',
     availabilityLockedNotice:
-      'Deadline passed (Thursday 14:30): Changes for next week are locked. Your assigned shifts appear directly on your screen below.',
+      'The Administration has closed availability submissions for next week. Changes will open again when the office unlocks them. Your assigned shifts appear right below.',
+    downloadSchedulePdf: 'Download Schedule (PDF)',
     availableTag: 'Available',
     notSelectedTag: 'Not selected',
     calendar: 'Calendar & Shifts',

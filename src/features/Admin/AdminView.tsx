@@ -97,6 +97,7 @@ interface AdminViewProps {
   onToggleStaffActive: (staffId: string) => void;
   onResetStaffPassword: (staffId: string, customPin?: string) => Promise<{ temporaryPassword: string } | { error: string }>;
   onRemoveStaff: (staffId: string) => void;
+  onToggleAvailabilityLock: (locked: boolean) => void;
   onOverrideAvailability: (plan: {
     userId: string;
     weekStart: string;
@@ -146,6 +147,7 @@ export default function AdminView({
   onToggleStaffActive,
   onResetStaffPassword,
   onRemoveStaff,
+  onToggleAvailabilityLock,
   onOverrideAvailability,
   onCreateShift,
   onUpdateShift,
@@ -989,7 +991,13 @@ export default function AdminView({
             context={
               <span>
                 {formatShortDate(planningWindow.weekStartIso, lang)} – {formatShortDate(planningWindow.weekEndIso, lang)} ·{' '}
-                {lang === 'de' ? 'Frist:' : 'Cutoff:'} Do. {settings.availabilityCutoffTime}
+                {settings.availabilityLocked
+                  ? lang === 'de'
+                    ? 'Vom Büro geschlossen (nur Admin kann öffnen)'
+                    : 'Closed by office (only Admin can open)'
+                  : lang === 'de'
+                    ? 'Offen für Mitarbeiter (nur Admin kann schließen)'
+                    : 'Open for workers (only Admin can close)'}
               </span>
             }
             stats={[
@@ -999,20 +1007,50 @@ export default function AdminView({
               },
               { label: lang === 'de' ? 'Noch offen' : 'Missing', value: missingAvailStaff.length },
               {
-                label: lang === 'de' ? 'Frist-Status' : 'Cutoff Status',
-                value: planningWindow.isLocked
+                label: lang === 'de' ? 'Eingabe-Status' : 'Submission Status',
+                value: settings.availabilityLocked
                   ? lang === 'de'
-                    ? 'Gesperrt'
-                    : 'Locked'
+                    ? 'Geschlossen'
+                    : 'Closed'
                   : lang === 'de'
                     ? 'Offen'
                     : 'Open',
               },
             ]}
             actions={
-              <button type="button" className="btn btn--orange" onClick={handleSendAvailabilityReminder}>
-                <BellRing size={15} /> {lang === 'de' ? `Erinnerung senden (${missingAvailStaff.length})` : `Send Reminder (${missingAvailStaff.length})`}
-              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <button
+                  type="button"
+                  className={`btn ${settings.availabilityLocked ? 'btn--primary' : 'btn--ink'}`}
+                  onClick={() => {
+                    const nextLocked = !settings.availabilityLocked;
+                    onToggleAvailabilityLock(nextLocked);
+                    setAvailToast(
+                      nextLocked
+                        ? lang === 'de'
+                          ? 'Verfügbarkeit für Mitarbeiter geschlossen.'
+                          : 'Availability closed for workers.'
+                        : lang === 'de'
+                          ? 'Verfügbarkeit für Mitarbeiter geöffnet.'
+                          : 'Availability opened for workers.'
+                    );
+                    window.setTimeout(() => setAvailToast(null), 3200);
+                  }}
+                >
+                  {settings.availabilityLocked ? (
+                    <>
+                      <Unlock size={15} /> {lang === 'de' ? 'Verfügbarkeit öffnen' : 'Open Availability'}
+                    </>
+                  ) : (
+                    <>
+                      <Lock size={15} /> {lang === 'de' ? 'Verfügbarkeit schließen' : 'Close Availability'}
+                    </>
+                  )}
+                </button>
+                <button type="button" className="btn btn--orange" onClick={handleSendAvailabilityReminder}>
+                  <BellRing size={15} /> {lang === 'de' ? `Erinnerung senden (${missingAvailStaff.length})` : `Send Reminder (${missingAvailStaff.length})`}
+                </button>
+              </div>
             }
           />
 

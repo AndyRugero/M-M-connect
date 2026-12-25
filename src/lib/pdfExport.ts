@@ -5,7 +5,42 @@ import {
   minutesToDecimalHours,
   type AppLanguage,
 } from '@mm/shared';
-import { MM_COMPANIES, fullName, type CompanySettings, type HoursEntry, type StaffUser } from '../types/mmTypes';
+import {
+  MM_COMPANIES,
+  fullName,
+  type CompanySettings,
+  type HoursEntry,
+  type MandatoryNotice,
+  type ShiftItem,
+  type StaffUser,
+} from '../types/mmTypes';
+
+export function extractShiftTaskAndWarning(shift: Pick<ShiftItem, 'specialTask' | 'warningNote' | 'notes'>): {
+  specialTask: string;
+  warningNote: string;
+  cleanNotes: string;
+} {
+  let specialTask = (shift.specialTask || '').trim();
+  let warningNote = (shift.warningNote || '').trim();
+  const rawNotes = (shift.notes || '').trim();
+
+  if (rawNotes) {
+    const parts = rawNotes.split(' · ').map((p) => p.trim()).filter(Boolean);
+    const remaining: string[] = [];
+    for (const part of parts) {
+      if (!specialTask && /^Aufgabe:\s*/i.test(part)) {
+        specialTask = part.replace(/^Aufgabe:\s*/i, '').trim();
+      } else if (!warningNote && part.startsWith('⚠️')) {
+        warningNote = part.replace(/^⚠️\s*/, '').trim();
+      } else {
+        remaining.push(part);
+      }
+    }
+    return { specialTask, warningNote, cleanNotes: remaining.join(' · ') };
+  }
+
+  return { specialTask, warningNote, cleanNotes: '' };
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -274,6 +309,7 @@ export function openWorkerSchedulePdf({
   worker,
   entries,
   warningNote,
+  adminNotices,
   settings,
   lang,
   weekLabel,
@@ -281,6 +317,7 @@ export function openWorkerSchedulePdf({
   worker: StaffUser;
   entries: WorkerDaySchedulePdfRow[];
   warningNote?: string;
+  adminNotices?: MandatoryNotice[];
   settings: CompanySettings;
   lang: AppLanguage;
   weekLabel: string;
@@ -305,10 +342,33 @@ export function openWorkerSchedulePdf({
     .map((e) => ({
       task: e.specialTask!.trim(),
       workers: [fullName(worker)],
-      detail: `${formatShortDate(e.date, lang)} (${e.startTime}–${e.endTimeApprox}) · ${e.client}`,
+      detail: `${formatShortDate(e.date, lang)} (${e.startTime}–${e.endTimeApprox} Uhr) · ${e.client}`,
     }));
 
   const lowerBlocks = buildSpecialTasksAndWarningHtml({ specialTasks, warningNote, lang });
+
+  const relevantNotices = (adminNotices || []).slice(0, 6);
+  const noticesHtml =
+    relevantNotices.length > 0
+      ? `
+    <div style="margin-top:14px;border:1px solid #d5d2ca;border-radius:8px;overflow:hidden;">
+      <div style="background:#f4f4f2;color:#202328;padding:7px 11px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #e2e2dc;">
+        ${escapeHtml(lang === 'de' ? 'Mitteilungen & Hinweise vom Büro' : 'Notices & Updates from the Office')}
+      </div>
+      <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
+        ${relevantNotices
+          .map(
+            (n) => `<div style="padding:7px 9px;border-radius:6px;background:${n.type === 'warning' ? '#fff4ec' : '#fafaf8'};border:1px solid ${n.type === 'warning' ? '#e3bfb9' : '#e4e2dc'};">
+              <div style="font-weight:800;font-size:10px;color:${n.type === 'warning' ? '#852c20' : '#202328'};margin-bottom:2px;">
+                ${n.type === 'warning' ? '⚠️ ' : ''}${escapeHtml(n.title)}
+              </div>
+              <div style="font-size:10px;color:#3c424d;">${escapeHtml(n.body)}</div>
+            </div>`
+          )
+          .join('')}
+      </div>
+    </div>`
+      : '';
 
   const title = `${settings.companyName} — ${lang === 'de' ? 'Dienstplan' : 'Shift Plan'} · ${fullName(worker)}`;
   const body = `
@@ -339,6 +399,7 @@ export function openWorkerSchedulePdf({
       <tbody>${rows || `<tr><td colspan="7">${lang === 'de' ? 'Keine Tage gewählt' : 'No days selected'}</td></tr>`}</tbody>
     </table>
     ${lowerBlocks}
+    ${noticesHtml}
     <div class="foot">
       <span>${escapeHtml(settings.companyName)} · M&amp;M Unternehmensgruppe</span>
       <span>${escapeHtml(settings.hoursReportEmail)}</span>
@@ -455,4 +516,51 @@ export function openCateringDayPdf({
     </div>
   `;
   openPrintHtml(title, body);
+}
+
+export function openPersonalShiftsPdf({
+  worker,
+  shifts,
+  adminNotices,
+  settings,
+  lang,
+  periodLabel,
+}: {
+  worker: StaffUser;
+  shifts: ShiftItem[];
+  adminNotices?: MandatoryNotice[];
+  settings: CompanySettings;
+  lang: AppLanguage;
+  periodLabel: string;
+}): void {
+  const warnings: string[] = [];
+  const entries: WorkerDaySchedulePdfRow[] = shifts.map((s) => {
+    const parsed = extractShiftTaskAndWarning(s);
+    if (parsed.warningNote) {
+      warnings.push(`${formatShortDate(s.date, lang)} (${s.client}): ${parsed.warningNote}`);
+    }
+    return {
+      date: s.date,
+      company: s.company ?? 'catering',
+      department: s.department,
+      specialTask: parsed.specialTask || undefined,
+      startTime: s.startTime,
+      endTimeApprox: s.endTimeApprox,
+      client: s.client,
+      location: s.location,
+      contactPerson: [s.contactPerson, s.contactPhone].filter(Boolean).join(' · '),
+      dressCode: s.dressCode,
+      notes: parsed.cleanNotes,
+    };
+  });
+
+  openWorkerSchedulePdf({
+    worker,
+    entries,
+    warningNote: warnings.join('\n'),
+    adminNotices,
+    settings,
+    lang,
+    weekLabel: periodLabel,
+  });
 }

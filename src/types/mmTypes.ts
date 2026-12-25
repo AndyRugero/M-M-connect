@@ -82,6 +82,8 @@ export interface ShiftItem {
   contactEmail?: string;
   dressCode: string; // Arbeitskleidung
   department: string; // Bereich
+  specialTask?: string; // e.g. Fahrer, Aufbau, Abbau
+  warningNote?: string; // Important Admin warning notice (⚠️)
   assignedStaffIds: string[];
   notes?: string;
   updatedAt: string;
@@ -236,6 +238,7 @@ export interface CompanySettings {
   dressCodeTemplates: string[];
   autoSendMonthlyHours: boolean;
   allowSelfRegistration: boolean;
+  availabilityLocked?: boolean; // Only Admin can close/open next-week availability
   availabilityCutoffDay: number; // 4 = Thursday
   availabilityCutoffTime: string; // '14:30'
 }

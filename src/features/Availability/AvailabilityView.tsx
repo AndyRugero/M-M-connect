@@ -9,18 +9,28 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  ExternalLink,
+  Download,
   Lock,
   MapPin,
   Save,
   Shirt,
   StickyNote,
+  Unlock,
   UserCheck,
 } from 'lucide-react';
 import { formatShortDate, type AppLanguage } from '@mm/shared';
-import type { ShiftItem, StaffUser, WeeklyAvailabilityPlan } from '../../types/mmTypes';
+import type {
+  CompanySettings,
+  MandatoryNotice,
+  ShiftItem,
+  StaffUser,
+  WeeklyAvailabilityPlan,
+} from '../../types/mmTypes';
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
+import LocationMapEmbed from '../../components/LocationMapEmbed';
+import { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment, t } from '../../lib/i18n';
+import { extractShiftTaskAndWarning, openPersonalShiftsPdf } from '../../lib/pdfExport';
 import PageHero from '../Layout/PageHero';
 import type { View } from '../Layout/navigation';
 import {
@@ -30,13 +40,16 @@ import {
   groupShiftsByDate,
 } from '../Calendar/calendarUtils';
 import '../Calendar/CalendarView.css';
-import { formatTimeRemaining, getNextWeekPlanningWindow } from './availabilityUtils';
+import { getNextWeekPlanningWindow } from './availabilityUtils';
 import './AvailabilityView.css';
 
 interface AvailabilityViewProps {
   me: StaffUser;
   lang: AppLanguage;
   shifts: ShiftItem[];
+  notices: MandatoryNotice[];
+  settings: CompanySettings;
+  availabilityLocked: boolean;
   savedPlans: WeeklyAvailabilityPlan[];
   onSavePlan: (plan: Omit<WeeklyAvailabilityPlan, 'id' | 'updatedAt'>) => void;
   onNavigate: (view: View) => void;
@@ -46,20 +59,20 @@ export default function AvailabilityView({
   me,
   lang,
   shifts,
+  notices,
+  settings,
+  availabilityLocked,
   savedPlans,
   onSavePlan,
   onNavigate,
 }: AvailabilityViewProps) {
-  const [now, setNow] = useState<Date>(() => new Date());
-
-  // Refresh clock every 30s so Thursday 14:30 lock engages automatically
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
+  const [now] = useState<Date>(() => new Date());
 
   const planningWindow = useMemo(() => getNextWeekPlanningWindow(now), [now]);
   const nextWeekSet = useMemo(() => new Set(planningWindow.weekDates), [planningWindow.weekDates]);
+  // ONLY the Administration can close/lock availability — never auto-locked by the clock!
+  const isLocked = Boolean(availabilityLocked);
+
   const savedPlan = useMemo(
     () => savedPlans.find((p) => p.weekStart === planningWindow.weekStartIso) ?? null,
     [savedPlans, planningWindow.weekStartIso]
@@ -107,6 +120,12 @@ export default function AvailabilityView({
     [myShifts, nextWeekSet]
   );
 
+  // Show next-week shifts first; also expose all other upcoming shifts from Admin so nothing is hidden
+  const otherAssignedShifts = useMemo(
+    () => myShifts.filter((s) => !nextWeekSet.has(s.date.slice(0, 10))),
+    [myShifts, nextWeekSet]
+  );
+
   const shiftsByDate = useMemo(() => groupShiftsByDate(myShifts), [myShifts]);
   const monthCells = useMemo(
     () => buildMonthGrid(viewYear, viewMonth, planningWindow.todayIso),
@@ -127,14 +146,14 @@ export default function AvailabilityView({
   }, [planningWindow.weekDates]);
 
   const toggleDate = (isoDate: string) => {
-    if (planningWindow.isLocked || !nextWeekSet.has(isoDate)) return;
+    if (isLocked || !nextWeekSet.has(isoDate)) return;
     setSelectedDates((prev) =>
       prev.includes(isoDate) ? prev.filter((d) => d !== isoDate) : [...prev, isoDate].sort()
     );
   };
 
   const handleSave = () => {
-    if (planningWindow.isLocked) return;
+    if (isLocked) return;
     onSavePlan({
       userId: me.id,
       weekStart: planningWindow.weekStartIso,
@@ -143,6 +162,18 @@ export default function AvailabilityView({
     });
     setSavedToast(true);
     window.setTimeout(() => setSavedToast(false), 3200);
+  };
+
+  const handleDownloadNextWeekPdf = () => {
+    const list = nextWeekShifts.length > 0 ? nextWeekShifts : myShifts;
+    openPersonalShiftsPdf({
+      worker: me,
+      shifts: list,
+      adminNotices: notices,
+      settings,
+      lang,
+      periodLabel: `${formatShortDate(planningWindow.weekStartIso, lang)} – ${formatShortDate(planningWindow.weekEndIso, lang)}`,
+    });
   };
 
   const goPrevMonth = () => {
@@ -163,7 +194,86 @@ export default function AvailabilityView({
     }
   };
 
-  const deadlineText = `${formatShortDate(planningWindow.deadlineIsoDate, lang)}, 14:30${lang === 'de' ? ' Uhr' : ''}`;
+  const renderAssignedShiftCard = (s: ShiftItem) => {
+    const parsed = extractShiftTaskAndWarning(s);
+    return (
+      <article
+        key={s.id}
+        style={{
+          padding: 'var(--space-4) var(--space-5)',
+          borderRadius: 'var(--radius-tile)',
+          border: parsed.warningNote ? '1.5px solid #b8553a' : '1px solid var(--border)',
+          background: 'var(--surface-elevated)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          <CompanyBadge company={s.company} short />
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <span className="mm-dept-pill">{localizeDepartment(s.department, lang)}</span>
+            {parsed.specialTask && <span className="badge badge--accent">{parsed.specialTask}</span>}
+          </div>
+        </div>
+        <strong style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text-strong)' }}>{renderMmText(s.client)}</strong>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', fontSize: 14, fontWeight: 800, color: 'var(--text-strong)' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <CalendarDays size={14} aria-hidden="true" /> {formatShortDate(s.date, lang)}
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <Clock size={14} aria-hidden="true" /> {s.startTime}–{s.endTimeApprox} Uhr
+            {isNextDayTime(s.startTime, s.endTimeApprox) && (
+              <span className="badge badge--warning">{lang === 'de' ? '+1 Tag' : '+1 day'}</span>
+            )}
+          </span>
+        </div>
+
+        {parsed.warningNote && (
+          <div
+            style={{
+              padding: '8px 10px',
+              borderRadius: 8,
+              border: '1px solid #b8553a',
+              background: 'rgba(252, 106, 34, 0.1)',
+              color: '#9c2b23',
+              fontSize: 12.5,
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 7,
+            }}
+          >
+            <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+            <span>{parsed.warningNote}</span>
+          </div>
+        )}
+
+        <div style={{ fontSize: 13, color: 'var(--text-body)', display: 'flex', alignItems: 'center', gap: 7 }}>
+          <MapPin size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span>{renderMmText(s.location)}</span>
+        </div>
+        {s.contactPerson && (
+          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 7 }}>
+            <UserCheck size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span>
+              {s.contactPerson}
+              {s.contactPhone ? ` · ${s.contactPhone}` : ''}
+            </span>
+          </div>
+        )}
+        <div style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 7 }}>
+          <Shirt size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span>{renderMmText(s.dressCode)}</span>
+        </div>
+        {parsed.cleanNotes && (
+          <div style={{ fontSize: 12.5, color: 'var(--text-body)' }}>{renderMmText(parsed.cleanNotes)}</div>
+        )}
+
+        <LocationMapEmbed location={s.location} lang={lang} compact />
+      </article>
+    );
+  };
 
   return (
     <div className="mm-avail-view">
@@ -184,69 +294,79 @@ export default function AvailabilityView({
             value: `${selectedDates.length} / 7`,
           },
           {
-            label: lang === 'de' ? 'Abgabefrist' : 'Deadline',
-            value: lang === 'de' ? 'Do. 14:30' : 'Thu 14:30',
-          },
-          {
             label: lang === 'de' ? 'Status' : 'Status',
-            value: planningWindow.isLocked
+            value: isLocked
               ? lang === 'de'
-                ? 'Gesperrt'
-                : 'Locked'
+                ? 'Geschlossen'
+                : 'Closed'
               : lang === 'de'
                 ? 'Offen'
                 : 'Open',
           },
           {
-            label: lang === 'de' ? 'Eingeteilte Dienste' : 'Assigned Shifts',
+            label: lang === 'de' ? 'Dienste nächste Woche' : 'Next Week Shifts',
             value: nextWeekShifts.length,
+          },
+          {
+            label: lang === 'de' ? 'Alle meine Dienste' : 'All My Shifts',
+            value: myShifts.length,
           },
         ]}
         actions={
-          <button
-            type="button"
-            className="btn btn--secondary btn--lg"
-            onClick={() => onNavigate('dashboard')}
-          >
-            <ArrowLeft size={16} aria-hidden="true" /> {t(lang, 'myShift')}
-          </button>
+          <>
+            {myShifts.length > 0 && (
+              <button
+                type="button"
+                className="btn btn--orange btn--lg"
+                onClick={handleDownloadNextWeekPdf}
+              >
+                <Download size={16} aria-hidden="true" /> {t(lang, 'downloadSchedulePdf')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn--secondary btn--lg"
+              onClick={() => onNavigate('dashboard')}
+            >
+              <ArrowLeft size={16} aria-hidden="true" /> {t(lang, 'myShift')}
+            </button>
+          </>
         }
       />
 
-      {/* Explicit Thursday 14:30 Deadline Notice Banner */}
-      <div
-        className={`mm-avail-deadline-box ${planningWindow.isLocked ? 'is-locked' : ''}`}
-        role="status"
-      >
+      {/* Admin-Controlled Availability Status Banner */}
+      <div className={`mm-avail-deadline-box ${isLocked ? 'is-locked' : ''}`} role="status">
         <div className="mm-avail-deadline-main">
-          {planningWindow.isLocked ? (
+          {isLocked ? (
             <Lock size={20} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
           ) : (
-            <AlertTriangle size={20} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+            <Unlock size={20} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
           )}
           <div>
             <h2 className="mm-avail-deadline-title">
-              {planningWindow.isLocked
+              {isLocked
                 ? lang === 'de'
-                  ? `Änderungen gesperrt (${deadlineText})`
-                  : `Changes locked (${deadlineText})`
+                  ? 'Verfügbarkeit vom Büro geschlossen'
+                  : 'Availability closed by Office'
                 : lang === 'de'
-                  ? `Spätestens bis Donnerstag 14:30 Uhr eintragen (${deadlineText})`
-                  : `Submit no later than Thursday 14:30 (${deadlineText})`}
+                  ? 'Verfügbarkeit ist offen — Tage für nächste Woche auswählen'
+                  : 'Availability is open — select your days for next week'}
             </h2>
             <p className="mm-avail-deadline-text">
-              {planningWindow.isLocked ? t(lang, 'availabilityLockedNotice') : t(lang, 'availabilityDeadlineRule')}
+              {isLocked ? t(lang, 'availabilityLockedNotice') : t(lang, 'availabilityDeadlineRule')}
             </p>
           </div>
         </div>
 
-        <span className={`badge ${planningWindow.isLocked ? 'badge--danger' : 'badge--warning'}`}>
-          <Clock size={12} aria-hidden="true" />
-          {planningWindow.isLocked
+        <span className={`badge ${isLocked ? 'badge--danger' : 'badge--success'}`}>
+          {isLocked ? <Lock size={12} aria-hidden="true" /> : <Check size={12} aria-hidden="true" />}
+          {isLocked
             ? lang === 'de'
-              ? 'Gesperrt'
-              : 'Locked'
-            : formatTimeRemaining(planningWindow.minutesUntilDeadline, lang)}
+              ? 'Geschlossen (Admin)'
+              : 'Closed (Admin)'
+            : lang === 'de'
+              ? 'Offen'
+              : 'Open'}
         </span>
       </div>
 
@@ -267,10 +387,10 @@ export default function AvailabilityView({
             <div>
               <h2 className="mm-cal-title">{renderMmText(t(lang, 'mmCalendar'))}</h2>
               <span className="mm-cal-subtitle">
-                {planningWindow.isLocked
+                {isLocked
                   ? lang === 'de'
-                    ? 'Frist abgelaufen, nur Ansicht'
-                    : 'Deadline passed, read-only'
+                    ? 'Vom Büro geschlossen — nur Ansicht'
+                    : 'Closed by Office — read-only'
                   : lang === 'de'
                     ? 'Klicke auf Tage der nächsten Woche, um deine Verfügbarkeit auszuwählen'
                     : 'Click days in next week to mark when you can work'}
@@ -333,17 +453,17 @@ export default function AvailabilityView({
                 key={cell.isoDate}
                 type="button"
                 className={classes}
-                disabled={planningWindow.isLocked || !isNextWeek}
+                disabled={isLocked || !isNextWeek}
                 aria-pressed={isNextWeek ? isAvailable : undefined}
                 aria-label={`${formatShortDate(cell.isoDate, lang)}${
                   isAvailable ? `, ${t(lang, 'availableTag')}` : ''
                 }`}
                 title={
                   isNextWeek
-                    ? planningWindow.isLocked
+                    ? isLocked
                       ? lang === 'de'
-                        ? 'Änderungen nach Donnerstag 14:30 gesperrt'
-                        : 'Locked after Thursday 14:30'
+                        ? 'Vom Büro geschlossen'
+                        : 'Closed by Office'
                       : lang === 'de'
                         ? 'Klicken zum Umschalten'
                         : 'Click to toggle availability'
@@ -358,20 +478,19 @@ export default function AvailabilityView({
                   {isAvailable && <Check size={13} aria-hidden="true" className="mm-avail-check-icon" />}
                 </div>
 
-                {isNextWeek && (
-                  isAvailable ? (
+                {isNextWeek &&
+                  (isAvailable ? (
                     <span className="mm-avail-day-tag">
                       <Check size={10} aria-hidden="true" />
                       <span className="mm-avail-day-label">{t(lang, 'availableTag')}</span>
                     </span>
                   ) : (
-                    !planningWindow.isLocked && (
+                    !isLocked && (
                       <span className="mm-avail-day-hint">
                         +<span className="mm-avail-day-label"> {lang === 'de' ? 'Wählen' : 'Select'}</span>
                       </span>
                     )
-                  )
-                )}
+                  ))}
 
                 {dayShifts.length > 0 && (
                   <div className="mm-cal-shifts">
@@ -381,7 +500,7 @@ export default function AvailabilityView({
                         <div
                           key={s.id}
                           className={`mm-cal-shift-pill mm-cal-shift-pill--${companyKey} is-mine`}
-                          title={`${s.startTime}–${s.endTimeApprox} · ${s.client}`}
+                          title={`${s.startTime}–${s.endTimeApprox} Uhr · ${s.client}`}
                         >
                           <span className="mm-cal-shift-time">{s.startTime}</span>
                           <span className="mm-cal-shift-client">{s.client}</span>
@@ -428,9 +547,8 @@ export default function AvailabilityView({
         </div>
       </section>
 
-      {/* Split Row: Plan Preview Card (only green top accent) + Notes Card (clean) */}
+      {/* Split Row: Plan Preview Card + Notes Card */}
       <div className="mm-avail-grid">
-        {/* Card showing up to now how your next-week plan looks */}
         <section className="card card--accent-green">
           <div className="ui-card-head">
             <div>
@@ -443,14 +561,14 @@ export default function AvailabilityView({
                 </strong>
               </span>
             </div>
-            <span className={`badge ${planningWindow.isLocked ? 'badge--danger' : 'badge--success'}`}>
-              {planningWindow.isLocked
+            <span className={`badge ${isLocked ? 'badge--danger' : 'badge--success'}`}>
+              {isLocked
                 ? lang === 'de'
-                  ? 'Fixiert (Do. 14:30)'
-                  : 'Locked (Thu 14:30)'
+                  ? 'Vom Büro geschlossen'
+                  : 'Closed by Office'
                 : lang === 'de'
-                  ? 'Bis Do. 14:30 änderbar'
-                  : 'Editable until Thu 14:30'}
+                  ? 'Offen (änderbar)'
+                  : 'Open (editable)'}
             </span>
           </div>
 
@@ -469,9 +587,9 @@ export default function AvailabilityView({
                     key={iso}
                     type="button"
                     className="mm-plan-day-row is-available"
-                    disabled={planningWindow.isLocked}
+                    disabled={isLocked}
                     title={
-                      planningWindow.isLocked
+                      isLocked
                         ? undefined
                         : lang === 'de'
                           ? 'Klicken zum Entfernen'
@@ -486,8 +604,8 @@ export default function AvailabilityView({
                       </span>
                       {dayShifts.length > 0 && (
                         <span className="mm-plan-day-shift-mini">
-                          {lang === 'de' ? 'Eingeteilt:' : 'Scheduled:'}{' '}
-                          {dayShifts.map((s) => `${s.startTime}–${s.endTimeApprox} ${s.client}`).join(' · ')}
+                          {lang === 'de' ? 'Vom Büro eingeteilt:' : 'Assigned by Office:'}{' '}
+                          {dayShifts.map((s) => `${s.startTime}–${s.endTimeApprox} Uhr ${s.client}`).join(' · ')}
                         </span>
                       )}
                     </div>
@@ -520,8 +638,8 @@ export default function AvailabilityView({
             }}
           >
             {lang === 'de'
-              ? 'Hinweis: Spätestens bis Donnerstag 14:30 Uhr eintragen. Danach sind keine Änderungen mehr möglich und dein fertiger Dienst erscheint direkt auf deinem Bildschirm.'
-              : 'Note: Submit no later than Thursday 14:30. After that no changes are allowed and your assigned shifts appear directly on your screen.'}
+              ? 'Hinweis: Solange die Administration die Eingabe offen lässt, kannst du deine Tage jederzeit anpassen. Alle vom Büro eingeteilten Dienste erscheinen direkt unten.'
+              : 'Note: As long as the Administration keeps availability open, you can update your days anytime. All shifts assigned by the office appear right below.'}
           </div>
         </section>
 
@@ -541,13 +659,11 @@ export default function AvailabilityView({
 
           <div className="mm-avail-notes-body">
             <div className="mm-auth-field">
-              <label htmlFor="mm-availability-notes">
-                {lang === 'de' ? 'Notizen' : 'Notes'}
-              </label>
+              <label htmlFor="mm-availability-notes">{lang === 'de' ? 'Notizen' : 'Notes'}</label>
               <textarea
                 id="mm-availability-notes"
                 className="mm-avail-textarea"
-                disabled={planningWindow.isLocked}
+                disabled={isLocked}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={
@@ -558,7 +674,7 @@ export default function AvailabilityView({
               />
             </div>
 
-            {!planningWindow.isLocked && (
+            {!isLocked && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <button
                   type="button"
@@ -581,13 +697,13 @@ export default function AvailabilityView({
               <button
                 type="button"
                 className="btn btn--orange btn--lg"
-                disabled={planningWindow.isLocked}
+                disabled={isLocked}
                 onClick={handleSave}
               >
-                {planningWindow.isLocked ? (
+                {isLocked ? (
                   <>
                     <Lock size={15} aria-hidden="true" />
-                    {lang === 'de' ? 'Gesperrt (Do. 14:30)' : 'Locked (Thu 14:30)'}
+                    {lang === 'de' ? 'Vom Büro geschlossen' : 'Closed by Office'}
                   </>
                 ) : (
                   <>
@@ -608,89 +724,62 @@ export default function AvailabilityView({
         </section>
       </div>
 
-      {/* Assigned Shifts (Dienstplan) for Next Week appearing right on the screen */}
-      <section className="card">
+      {/* Live Admin-Assigned Shifts for Next Week (and any other assigned shifts) directly on screen */}
+      <section className="card card--accent-orange">
         <div className="ui-card-head">
           <div>
-            <h2 className="ui-section-title">{t(lang, 'nextWeekShiftsTitle')}</h2>
+            <h2 className="ui-section-title">
+              {t(lang, 'nextWeekShiftsTitle')} ({nextWeekShifts.length})
+            </h2>
             <span className="ui-caption">
               {lang === 'de'
-                ? 'Sobald deine Schichten eingeteilt sind, erscheinen sie direkt hier auf deinem Bildschirm.'
-                : 'Once your shifts are scheduled, they appear right here on your screen.'}
+                ? 'Alle Dienste, die die Administration für dich eingeteilt hat, erscheinen live hier inkl. Karte, Aufgaben & Warnungen.'
+                : 'Every shift scheduled for you by the Administration appears live here with real map, tasks, and notices.'}
             </span>
           </div>
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm"
-            onClick={() => onNavigate('dashboard')}
-          >
-            <ArrowLeft size={14} aria-hidden="true" /> {t(lang, 'myShift')}
-          </button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {myShifts.length > 0 && (
+              <button
+                type="button"
+                className="btn btn--orange btn--sm"
+                onClick={handleDownloadNextWeekPdf}
+              >
+                <Download size={14} aria-hidden="true" /> {t(lang, 'downloadSchedulePdf')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              onClick={() => onNavigate('dashboard')}
+            >
+              <ArrowLeft size={14} aria-hidden="true" /> {t(lang, 'myShift')}
+            </button>
+          </div>
         </div>
 
-        <div style={{ padding: 'var(--space-5) var(--space-6)' }}>
+        <div style={{ padding: 'var(--space-5) var(--space-6)', display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
           {nextWeekShifts.length === 0 ? (
             <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 13.5 }}>
               {lang === 'de'
-                ? 'Für nächste Woche ist aktuell noch kein Dienst fix eingeteilt. Sobald der Dienstplan nach Donnerstag 14:30 Uhr steht, siehst du ihn hier und unter „Mein Dienst“.'
-                : 'No shift is assigned for next week yet. Once the schedule is published after Thursday 14:30, it will appear here and under "My Shift".'}
+                ? 'Für nächste Woche wurde vom Büro noch kein Dienst eingeteilt. Sobald der Admin dich einteilt, erscheint der Dienst sofort hier und unter „Mein Dienst“.'
+                : 'No shift has been assigned by the office for next week yet. As soon as Admin schedules you, it appears immediately here and under "My Shift".'}
             </p>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: 'var(--space-4)' }}>
-              {nextWeekShifts.map((s) => (
-                <article
-                  key={s.id}
-                  style={{
-                    padding: 'var(--space-4) var(--space-5)',
-                    borderRadius: 'var(--radius-tile)',
-                    border: '1px solid var(--border)',
-                    background: 'var(--surface-elevated)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 10,
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                    <CompanyBadge company={s.company} short />
-                    <span className="mm-dept-pill">{localizeDepartment(s.department, lang)}</span>
-                  </div>
-                  <strong style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--text-strong)' }}>{s.client}</strong>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', fontSize: 14, fontWeight: 800, color: 'var(--text-strong)' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <CalendarDays size={14} aria-hidden="true" /> {formatShortDate(s.date, lang)}
-                    </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <Clock size={14} aria-hidden="true" />{' '}
-                      {t(lang, 'fromToApprox', { start: s.startTime, end: s.endTimeApprox })}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 13, color: 'var(--text-body)', display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <MapPin size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
-                    <span>{renderMmText(s.location)}</span>
-                  </div>
-                  {s.contactPerson && (
-                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 7 }}>
-                      <UserCheck size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
-                      <span>{s.contactPerson}</span>
-                    </div>
-                  )}
-                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <Shirt size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
-                    <span>{renderMmText(s.dressCode)}</span>
-                  </div>
-                  <div>
-                    <a
-                      href={s.mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn--secondary btn--sm"
-                    >
-                      <MapPin size={13} aria-hidden="true" /> {t(lang, 'openMaps')}{' '}
-                      <ExternalLink size={12} aria-hidden="true" />
-                    </a>
-                  </div>
-                </article>
-              ))}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 360px), 1fr))', gap: 'var(--space-4)' }}>
+              {nextWeekShifts.map(renderAssignedShiftCard)}
+            </div>
+          )}
+
+          {otherAssignedShifts.length > 0 && (
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 'var(--space-5)' }}>
+              <h3 style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 800, color: 'var(--text-strong)' }}>
+                {lang === 'de'
+                  ? `Weitere eingeteilte Dienste (${otherAssignedShifts.length})`
+                  : `Other Scheduled Shifts (${otherAssignedShifts.length})`}
+              </h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 360px), 1fr))', gap: 'var(--space-4)' }}>
+                {otherAssignedShifts.map(renderAssignedShiftCard)}
+              </div>
             </div>
           )}
         </div>

@@ -184,6 +184,26 @@ export default function SettingsView({
                 />
               </label>
 
+              <label className="mm-detail-box" style={{ cursor: 'pointer', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <strong style={{ display: 'block', fontSize: 13, color: 'var(--text-strong)' }}>
+                    <Lock size={12} style={{ verticalAlign: '-1px', marginRight: 4 }} aria-hidden="true" />
+                    {lang === 'de' ? 'Verfügbarkeit schließen' : 'Close Availability'}
+                  </strong>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    {lang === 'de'
+                      ? 'Nur der Admin sperrt oder öffnet die Eingabe für nächste Woche'
+                      : 'Only Admin locks or unlocks next-week availability'}
+                  </span>
+                </div>
+                <input
+                  className="ui-checkbox"
+                  type="checkbox"
+                  checked={Boolean(draft.availabilityLocked)}
+                  onChange={(e) => setDraft({ ...draft, availabilityLocked: e.target.checked })}
+                />
+              </label>
+
               <div className="mm-detail-box" style={{ gap: 8 }}>
                 <strong style={{ fontSize: 13, color: 'var(--text-strong)' }}>
                   {lang === 'de' ? 'Verfügbarkeits-Frist (Wien)' : 'Availability Cutoff (Vienna)'}
