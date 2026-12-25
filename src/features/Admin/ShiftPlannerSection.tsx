@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   BellRing,
   CalendarCheck2,
   CalendarPlus,
@@ -7,6 +8,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Copy,
   Edit3,
   FileText,
@@ -35,10 +37,21 @@ import PageHero from '../Layout/PageHero';
 
 type PlannerMode = 'single_worker' | 'catering_day';
 
+const SPECIAL_TASK_PRESETS = [
+  'Fahrer',
+  'Aufbau',
+  'Abbau',
+  'Aufbau & Abbau',
+  'Teamleitung',
+  'Bar / Getränke',
+  'Buffet-Betreuung',
+] as const;
+
 interface WorkerDayDraft {
   date: string;
   company: MmCompanyId;
   department: string;
+  specialTask: string;
   startTime: string;
   endTimeApprox: string;
   client: string;
@@ -52,8 +65,16 @@ interface WorkerDayDraft {
 interface CateringWorkerAssignment {
   userId: string;
   department: string;
+  specialTask: string;
   startTime: string;
   endTimeApprox: string;
+}
+
+interface SpecialTaskEntry {
+  id: string;
+  task: string;
+  workerIds: string[];
+  detail: string;
 }
 
 interface ShiftPlannerSectionProps {
@@ -130,6 +151,7 @@ export default function ShiftPlannerSection({
   const [workerDefPhone, setWorkerDefPhone] = useState(me.phone || '+43 676 9781869');
   const [workerDefDress, setWorkerDefDress] = useState(settings.dressCodeTemplates[0] || '');
   const [workerNotify, setWorkerNotify] = useState(true);
+  const [workerWarningNote, setWorkerWarningNote] = useState('');
 
   const [workerDayDrafts, setWorkerDayDrafts] = useState<Record<string, WorkerDayDraft>>({});
 
@@ -142,6 +164,12 @@ export default function ShiftPlannerSection({
   const [cateringPhone, setCateringPhone] = useState(me.phone || '+43 676 9781869');
   const [cateringDress, setCateringDress] = useState(settings.dressCodeTemplates[0] || '');
   const [cateringNotes, setCateringNotes] = useState('');
+  const [cateringWarningNote, setCateringWarningNote] = useState('');
+  const [cateringSpecialTasks, setCateringSpecialTasks] = useState<SpecialTaskEntry[]>([]);
+  const [newTaskType, setNewTaskType] = useState<string>('Fahrer');
+  const [newTaskCustom, setNewTaskCustom] = useState('');
+  const [newTaskDetail, setNewTaskDetail] = useState('');
+  const [newTaskWorkerIds, setNewTaskWorkerIds] = useState<string[]>([]);
   const [cateringNotify, setCateringNotify] = useState(true);
   const [cateringRoster, setCateringRoster] = useState<CateringWorkerAssignment[]>([]);
 
@@ -188,6 +216,7 @@ export default function ShiftPlannerSection({
           date: isoDate,
           company: workerDefCompany,
           department: selectedWorker.departments[0] || settings.departments[0] || 'Service',
+          specialTask: '',
           startTime: workerDefStart,
           endTimeApprox: workerDefEnd,
           client: workerDefClient || 'M&M Catering Event',
@@ -212,6 +241,7 @@ export default function ShiftPlannerSection({
             date: iso,
             company: workerDefCompany,
             department: selectedWorker.departments[0] || settings.departments[0] || 'Service',
+            specialTask: '',
             startTime: workerDefStart,
             endTimeApprox: workerDefEnd,
             client: workerDefClient || 'M&M Catering Event',
@@ -237,7 +267,14 @@ export default function ShiftPlannerSection({
 
   const handleSaveWorkerSchedule = () => {
     if (activeWorkerDraftList.length === 0) return;
+    const warningTrimmed = workerWarningNote.trim();
     for (const d of activeWorkerDraftList) {
+      const noteParts = [
+        d.specialTask ? `Aufgabe: ${d.specialTask}` : '',
+        d.notes.trim(),
+        warningTrimmed ? `⚠️ ${warningTrimmed}` : '',
+      ].filter(Boolean);
+
       onCreateShift(
         {
           company: d.company,
@@ -251,7 +288,7 @@ export default function ShiftPlannerSection({
           contactPhone: d.contactPhone.trim(),
           dressCode: d.dressCode,
           department: d.department,
-          notes: d.notes.trim(),
+          notes: noteParts.join(' · '),
           assignedStaffIds: [selectedWorker.id],
         },
         false
@@ -260,7 +297,10 @@ export default function ShiftPlannerSection({
 
     if (workerNotify) {
       const summary = activeWorkerDraftList
-        .map((d) => `${formatShortDate(d.date, lang)} (${d.startTime}–${d.endTimeApprox} · ${d.department})`)
+        .map(
+          (d) =>
+            `${formatShortDate(d.date, lang)} (${d.startTime}–${d.endTimeApprox} · ${d.department}${d.specialTask ? ` / ${d.specialTask}` : ''})`
+        )
         .join(', ');
       onSendNotice({
         company: activeWorkerDraftList[0].company,
@@ -268,13 +308,14 @@ export default function ShiftPlannerSection({
           lang === 'de'
             ? `Neuer Dienstplan für ${fullName(selectedWorker)} (${activeWorkerDraftList.length} Tage)`
             : `New Shift Schedule for ${fullName(selectedWorker)} (${activeWorkerDraftList.length} days)`,
-        body: summary,
+        body: warningTrimmed ? `${summary} · ⚠️ ${warningTrimmed}` : summary,
         type: 'shift_change',
         mandatoryPopup: true,
       });
     }
 
     setWorkerDayDrafts({});
+    setWorkerWarningNote('');
     showToast(
       lang === 'de'
         ? `${activeWorkerDraftList.length} Dienst(e) für ${fullName(selectedWorker)} gespeichert${workerNotify ? ' & Benachrichtigung gesendet' : ''}.`
@@ -302,6 +343,7 @@ export default function ShiftPlannerSection({
         {
           userId: u.id,
           department: u.departments[0] || settings.departments[0] || 'Service',
+          specialTask: '',
           startTime: '14:30',
           endTimeApprox: '23:30',
         },
@@ -313,19 +355,39 @@ export default function ShiftPlannerSection({
     setCateringRoster((prev) => prev.map((r) => (r.userId === userId ? { ...r, ...patch } : r)));
   };
 
+  const handleAddSpecialTask = () => {
+    const taskLabel = (newTaskType === '__custom__' ? newTaskCustom : newTaskType).trim();
+    if (!taskLabel) return;
+    setCateringSpecialTasks((prev) => [
+      ...prev,
+      {
+        id: `tsk-${Date.now()}`,
+        task: taskLabel,
+        workerIds: [...newTaskWorkerIds],
+        detail: newTaskDetail.trim(),
+      },
+    ]);
+    setNewTaskCustom('');
+    setNewTaskDetail('');
+    setNewTaskWorkerIds([]);
+  };
+
   const handleSaveCateringDay = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (cateringRoster.length === 0) return;
 
-    // Group workers who share identical department + start + end into one shift, or individual shifts when times/departments differ
-    const groups = new Map<string, { department: string; startTime: string; endTimeApprox: string; staffIds: string[] }>();
+    const groups = new Map<
+      string,
+      { department: string; specialTask: string; startTime: string; endTimeApprox: string; staffIds: string[] }
+    >();
     for (const row of cateringRoster) {
-      const key = `${row.department}|${row.startTime}|${row.endTimeApprox}`;
+      const key = `${row.department}|${row.specialTask}|${row.startTime}|${row.endTimeApprox}`;
       const existing = groups.get(key);
       if (existing) existing.staffIds.push(row.userId);
       else {
         groups.set(key, {
           department: row.department,
+          specialTask: row.specialTask,
           startTime: row.startTime,
           endTimeApprox: row.endTimeApprox,
           staffIds: [row.userId],
@@ -335,8 +397,26 @@ export default function ShiftPlannerSection({
 
     const cleanClient = cateringClient.trim() || 'M&M Catering Event';
     const cleanLocation = cateringLocation.trim() || 'Marktstraße 5, 2331 Vösendorf';
+    const warningTrimmed = cateringWarningNote.trim();
+    const extraTaskSummary = cateringSpecialTasks
+      .map((tItem) => {
+        const names = tItem.workerIds
+          .map((id) => staff.find((u) => u.id === id))
+          .filter((u): u is StaffUser => Boolean(u))
+          .map((u) => fullName(u))
+          .join(', ');
+        return `${tItem.task}${names ? `: ${names}` : ''}${tItem.detail ? ` (${tItem.detail})` : ''}`;
+      })
+      .join(' · ');
 
     for (const grp of groups.values()) {
+      const noteParts = [
+        grp.specialTask ? `Aufgabe: ${grp.specialTask}` : '',
+        extraTaskSummary,
+        cateringNotes.trim(),
+        warningTrimmed ? `⚠️ ${warningTrimmed}` : '',
+      ].filter(Boolean);
+
       onCreateShift(
         {
           company: cateringCompany,
@@ -350,7 +430,7 @@ export default function ShiftPlannerSection({
           contactPhone: cateringPhone.trim(),
           dressCode: cateringDress,
           department: grp.department,
-          notes: cateringNotes.trim(),
+          notes: noteParts.join(' · '),
           assignedStaffIds: grp.staffIds,
         },
         false
@@ -361,16 +441,22 @@ export default function ShiftPlannerSection({
       const rosterLines = cateringRoster
         .map((r) => {
           const u = staff.find((s) => s.id === r.userId);
-          return `${u ? fullName(u) : ''}: ${r.department} (${r.startTime}–${r.endTimeApprox})`;
+          return `${u ? fullName(u) : ''}: ${r.department}${r.specialTask ? ` [${r.specialTask}]` : ''} (${r.startTime}–${r.endTimeApprox})`;
         })
         .join(' · ');
+      const bodyParts = [
+        cleanLocation,
+        rosterLines,
+        extraTaskSummary ? `Aufgaben: ${extraTaskSummary}` : '',
+        warningTrimmed ? `⚠️ WARNUNG: ${warningTrimmed}` : '',
+      ].filter(Boolean);
       onSendNotice({
         company: cateringCompany,
         title:
           lang === 'de'
             ? `Catering-Dienst am ${formatShortDate(cateringDate, 'de')}: ${cleanClient}`
             : `Catering Shift on ${formatShortDate(cateringDate, 'en')}: ${cleanClient}`,
-        body: `${cleanLocation} · ${rosterLines}`,
+        body: bodyParts.join(' · '),
         type: 'shift_change',
         mandatoryPopup: true,
       });
@@ -382,6 +468,8 @@ export default function ShiftPlannerSection({
         : `Catering day (${cateringRoster.length} workers) saved${cateringNotify ? ' & team notified' : ''}.`
     );
     setCateringRoster([]);
+    setCateringSpecialTasks([]);
+    setCateringWarningNote('');
     setCateringClient('');
     setCateringNotes('');
   };
@@ -713,6 +801,22 @@ export default function ShiftPlannerSection({
                         </select>
                       </div>
                       <div className="mm-auth-field">
+                        <label>{lang === 'de' ? 'Spezifische Aufgabe' : 'Specific Task'}</label>
+                        <select
+                          className="ui-select"
+                          style={{ width: '100%' }}
+                          value={d.specialTask}
+                          onChange={(e) => updateWorkerDayDraft(d.date, { specialTask: e.target.value })}
+                        >
+                          <option value="">{lang === 'de' ? 'Keine' : 'None'}</option>
+                          {SPECIAL_TASK_PRESETS.map((tp) => (
+                            <option key={tp} value={tp}>
+                              {tp}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="mm-auth-field">
                         <label>{lang === 'de' ? 'Ab' : 'From'}</label>
                         <input
                           className="ui-input"
@@ -776,6 +880,32 @@ export default function ShiftPlannerSection({
               </div>
             )}
 
+            {/* Warning / Important Notice Box for Single Worker PDF & Alert */}
+            {activeWorkerDraftList.length > 0 && (
+              <div className="mm-warning-notice-box">
+                <div className="mm-warning-notice-head">
+                  <AlertTriangle size={18} aria-hidden="true" />
+                  <span>
+                    {lang === 'de'
+                      ? 'Wichtige Notiz / Warnung (erscheint mit Warnzeichen unten im PDF)'
+                      : 'Important Notice / Warning (appears with warning sign at bottom of PDF)'}
+                  </span>
+                </div>
+                <textarea
+                  className="ui-input"
+                  rows={2}
+                  style={{ height: 'auto', padding: '10px 14px' }}
+                  placeholder={
+                    lang === 'de'
+                      ? 'z.B. Aufbau-Team bitte 1 Stunde länger bleiben oder wichtige Anweisung…'
+                      : 'e.g. Setup crew please stay 1 hour longer, or any urgent warning…'
+                  }
+                  value={workerWarningNote}
+                  onChange={(e) => setWorkerWarningNote(e.target.value)}
+                />
+              </div>
+            )}
+
             {/* Step 4: Actions — Export PDF, Alert Notice Toggle, Save */}
             <div
               style={{
@@ -810,6 +940,7 @@ export default function ShiftPlannerSection({
                     openWorkerSchedulePdf({
                       worker: selectedWorker,
                       entries: activeWorkerDraftList,
+                      warningNote: workerWarningNote,
                       settings,
                       lang,
                       weekLabel: `${formatShortDate(weekStartIso, lang)} – ${formatShortDate(weekEndIso, lang)}`,
@@ -1077,6 +1208,23 @@ export default function ShiftPlannerSection({
                         </div>
 
                         <div className="mm-auth-field">
+                          <label>{lang === 'de' ? 'Aufgabe' : 'Task'}</label>
+                          <select
+                            className="ui-select"
+                            style={{ width: '100%' }}
+                            value={row.specialTask}
+                            onChange={(e) => updateCateringRow(row.userId, { specialTask: e.target.value })}
+                          >
+                            <option value="">{lang === 'de' ? 'Standard' : 'Standard'}</option>
+                            {SPECIAL_TASK_PRESETS.map((tp) => (
+                              <option key={tp} value={tp}>
+                                {tp}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="mm-auth-field">
                           <label>{lang === 'de' ? 'Ab' : 'From'}</label>
                           <input
                             className="ui-input"
@@ -1112,6 +1260,156 @@ export default function ShiftPlannerSection({
                   })}
                 </div>
               )}
+            </div>
+
+            {/* Spezifische Aufgaben (Fahrer / Aufbau / Abbau) — printed below table on PDF */}
+            <div className="mm-special-tasks-box">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <ClipboardList size={17} aria-hidden="true" />
+                  <strong style={{ fontSize: 13.5 }}>
+                    {lang === 'de'
+                      ? 'Spezifische Aufgaben hinzufügen (Fahrer, Aufbau, Abbau…)'
+                      : 'Add Specific Tasks (Fahrer, Aufbau, Abbau…)'}
+                  </strong>
+                </div>
+                <span className="ui-caption">
+                  {lang === 'de'
+                    ? 'Wird unten im PDF unter der Arbeitsliste angezeigt'
+                    : 'Shown below the worker table in the PDF'}
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, alignItems: 'end' }}>
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Aufgabe wählen' : 'Select Task'}</label>
+                  <select
+                    className="ui-select"
+                    style={{ width: '100%' }}
+                    value={newTaskType}
+                    onChange={(e) => setNewTaskType(e.target.value)}
+                  >
+                    {SPECIAL_TASK_PRESETS.map((tp) => (
+                      <option key={tp} value={tp}>
+                        {tp}
+                      </option>
+                    ))}
+                    <option value="__custom__">
+                      {lang === 'de' ? '+ Eigene Aufgabe…' : '+ Custom task…'}
+                    </option>
+                  </select>
+                </div>
+
+                {newTaskType === '__custom__' && (
+                  <div className="mm-auth-field">
+                    <label>{lang === 'de' ? 'Eigene Aufgabe' : 'Custom Task'}</label>
+                    <input
+                      className="ui-input"
+                      placeholder={lang === 'de' ? 'z.B. Kühlwagen, VIP-Service…' : 'e.g. Van driver, VIP…'}
+                      value={newTaskCustom}
+                      onChange={(e) => setNewTaskCustom(e.target.value)}
+                    />
+                  </div>
+                )}
+
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Detail / Uhrzeit (optional)' : 'Detail / Time (optional)'}</label>
+                  <input
+                    className="ui-input"
+                    placeholder={lang === 'de' ? 'z.B. Bus 11:30 ab Vösendorf' : 'e.g. Van 11:30 from Vösendorf'}
+                    value={newTaskDetail}
+                    onChange={(e) => setNewTaskDetail(e.target.value)}
+                  />
+                </div>
+
+                <button type="button" className="btn btn--secondary" onClick={handleAddSpecialTask}>
+                  <Plus size={14} /> {lang === 'de' ? 'Aufgabe hinzufügen' : 'Add Task'}
+                </button>
+              </div>
+
+              {/* Pick workers for this specific task */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', marginRight: 4 }}>
+                  {lang === 'de' ? 'Zuständig:' : 'Assign to:'}
+                </span>
+                {(cateringRoster.length > 0
+                  ? cateringRoster
+                      .map((r) => staff.find((u) => u.id === r.userId))
+                      .filter((u): u is StaffUser => Boolean(u))
+                  : activeStaff
+                ).map((u) => {
+                  const picked = newTaskWorkerIds.includes(u.id);
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      className={`chip ${picked ? 'is-active' : ''}`}
+                      style={{ height: 26, padding: '0 10px', fontSize: 11.5 }}
+                      onClick={() =>
+                        setNewTaskWorkerIds((prev) =>
+                          prev.includes(u.id) ? prev.filter((id) => id !== u.id) : [...prev, u.id]
+                        )
+                      }
+                    >
+                      {picked ? '✓ ' : ''}
+                      {fullName(u)}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {cateringSpecialTasks.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {cateringSpecialTasks.map((item) => {
+                    const names = item.workerIds
+                      .map((id) => staff.find((u) => u.id === id))
+                      .filter((u): u is StaffUser => Boolean(u))
+                      .map((u) => fullName(u));
+                    return (
+                      <div key={item.id} className="mm-mini-row">
+                        <div style={{ fontSize: 13 }}>
+                          <strong>{item.task}</strong>
+                          {names.length > 0 && <span> · {names.join(', ')}</span>}
+                          {item.detail && <span style={{ color: 'var(--text-muted)' }}> — {item.detail}</span>}
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          onClick={() =>
+                            setCateringSpecialTasks((prev) => prev.filter((x) => x.id !== item.id))
+                          }
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Warning / Important Notice Box with Warning Sign — printed at bottom of PDF */}
+            <div className="mm-warning-notice-box">
+              <div className="mm-warning-notice-head">
+                <AlertTriangle size={18} aria-hidden="true" />
+                <span>
+                  {lang === 'de'
+                    ? 'Wichtige Notiz / Warnung (mit Warnzeichen unten im PDF)'
+                    : 'Important Notice / Warning (with warning sign at bottom of PDF)'}
+                </span>
+              </div>
+              <textarea
+                className="ui-input"
+                rows={2}
+                style={{ height: 'auto', padding: '10px 14px' }}
+                placeholder={
+                  lang === 'de'
+                    ? 'z.B. Achtung: Aufbau-Team bleibt nach Event-Ende noch für den Abbau länger vor Ort!'
+                    : 'e.g. Warning: Setup crew must stay longer after the event for teardown!'
+                }
+                value={cateringWarningNote}
+                onChange={(e) => setCateringWarningNote(e.target.value)}
+              />
             </div>
 
             {/* Bottom Actions: Notify Checkbox, PDF Export & Save */}
@@ -1160,11 +1458,21 @@ export default function ShiftPlannerSection({
                           staffName: u ? fullName(u) : '',
                           username: u?.username || '',
                           department: r.department,
+                          specialTask: r.specialTask || undefined,
                           startTime: r.startTime,
                           endTimeApprox: r.endTimeApprox,
                           available: isWorkerAvailableOnDate(r.userId, cateringDate),
                         };
                       }),
+                      specialTasks: cateringSpecialTasks.map((tItem) => ({
+                        task: tItem.task,
+                        workers: tItem.workerIds
+                          .map((id) => staff.find((u) => u.id === id))
+                          .filter((u): u is StaffUser => Boolean(u))
+                          .map((u) => fullName(u)),
+                        detail: tItem.detail || undefined,
+                      })),
+                      warningNote: cateringWarningNote,
                       settings,
                       lang,
                     })

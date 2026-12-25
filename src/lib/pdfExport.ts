@@ -189,6 +189,12 @@ export function openStaffRosterPdf({
   openPrintHtml(title, body);
 }
 
+export interface SpecialTaskPdfItem {
+  task: string;
+  workers: string[];
+  detail?: string;
+}
+
 export interface WorkerDaySchedulePdfRow {
   date: string;
   company: keyof typeof MM_COMPANIES;
@@ -199,29 +205,93 @@ export interface WorkerDaySchedulePdfRow {
   location: string;
   contactPerson: string;
   dressCode: string;
+  specialTask?: string;
   notes: string;
+}
+
+function buildSpecialTasksAndWarningHtml({
+  specialTasks,
+  warningNote,
+  lang,
+}: {
+  specialTasks?: SpecialTaskPdfItem[];
+  warningNote?: string;
+  lang: AppLanguage;
+}): string {
+  const tasksList = (specialTasks || []).filter((t) => t.task.trim().length > 0);
+  const tasksHtml =
+    tasksList.length > 0
+      ? `
+    <div style="margin-top:16px;border:1px solid #202328;border-radius:8px;overflow:hidden;">
+      <div style="background:#202328;color:#ffffff;padding:7px 11px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;">
+        ${escapeHtml(lang === 'de' ? 'Spezifische Aufgaben (Fahrer / Aufbau / Abbau)' : 'Specific Tasks (Driver / Setup / Teardown)')}
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="background:#f4f4f2;color:#202328;border-bottom:1px solid #e2e2dc;width:24%;">${lang === 'de' ? 'Aufgabe' : 'Task'}</th>
+            <th style="background:#f4f4f2;color:#202328;border-bottom:1px solid #e2e2dc;width:36%;">${lang === 'de' ? 'Zuständig' : 'Assigned To'}</th>
+            <th style="background:#f4f4f2;color:#202328;border-bottom:1px solid #e2e2dc;">${lang === 'de' ? 'Details' : 'Details'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tasksList
+            .map(
+              (item) => `<tr>
+                <td><strong>${escapeHtml(item.task)}</strong></td>
+                <td>${escapeHtml(item.workers.length ? item.workers.join(', ') : '—')}</td>
+                <td>${escapeHtml(item.detail || '—')}</td>
+              </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>`
+      : '';
+
+  const trimmedWarning = (warningNote || '').trim();
+  const warningHtml = trimmedWarning
+    ? `
+    <div style="margin-top:14px;padding:12px 14px;border-radius:8px;border:2px solid #b8553a;background:#fff4ec;display:flex;align-items:flex-start;gap:12px;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;margin-top:1px;" aria-hidden="true">
+        <path d="M12 2L1 21h22L12 2z" fill="#fc6a22" stroke="#852c20" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M12 9v5" stroke="#202328" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="12" cy="17.3" r="1.3" fill="#202328"/>
+      </svg>
+      <div>
+        <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#852c20;margin-bottom:3px;">
+          ${escapeHtml(lang === 'de' ? 'Wichtige Notiz / Warnung' : 'Important Notice / Warning')}
+        </div>
+        <div style="font-size:11px;font-weight:600;color:#202328;line-height:1.5;white-space:pre-wrap;">${escapeHtml(trimmedWarning)}</div>
+      </div>
+    </div>`
+    : '';
+
+  return `${tasksHtml}${warningHtml}`;
 }
 
 export function openWorkerSchedulePdf({
   worker,
   entries,
+  warningNote,
   settings,
   lang,
   weekLabel,
 }: {
   worker: StaffUser;
   entries: WorkerDaySchedulePdfRow[];
+  warningNote?: string;
   settings: CompanySettings;
   lang: AppLanguage;
   weekLabel: string;
 }): void {
-  const rows = [...entries]
-    .sort((a, b) => a.date.localeCompare(b.date))
+  const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  const rows = sorted
     .map(
       (e) => `<tr>
         <td><strong>${escapeHtml(formatShortDate(e.date, lang))}</strong></td>
         <td>${escapeHtml(MM_COMPANIES[e.company].shortName)}</td>
-        <td><strong>${escapeHtml(e.department)}</strong></td>
+        <td><strong>${escapeHtml(e.department)}</strong>${e.specialTask ? `<br/><span class="pill" style="background:#fff0e8;color:#852c20;border:1px solid #e3bfb9;margin-top:3px;">${escapeHtml(e.specialTask)}</span>` : ''}</td>
         <td>${escapeHtml(e.startTime)} – ${escapeHtml(e.endTimeApprox)}</td>
         <td><strong>${escapeHtml(e.client)}</strong><br/><span>${escapeHtml(e.location)}</span></td>
         <td>${escapeHtml(e.dressCode || '—')}</td>
@@ -229,6 +299,16 @@ export function openWorkerSchedulePdf({
       </tr>`
     )
     .join('');
+
+  const specialTasks: SpecialTaskPdfItem[] = sorted
+    .filter((e) => Boolean(e.specialTask && e.specialTask.trim()))
+    .map((e) => ({
+      task: e.specialTask!.trim(),
+      workers: [fullName(worker)],
+      detail: `${formatShortDate(e.date, lang)} (${e.startTime}–${e.endTimeApprox}) · ${e.client}`,
+    }));
+
+  const lowerBlocks = buildSpecialTasksAndWarningHtml({ specialTasks, warningNote, lang });
 
   const title = `${settings.companyName} — ${lang === 'de' ? 'Dienstplan' : 'Shift Plan'} · ${fullName(worker)}`;
   const body = `
@@ -249,7 +329,7 @@ export function openWorkerSchedulePdf({
         <tr>
           <th>${lang === 'de' ? 'Datum' : 'Date'}</th>
           <th>${lang === 'de' ? 'Firma' : 'Company'}</th>
-          <th>${lang === 'de' ? 'Abteilung' : 'Department'}</th>
+          <th>${lang === 'de' ? 'Abteilung / Aufgabe' : 'Department / Task'}</th>
           <th>${lang === 'de' ? 'Ab – Bis ca.' : 'From – Until'}</th>
           <th>${lang === 'de' ? 'Kunde & Standort' : 'Client & Location'}</th>
           <th>${lang === 'de' ? 'Kleidung' : 'Dress Code'}</th>
@@ -258,6 +338,7 @@ export function openWorkerSchedulePdf({
       </thead>
       <tbody>${rows || `<tr><td colspan="7">${lang === 'de' ? 'Keine Tage gewählt' : 'No days selected'}</td></tr>`}</tbody>
     </table>
+    ${lowerBlocks}
     <div class="foot">
       <span>${escapeHtml(settings.companyName)} · M&amp;M Unternehmensgruppe</span>
       <span>${escapeHtml(settings.hoursReportEmail)}</span>
@@ -270,6 +351,7 @@ export interface CateringDayRosterPdfRow {
   staffName: string;
   username: string;
   department: string;
+  specialTask?: string;
   startTime: string;
   endTimeApprox: string;
   available: boolean;
@@ -285,6 +367,8 @@ export function openCateringDayPdf({
   dressCode,
   notes,
   rows,
+  specialTasks,
+  warningNote,
   settings,
   lang,
 }: {
@@ -297,6 +381,8 @@ export function openCateringDayPdf({
   dressCode: string;
   notes: string;
   rows: CateringDayRosterPdfRow[];
+  specialTasks?: SpecialTaskPdfItem[];
+  warningNote?: string;
   settings: CompanySettings;
   lang: AppLanguage;
 }): void {
@@ -304,13 +390,36 @@ export function openCateringDayPdf({
     .map(
       (r) => `<tr>
         <td><strong>${escapeHtml(r.staffName)}</strong> <span>(@${escapeHtml(r.username)})</span></td>
-        <td><strong>${escapeHtml(r.department)}</strong></td>
+        <td><strong>${escapeHtml(r.department)}</strong>${r.specialTask ? ` · <span class="pill" style="background:#fff0e8;color:#852c20;border:1px solid #e3bfb9;">${escapeHtml(r.specialTask)}</span>` : ''}</td>
         <td>${escapeHtml(r.startTime)}</td>
         <td>${escapeHtml(r.endTimeApprox)}</td>
         <td>${r.available ? (lang === 'de' ? 'Verfügbar ✓' : 'Available ✓') : lang === 'de' ? 'Manuell eingeteilt' : 'Manual'}</td>
       </tr>`
     )
     .join('');
+
+  // Combine per-worker special tasks + explicit lower specialTasks list
+  const combinedTasks: SpecialTaskPdfItem[] = [...(specialTasks || [])];
+  for (const r of rows) {
+    if (r.specialTask && r.specialTask.trim()) {
+      const existing = combinedTasks.find((t) => t.task.toLowerCase() === r.specialTask!.trim().toLowerCase());
+      if (existing) {
+        if (!existing.workers.includes(r.staffName)) existing.workers.push(r.staffName);
+      } else {
+        combinedTasks.push({
+          task: r.specialTask.trim(),
+          workers: [r.staffName],
+          detail: `${r.startTime}–${r.endTimeApprox} (${r.department})`,
+        });
+      }
+    }
+  }
+
+  const lowerBlocks = buildSpecialTasksAndWarningHtml({
+    specialTasks: combinedTasks,
+    warningNote,
+    lang,
+  });
 
   const title = `${settings.companyName} — ${lang === 'de' ? 'Catering-Tag Einsatzplan' : 'Catering Day Roster'} · ${formatShortDate(date, lang)}`;
   const body = `
@@ -331,7 +440,7 @@ export function openCateringDayPdf({
       <thead>
         <tr>
           <th>${lang === 'de' ? 'Mitarbeiter' : 'Worker'}</th>
-          <th>${lang === 'de' ? 'Abteilung' : 'Department'}</th>
+          <th>${lang === 'de' ? 'Abteilung / Aufgabe' : 'Department / Task'}</th>
           <th>${lang === 'de' ? 'Ab' : 'From'}</th>
           <th>${lang === 'de' ? 'Bis ca.' : 'Until'}</th>
           <th>${lang === 'de' ? 'Verfügbarkeit' : 'Availability'}</th>
@@ -339,6 +448,7 @@ export function openCateringDayPdf({
       </thead>
       <tbody>${tableRows || `<tr><td colspan="5">${lang === 'de' ? 'Keine Mitarbeiter eingeteilt' : 'No workers assigned'}</td></tr>`}</tbody>
     </table>
+    ${lowerBlocks}
     <div class="foot">
       <span>${escapeHtml(settings.companyName)} · M&amp;M Unternehmensgruppe</span>
       <span>${escapeHtml(settings.hoursReportEmail)}</span>
