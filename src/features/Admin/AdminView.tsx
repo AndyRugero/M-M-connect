@@ -57,6 +57,7 @@ import { openHoursPdfReport, openStaffRosterPdf } from '../../lib/pdfExport';
 import { getNextWeekPlanningWindow } from '../Availability/availabilityUtils';
 import type { AdminSection, View } from '../Layout/navigation';
 import PageHero from '../Layout/PageHero';
+import ShiftPlannerSection from './ShiftPlannerSection';
 import './AdminView.css';
 
 interface AdminViewProps {
@@ -167,22 +168,6 @@ export default function AdminView({
   const [overrideNotes, setOverrideNotes] = useState('');
   const [availToast, setAvailToast] = useState<string | null>(null);
 
-  // ===== SHIFT PLANNER STATE =====
-  const [editingShiftId, setEditingShiftId] = useState<string | null>(null);
-  const [shiftCompany, setShiftCompany] = useState<MmCompanyId>('catering');
-  const [shiftDate, setShiftDate] = useState(planningWindow.weekDates[5] || '2027-01-02');
-  const [shiftStart, setShiftStart] = useState('14:30');
-  const [shiftEnd, setShiftEnd] = useState('23:30');
-  const [shiftClient, setShiftClient] = useState('');
-  const [shiftLocation, setShiftLocation] = useState('Marktstraße 5, 2331 Vösendorf');
-  const [shiftContact, setShiftContact] = useState(fullName(me));
-  const [shiftContactPhone, setShiftContactPhone] = useState(me.phone || '+43 676 9781869');
-  const [shiftDress, setShiftDress] = useState(settings.dressCodeTemplates[0] || '');
-  const [shiftDept, setShiftDept] = useState(settings.departments[1] || 'Service');
-  const [shiftNotes, setShiftNotes] = useState('');
-  const [shiftStaffIds, setShiftStaffIds] = useState<string[]>([]);
-  const [shiftNotify, setShiftNotify] = useState(true);
-
   // ===== HOURS FILTER & EDIT STATE =====
   const [searchQ, setSearchQ] = useState('');
   const [filterDept, setFilterDept] = useState('all');
@@ -284,20 +269,6 @@ export default function AdminView({
     shifts.filter(
       (s) => s.assignedStaffIds.includes(v.userId) && s.date >= v.startDate && s.date <= v.endDate
     ).length;
-
-  const isAvailableOnDate = (userId: string, isoDate: string): 'available' | 'missing' | 'not_available' => {
-    const plan = availabilityPlans.find(
-      (p) => p.userId === userId && p.availableDates.includes(isoDate)
-    );
-    if (plan) return 'available';
-    const hasAnyForWeek = availabilityPlans.some(
-      (p) => p.userId === userId && p.weekStart === planningWindow.weekStartIso
-    );
-    if (planningWindow.weekDates.includes(isoDate)) {
-      return hasAnyForWeek ? 'not_available' : 'missing';
-    }
-    return 'missing';
-  };
 
   // ===== HANDLERS =====
   const handleCreateStaff = async (e: React.SubmitEvent<HTMLFormElement>) => {
@@ -438,50 +409,6 @@ export default function AdminView({
     });
     setAvailToast(lang === 'de' ? 'Erinnerung ans Team gesendet.' : 'Reminder sent to team.');
     window.setTimeout(() => setAvailToast(null), 3000);
-  };
-
-  const handleSaveShiftSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const payload = {
-      company: shiftCompany,
-      date: shiftDate,
-      startTime: shiftStart,
-      endTimeApprox: shiftEnd,
-      client: shiftClient.trim(),
-      location: shiftLocation.trim(),
-      mapsUrl: `https://maps.google.com/?q=${encodeURIComponent(shiftLocation.trim())}`,
-      contactPerson: shiftContact.trim(),
-      contactPhone: shiftContactPhone.trim(),
-      dressCode: shiftDress,
-      department: shiftDept,
-      notes: shiftNotes.trim(),
-      assignedStaffIds: shiftStaffIds.length ? shiftStaffIds : activeStaff.slice(0, 1).map((s) => s.id),
-    };
-
-    if (editingShiftId) {
-      onUpdateShift(editingShiftId, payload);
-      setEditingShiftId(null);
-    } else {
-      onCreateShift(payload, shiftNotify);
-    }
-    setShiftClient('');
-    setShiftNotes('');
-  };
-
-  const loadShiftIntoForm = (s: ShiftItem, asEdit: boolean) => {
-    setEditingShiftId(asEdit ? s.id : null);
-    setShiftCompany(s.company || 'catering');
-    setShiftDate(s.date);
-    setShiftStart(s.startTime);
-    setShiftEnd(s.endTimeApprox);
-    setShiftClient(asEdit ? s.client : `${s.client} (Kopie)`);
-    setShiftLocation(s.location);
-    setShiftContact(s.contactPerson);
-    setShiftContactPhone(s.contactPhone);
-    setShiftDress(s.dressCode);
-    setShiftDept(s.department);
-    setShiftNotes(s.notes || '');
-    setShiftStaffIds([...s.assignedStaffIds]);
   };
 
   const handleExportCsv = () => {
@@ -1179,337 +1106,21 @@ export default function AdminView({
         </>
       )}
 
-      {/* ==================== 4. SHIFT PLANNING ==================== */}
+      {/* ==================== 4. SHIFT PLANNING (2 MODES: SINGLE WORKER + CATERING DAY) ==================== */}
       {section === 'shifts' && (
-        <>
-          <PageHero
-            eyebrow="M&M Unternehmensgruppe · Dienstplanung"
-            title={t(lang, 'adminShiftsTab')}
-            context={
-              <span>
-                {lang === 'de'
-                  ? 'Dienste für Management, Catering & Foodworks mit automatischer Konfliktprüfung planen.'
-                  : 'Schedule shifts for Management, Catering & Foodworks with live conflict checks.'}
-              </span>
-            }
-            stats={[
-              { label: lang === 'de' ? 'Geplante Dienste' : 'Total Shifts', value: shifts.length },
-              { label: lang === 'de' ? 'Aktives Team' : 'Active Staff', value: activeStaff.length },
-            ]}
-          />
-
-          <section className="card">
-            <div className="ui-card-head">
-              <div>
-                <h2 className="ui-section-title">
-                  {editingShiftId
-                    ? lang === 'de'
-                      ? 'Dienst bearbeiten'
-                      : 'Edit Shift'
-                    : lang === 'de'
-                      ? 'Neuen Dienst planen'
-                      : 'Plan New Shift'}
-                </h2>
-                <span className="ui-caption">
-                  {lang === 'de'
-                    ? 'Zeigt Verfügbarkeit, Urlaubs- und Doppelbuchungskonflikte live an.'
-                    : 'Shows availability, vacation, and double-booking conflicts live.'}
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {editingShiftId && (
-                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditingShiftId(null)}>
-                    <X size={14} /> {lang === 'de' ? 'Neu anlegen' : 'Cancel Edit'}
-                  </button>
-                )}
-                <CompanyBadge company={shiftCompany} />
-              </div>
-            </div>
-
-            <form
-              onSubmit={handleSaveShiftSubmit}
-              style={{
-                padding: 'var(--space-6)',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
-                gap: 20,
-              }}
-            >
-              {/* Left: Shift fields */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, alignContent: 'start' }}>
-                <div className="mm-auth-field">
-                  <label>{t(lang, 'company')}</label>
-                  <select
-                    className="ui-select"
-                    style={{ width: '100%' }}
-                    value={shiftCompany}
-                    onChange={(e) => setShiftCompany(e.target.value as MmCompanyId)}
-                  >
-                    {MM_COMPANY_LIST.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="mm-auth-field">
-                  <label>{t(lang, 'date')}</label>
-                  <input className="ui-input" type="date" required value={shiftDate} onChange={(e) => setShiftDate(e.target.value)} />
-                </div>
-                <div className="mm-auth-field">
-                  <label>{t(lang, 'department')}</label>
-                  <select
-                    className="ui-select"
-                    style={{ width: '100%' }}
-                    value={shiftDept}
-                    onChange={(e) => setShiftDept(e.target.value)}
-                  >
-                    {settings.departments.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="mm-auth-field">
-                  <label>{lang === 'de' ? 'Beginn (ab)' : 'Start'}</label>
-                  <input className="ui-input" type="time" required value={shiftStart} onChange={(e) => setShiftStart(e.target.value)} />
-                </div>
-                <div className="mm-auth-field">
-                  <label>{lang === 'de' ? 'Ende (bis ca.)' : 'Approx. End'}</label>
-                  <input className="ui-input" type="time" required value={shiftEnd} onChange={(e) => setShiftEnd(e.target.value)} />
-                </div>
-                <div className="mm-auth-field">
-                  <label>{t(lang, 'client')}</label>
-                  <input
-                    className="ui-input"
-                    required
-                    placeholder="z.B. DON Catering"
-                    value={shiftClient}
-                    onChange={(e) => setShiftClient(e.target.value)}
-                  />
-                </div>
-                <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
-                  <label>{t(lang, 'location')}</label>
-                  <input
-                    className="ui-input"
-                    required
-                    placeholder="Adresse, Wien / Vösendorf"
-                    value={shiftLocation}
-                    onChange={(e) => setShiftLocation(e.target.value)}
-                  />
-                </div>
-                <div className="mm-auth-field">
-                  <label>{t(lang, 'contactPerson')}</label>
-                  <input className="ui-input" value={shiftContact} onChange={(e) => setShiftContact(e.target.value)} />
-                </div>
-                <div className="mm-auth-field">
-                  <label>{lang === 'de' ? 'Telefon Ansprechpartner' : 'Contact Phone'}</label>
-                  <input className="ui-input" value={shiftContactPhone} onChange={(e) => setShiftContactPhone(e.target.value)} />
-                </div>
-                <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
-                  <label>{t(lang, 'dressCode')}</label>
-                  <select
-                    className="ui-select"
-                    style={{ width: '100%' }}
-                    value={shiftDress}
-                    onChange={(e) => setShiftDress(e.target.value)}
-                  >
-                    {settings.dressCodeTemplates.map((dc) => (
-                      <option key={dc} value={dc}>
-                        {dc}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
-                  <label>{lang === 'de' ? 'Notizen' : 'Notes'}</label>
-                  <input
-                    className="ui-input"
-                    placeholder={lang === 'de' ? 'Treffpunkt, Hinweise…' : 'Meeting point, notes…'}
-                    value={shiftNotes}
-                    onChange={(e) => setShiftNotes(e.target.value)}
-                  />
-                </div>
-                {!editingShiftId && (
-                  <label style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
-                    <input
-                      className="ui-checkbox"
-                      type="checkbox"
-                      checked={shiftNotify}
-                      onChange={(e) => setShiftNotify(e.target.checked)}
-                    />
-                    {lang === 'de' ? 'Pflicht-Pop-Up bei Dienst-Erstellung senden' : 'Send mandatory pop-up to team'}
-                  </label>
-                )}
-              </div>
-
-              {/* Right: Smart Staff Assignment with Conflict Checks */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ fontSize: 13.5 }}>
-                    {lang === 'de' ? 'Eingeteilte Leute' : 'Assigned Staff'} ({formatShortDate(shiftDate, lang)})
-                  </strong>
-                  <span className="badge badge--success">
-                    {shiftStaffIds.length} {lang === 'de' ? 'eingeteilt' : 'assigned'}
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 360, overflowY: 'auto' }}>
-                  {activeStaff.map((u) => {
-                    const selected = shiftStaffIds.includes(u.id);
-                    const onVacation = isOnApprovedVacation(u.id, shiftDate);
-                    const doubleBooked = shifts.some(
-                      (s) => s.id !== editingShiftId && s.date === shiftDate && s.assignedStaffIds.includes(u.id)
-                    );
-                    const avail = isAvailableOnDate(u.id, shiftDate);
-                    const conflict = onVacation || doubleBooked;
-
-                    return (
-                      <button
-                        key={u.id}
-                        type="button"
-                        className={`mm-shift-staff-card ${selected ? 'is-selected' : ''} ${conflict ? 'has-conflict' : ''}`}
-                        onClick={() =>
-                          setShiftStaffIds((prev) =>
-                            prev.includes(u.id) ? prev.filter((id) => id !== u.id) : [...prev, u.id]
-                          )
-                        }
-                      >
-                        <div>
-                          <strong style={{ display: 'block', fontSize: 13 }}>
-                            {selected ? '✓ ' : ''}
-                            {fullName(u)}
-                          </strong>
-                          <span style={{ fontSize: 11.5, color: conflict ? 'var(--danger-700)' : 'var(--text-muted)' }}>
-                            {onVacation
-                              ? lang === 'de'
-                                ? 'Konflikt: Genehmigter Urlaub'
-                                : 'Conflict: Approved vacation'
-                              : doubleBooked
-                                ? lang === 'de'
-                                  ? 'Konflikt: Bereits eingeteilt an diesem Tag'
-                                  : 'Conflict: Already assigned on this date'
-                                : avail === 'available'
-                                  ? lang === 'de'
-                                    ? 'Verfügbar gemeldet'
-                                    : 'Marked available'
-                                  : u.departments.join(', ')}
-                          </span>
-                        </div>
-                        <span
-                          className={`badge ${
-                            conflict ? 'badge--danger' : selected ? 'badge--success' : 'badge--neutral'
-                          }`}
-                        >
-                          {conflict
-                            ? lang === 'de'
-                              ? 'Konflikt'
-                              : 'Conflict'
-                            : selected
-                              ? lang === 'de'
-                                ? 'Eingeteilt'
-                                : 'Assigned'
-                              : '+'}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <button type="submit" className="btn btn--orange btn--lg btn--block" style={{ marginTop: 'auto' }}>
-                  <CalendarPlus size={16} />{' '}
-                  {editingShiftId
-                    ? lang === 'de'
-                      ? 'Änderungen speichern'
-                      : 'Save Changes'
-                    : lang === 'de'
-                      ? 'Dienst speichern & Team informieren'
-                      : 'Save Shift & Notify Team'}
-                </button>
-              </div>
-            </form>
-          </section>
-
-          {/* Existing Shifts Table */}
-          <section className="card">
-            <div className="ui-card-head">
-              <div>
-                <h2 className="ui-section-title">{lang === 'de' ? 'Geplante Dienste' : 'Scheduled Shifts'}</h2>
-                <span className="ui-caption">{shifts.length} {lang === 'de' ? 'Dienste' : 'shifts'}</span>
-              </div>
-            </div>
-            <div style={{ padding: 'var(--space-5) var(--space-6)', overflowX: 'auto' }}>
-              <table className="ui-table ui-table--stack">
-                <thead>
-                  <tr>
-                    <th>{t(lang, 'date')}</th>
-                    <th>{t(lang, 'company')}</th>
-                    <th>{t(lang, 'client')}</th>
-                    <th>{t(lang, 'department')}</th>
-                    <th>{lang === 'de' ? 'Team' : 'Staff'}</th>
-                    <th style={{ textAlign: 'right' }}>{lang === 'de' ? 'Aktionen' : 'Actions'}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...shifts]
-                    .sort((a, b) => a.date.localeCompare(b.date))
-                    .map((s) => (
-                      <tr key={s.id}>
-                        <td data-label="Datum">
-                          <strong>{formatShortDate(s.date, lang)}</strong>
-                          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                            {s.startTime} – {s.endTimeApprox}
-                          </div>
-                        </td>
-                        <td data-label="Firma">
-                          <CompanyBadge company={s.company} short />
-                        </td>
-                        <td data-label="Kunde">
-                          <strong>{renderMmText(s.client)}</strong>
-                          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{renderMmText(s.location)}</div>
-                        </td>
-                        <td data-label="Bereich">
-                          <span className="mm-dept-pill">{s.department}</span>
-                        </td>
-                        <td data-label="Team">
-                          <span className="badge badge--neutral">{s.assignedStaffIds.length}</span>
-                        </td>
-                        <td data-label="Aktionen">
-                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                            <button
-                              type="button"
-                              className="btn btn--secondary btn--sm"
-                              title={lang === 'de' ? 'Bearbeiten' : 'Edit'}
-                              onClick={() => loadShiftIntoForm(s, true)}
-                            >
-                              <Edit3 size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn--secondary btn--sm"
-                              title={lang === 'de' ? 'Duplizieren' : 'Duplicate'}
-                              onClick={() => loadShiftIntoForm(s, false)}
-                            >
-                              <Copy size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn--secondary btn--sm"
-                              title={lang === 'de' ? 'Löschen' : 'Delete'}
-                              onClick={() => onDeleteShift(s.id)}
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </>
+        <ShiftPlannerSection
+          me={me}
+          lang={lang}
+          staff={staff}
+          shifts={shifts}
+          vacations={vacations}
+          availabilityPlans={availabilityPlans}
+          settings={settings}
+          onCreateShift={onCreateShift}
+          onUpdateShift={onUpdateShift}
+          onDeleteShift={onDeleteShift}
+          onSendNotice={onSendNotice}
+        />
       )}
 
       {/* ==================== 5. HOURS & EXPORTS ==================== */}

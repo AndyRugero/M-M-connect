@@ -1,0 +1,1425 @@
+import { useMemo, useState } from 'react';
+import {
+  BellRing,
+  CalendarCheck2,
+  CalendarPlus,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Edit3,
+  FileText,
+  Plus,
+  Trash2,
+  User,
+  Users,
+  X,
+} from 'lucide-react';
+import { formatShortDate, type AppLanguage } from '@mm/shared';
+import {
+  MM_COMPANY_LIST,
+  fullName,
+  type CompanySettings,
+  type MmCompanyId,
+  type ShiftItem,
+  type StaffUser,
+  type VacationRequest,
+  type WeeklyAvailabilityPlan,
+} from '../../types/mmTypes';
+import { CompanyBadge, renderMmText } from '../../components/MmBrand';
+import { localizeDepartment, t } from '../../lib/i18n';
+import { openCateringDayPdf, openWorkerSchedulePdf } from '../../lib/pdfExport';
+import { getNextWeekPlanningWindow } from '../Availability/availabilityUtils';
+import PageHero from '../Layout/PageHero';
+
+type PlannerMode = 'single_worker' | 'catering_day';
+
+interface WorkerDayDraft {
+  date: string;
+  company: MmCompanyId;
+  department: string;
+  startTime: string;
+  endTimeApprox: string;
+  client: string;
+  location: string;
+  contactPerson: string;
+  contactPhone: string;
+  dressCode: string;
+  notes: string;
+}
+
+interface CateringWorkerAssignment {
+  userId: string;
+  department: string;
+  startTime: string;
+  endTimeApprox: string;
+}
+
+interface ShiftPlannerSectionProps {
+  me: StaffUser;
+  lang: AppLanguage;
+  staff: StaffUser[];
+  shifts: ShiftItem[];
+  vacations: VacationRequest[];
+  availabilityPlans: WeeklyAvailabilityPlan[];
+  settings: CompanySettings;
+  onCreateShift: (shift: Omit<ShiftItem, 'id' | 'updatedAt'>, notifyTeam: boolean) => void;
+  onUpdateShift: (shiftId: string, patch: Partial<ShiftItem>) => void;
+  onDeleteShift: (shiftId: string) => void;
+  onSendNotice: (notice: {
+    company?: MmCompanyId;
+    title: string;
+    body: string;
+    type: 'shift_change' | 'announcement';
+    mandatoryPopup: boolean;
+  }) => void;
+}
+
+const WEEKDAY_NAMES_DE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+const WEEKDAY_NAMES_EN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+function addDaysIso(isoDate: string, deltaDays: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+export default function ShiftPlannerSection({
+  me,
+  lang,
+  staff,
+  shifts,
+  vacations,
+  availabilityPlans,
+  settings,
+  onCreateShift,
+  onUpdateShift,
+  onDeleteShift,
+  onSendNotice,
+}: ShiftPlannerSectionProps) {
+  const activeStaff = useMemo(() => staff.filter((u) => u.isActive), [staff]);
+  const baseWindow = useMemo(() => getNextWeekPlanningWindow(new Date()), []);
+
+  const [mode, setMode] = useState<PlannerMode>('single_worker');
+  const [toast, setToast] = useState<string | null>(null);
+
+  // ==================== MODE 1: SINGLE WORKER BY CALENDAR DAYS ====================
+  const [weekOffset, setWeekOffset] = useState(0);
+  const weekStartIso = useMemo(
+    () => addDaysIso(baseWindow.weekStartIso, weekOffset * 7),
+    [baseWindow.weekStartIso, weekOffset]
+  );
+  const weekDates = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => addDaysIso(weekStartIso, i)),
+    [weekStartIso]
+  );
+  const weekEndIso = weekDates[6];
+
+  const defaultWorker = activeStaff.find((u) => u.role === 'staff') ?? activeStaff[0] ?? me;
+  const [selectedWorkerId, setSelectedWorkerId] = useState<string>(defaultWorker.id);
+  const selectedWorker = activeStaff.find((u) => u.id === selectedWorkerId) ?? defaultWorker;
+
+  // Defaults applied when clicking a day button for the selected worker
+  const [workerDefCompany, setWorkerDefCompany] = useState<MmCompanyId>('catering');
+  const [workerDefClient, setWorkerDefClient] = useState('');
+  const [workerDefLocation, setWorkerDefLocation] = useState('Marktstraße 5, 2331 Vösendorf');
+  const [workerDefStart, setWorkerDefStart] = useState('14:30');
+  const [workerDefEnd, setWorkerDefEnd] = useState('23:30');
+  const [workerDefContact, setWorkerDefContact] = useState(fullName(me));
+  const [workerDefPhone, setWorkerDefPhone] = useState(me.phone || '+43 676 9781869');
+  const [workerDefDress, setWorkerDefDress] = useState(settings.dressCodeTemplates[0] || '');
+  const [workerNotify, setWorkerNotify] = useState(true);
+
+  const [workerDayDrafts, setWorkerDayDrafts] = useState<Record<string, WorkerDayDraft>>({});
+
+  // ==================== MODE 2: CATERING DAY / EVENT ROSTER ====================
+  const [cateringDate, setCateringDate] = useState<string>(baseWindow.weekDates[5] || '2027-01-02');
+  const [cateringCompany, setCateringCompany] = useState<MmCompanyId>('catering');
+  const [cateringClient, setCateringClient] = useState('');
+  const [cateringLocation, setCateringLocation] = useState('Marktstraße 5, 2331 Vösendorf');
+  const [cateringContact, setCateringContact] = useState(fullName(me));
+  const [cateringPhone, setCateringPhone] = useState(me.phone || '+43 676 9781869');
+  const [cateringDress, setCateringDress] = useState(settings.dressCodeTemplates[0] || '');
+  const [cateringNotes, setCateringNotes] = useState('');
+  const [cateringNotify, setCateringNotify] = useState(true);
+  const [cateringRoster, setCateringRoster] = useState<CateringWorkerAssignment[]>([]);
+
+  // Quick edit existing shift modal state
+  const [editingShift, setEditingShift] = useState<ShiftItem | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 3500);
+  };
+
+  const isOnApprovedVacation = (userId: string, isoDate: string): boolean =>
+    vacations.some(
+      (v) => v.userId === userId && v.status === 'approved' && isoDate >= v.startDate && isoDate <= v.endDate
+    );
+
+  const isWorkerAvailableOnDate = (userId: string, isoDate: string): boolean =>
+    availabilityPlans.some((p) => p.userId === userId && p.availableDates.includes(isoDate));
+
+  const getWorkerWeekPlan = (userId: string): WeeklyAvailabilityPlan | undefined =>
+    availabilityPlans.find((p) => p.userId === userId && p.weekStart === weekStartIso);
+
+  const selectedWorkerPlan = getWorkerWeekPlan(selectedWorker.id);
+
+  // Selected day drafts for the currently displayed week
+  const activeWorkerDraftList = useMemo(
+    () =>
+      weekDates
+        .map((iso) => workerDayDrafts[iso])
+        .filter((item): item is WorkerDayDraft => Boolean(item)),
+    [weekDates, workerDayDrafts]
+  );
+
+  const toggleWorkerDay = (isoDate: string) => {
+    setWorkerDayDrafts((prev) => {
+      if (prev[isoDate]) {
+        const copy = { ...prev };
+        delete copy[isoDate];
+        return copy;
+      }
+      return {
+        ...prev,
+        [isoDate]: {
+          date: isoDate,
+          company: workerDefCompany,
+          department: selectedWorker.departments[0] || settings.departments[0] || 'Service',
+          startTime: workerDefStart,
+          endTimeApprox: workerDefEnd,
+          client: workerDefClient || 'M&M Catering Event',
+          location: workerDefLocation,
+          contactPerson: workerDefContact,
+          contactPhone: workerDefPhone,
+          dressCode: workerDefDress,
+          notes: '',
+        },
+      };
+    });
+  };
+
+  const selectAllAvailableDaysForWorker = () => {
+    const availDates = weekDates.filter((iso) => isWorkerAvailableOnDate(selectedWorker.id, iso));
+    if (availDates.length === 0) return;
+    setWorkerDayDrafts((prev) => {
+      const next = { ...prev };
+      for (const iso of availDates) {
+        if (!next[iso]) {
+          next[iso] = {
+            date: iso,
+            company: workerDefCompany,
+            department: selectedWorker.departments[0] || settings.departments[0] || 'Service',
+            startTime: workerDefStart,
+            endTimeApprox: workerDefEnd,
+            client: workerDefClient || 'M&M Catering Event',
+            location: workerDefLocation,
+            contactPerson: workerDefContact,
+            contactPhone: workerDefPhone,
+            dressCode: workerDefDress,
+            notes: '',
+          };
+        }
+      }
+      return next;
+    });
+  };
+
+  const updateWorkerDayDraft = (isoDate: string, patch: Partial<WorkerDayDraft>) => {
+    setWorkerDayDrafts((prev) => {
+      const curr = prev[isoDate];
+      if (!curr) return prev;
+      return { ...prev, [isoDate]: { ...curr, ...patch } };
+    });
+  };
+
+  const handleSaveWorkerSchedule = () => {
+    if (activeWorkerDraftList.length === 0) return;
+    for (const d of activeWorkerDraftList) {
+      onCreateShift(
+        {
+          company: d.company,
+          date: d.date,
+          startTime: d.startTime,
+          endTimeApprox: d.endTimeApprox,
+          client: d.client.trim() || 'M&M Catering',
+          location: d.location.trim() || 'Marktstraße 5, 2331 Vösendorf',
+          mapsUrl: `https://maps.google.com/?q=${encodeURIComponent(d.location.trim() || 'Vösendorf')}`,
+          contactPerson: d.contactPerson.trim(),
+          contactPhone: d.contactPhone.trim(),
+          dressCode: d.dressCode,
+          department: d.department,
+          notes: d.notes.trim(),
+          assignedStaffIds: [selectedWorker.id],
+        },
+        false
+      );
+    }
+
+    if (workerNotify) {
+      const summary = activeWorkerDraftList
+        .map((d) => `${formatShortDate(d.date, lang)} (${d.startTime}–${d.endTimeApprox} · ${d.department})`)
+        .join(', ');
+      onSendNotice({
+        company: activeWorkerDraftList[0].company,
+        title:
+          lang === 'de'
+            ? `Neuer Dienstplan für ${fullName(selectedWorker)} (${activeWorkerDraftList.length} Tage)`
+            : `New Shift Schedule for ${fullName(selectedWorker)} (${activeWorkerDraftList.length} days)`,
+        body: summary,
+        type: 'shift_change',
+        mandatoryPopup: true,
+      });
+    }
+
+    setWorkerDayDrafts({});
+    showToast(
+      lang === 'de'
+        ? `${activeWorkerDraftList.length} Dienst(e) für ${fullName(selectedWorker)} gespeichert${workerNotify ? ' & Benachrichtigung gesendet' : ''}.`
+        : `Saved ${activeWorkerDraftList.length} shift(s) for ${fullName(selectedWorker)}${workerNotify ? ' & sent alert notice' : ''}.`
+    );
+  };
+
+  // ==================== MODE 2 HELPERS (CATERING DAY) ====================
+  const sortedStaffForCateringDate = useMemo(() => {
+    return [...activeStaff].sort((a, b) => {
+      const aAvail = isWorkerAvailableOnDate(a.id, cateringDate) ? 0 : 1;
+      const bAvail = isWorkerAvailableOnDate(b.id, cateringDate) ? 0 : 1;
+      if (aAvail !== bAvail) return aAvail - bAvail;
+      return fullName(a).localeCompare(fullName(b));
+    });
+  }, [activeStaff, cateringDate, availabilityPlans]);
+
+  const toggleWorkerInCateringDay = (u: StaffUser) => {
+    setCateringRoster((prev) => {
+      if (prev.some((r) => r.userId === u.id)) {
+        return prev.filter((r) => r.userId !== u.id);
+      }
+      return [
+        ...prev,
+        {
+          userId: u.id,
+          department: u.departments[0] || settings.departments[0] || 'Service',
+          startTime: '14:30',
+          endTimeApprox: '23:30',
+        },
+      ];
+    });
+  };
+
+  const updateCateringRow = (userId: string, patch: Partial<CateringWorkerAssignment>) => {
+    setCateringRoster((prev) => prev.map((r) => (r.userId === userId ? { ...r, ...patch } : r)));
+  };
+
+  const handleSaveCateringDay = (e: React.SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (cateringRoster.length === 0) return;
+
+    // Group workers who share identical department + start + end into one shift, or individual shifts when times/departments differ
+    const groups = new Map<string, { department: string; startTime: string; endTimeApprox: string; staffIds: string[] }>();
+    for (const row of cateringRoster) {
+      const key = `${row.department}|${row.startTime}|${row.endTimeApprox}`;
+      const existing = groups.get(key);
+      if (existing) existing.staffIds.push(row.userId);
+      else {
+        groups.set(key, {
+          department: row.department,
+          startTime: row.startTime,
+          endTimeApprox: row.endTimeApprox,
+          staffIds: [row.userId],
+        });
+      }
+    }
+
+    const cleanClient = cateringClient.trim() || 'M&M Catering Event';
+    const cleanLocation = cateringLocation.trim() || 'Marktstraße 5, 2331 Vösendorf';
+
+    for (const grp of groups.values()) {
+      onCreateShift(
+        {
+          company: cateringCompany,
+          date: cateringDate,
+          startTime: grp.startTime,
+          endTimeApprox: grp.endTimeApprox,
+          client: cleanClient,
+          location: cleanLocation,
+          mapsUrl: `https://maps.google.com/?q=${encodeURIComponent(cleanLocation)}`,
+          contactPerson: cateringContact.trim(),
+          contactPhone: cateringPhone.trim(),
+          dressCode: cateringDress,
+          department: grp.department,
+          notes: cateringNotes.trim(),
+          assignedStaffIds: grp.staffIds,
+        },
+        false
+      );
+    }
+
+    if (cateringNotify) {
+      const rosterLines = cateringRoster
+        .map((r) => {
+          const u = staff.find((s) => s.id === r.userId);
+          return `${u ? fullName(u) : ''}: ${r.department} (${r.startTime}–${r.endTimeApprox})`;
+        })
+        .join(' · ');
+      onSendNotice({
+        company: cateringCompany,
+        title:
+          lang === 'de'
+            ? `Catering-Dienst am ${formatShortDate(cateringDate, 'de')}: ${cleanClient}`
+            : `Catering Shift on ${formatShortDate(cateringDate, 'en')}: ${cleanClient}`,
+        body: `${cleanLocation} · ${rosterLines}`,
+        type: 'shift_change',
+        mandatoryPopup: true,
+      });
+    }
+
+    showToast(
+      lang === 'de'
+        ? `Catering-Tag (${cateringRoster.length} Mitarbeiter) gespeichert${cateringNotify ? ' & Team benachrichtigt' : ''}.`
+        : `Catering day (${cateringRoster.length} workers) saved${cateringNotify ? ' & team notified' : ''}.`
+    );
+    setCateringRoster([]);
+    setCateringClient('');
+    setCateringNotes('');
+  };
+
+  const availableCountOnCateringDate = useMemo(
+    () => activeStaff.filter((u) => isWorkerAvailableOnDate(u.id, cateringDate)).length,
+    [activeStaff, cateringDate, availabilityPlans]
+  );
+
+  return (
+    <div className="mm-admin-stack">
+      <PageHero
+        eyebrow="M&M Unternehmensgruppe · Dienstplanung"
+        title={t(lang, 'adminShiftsTab')}
+        context={
+          <span>
+            {lang === 'de'
+              ? 'Plane Dienste flexibel: entweder pro Mitarbeiter über seine grünen Verfügbarkeits-Tage oder komplett für einen Catering-Tag.'
+              : 'Plan shifts two ways: per single worker from their green availability days, or build a full Catering Day roster.'}
+          </span>
+        }
+        stats={[
+          { label: lang === 'de' ? 'Geplante Dienste' : 'Total Shifts', value: shifts.length },
+          { label: lang === 'de' ? 'Aktives Team' : 'Active Staff', value: activeStaff.length },
+        ]}
+      />
+
+      {toast && (
+        <div className="ui-alert ui-alert--success" role="status">
+          <CheckCircle2 size={17} /> <span>{toast}</span>
+        </div>
+      )}
+
+      {/* 2-WAY MODE SWITCHER */}
+      <div className="mm-shift-mode-grid" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'single_worker'}
+          className={`mm-shift-mode-btn ${mode === 'single_worker' ? 'is-active' : ''}`}
+          onClick={() => setMode('single_worker')}
+        >
+          <span className="mm-shift-mode-icon">
+            <User size={20} />
+          </span>
+          <div>
+            <strong style={{ display: 'block', fontSize: 15, fontWeight: 800 }}>
+              {lang === 'de' ? '1. Einzelner Mitarbeiter (Kalender-Tage)' : '1. Single Worker (Calendar Days)'}
+            </strong>
+            <span style={{ fontSize: 12.5, opacity: 0.85, lineHeight: 1.45 }}>
+              {lang === 'de'
+                ? 'Grüne Verfügbarkeits-Tage (Mo–So) anklicken, Zeiten setzen, PDF exportieren & benachrichtigen.'
+                : 'Click green availability days (Mon–Sun), set times per day, export PDF & notify.'}
+            </span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'catering_day'}
+          className={`mm-shift-mode-btn ${mode === 'catering_day' ? 'is-active' : ''}`}
+          onClick={() => setMode('catering_day')}
+        >
+          <span className="mm-shift-mode-icon">
+            <Users size={20} />
+          </span>
+          <div>
+            <strong style={{ display: 'block', fontSize: 15, fontWeight: 800 }}>
+              {lang === 'de' ? '2. Catering-Tag / Event-Plan' : '2. Catering Day / Event Roster'}
+            </strong>
+            <span style={{ fontSize: 12.5, opacity: 0.85, lineHeight: 1.45 }}>
+              {lang === 'de'
+                ? 'Datum wählen, verfügbare Leute sehen, Abteilung + Ab/Bis pro Mitarbeiter setzen & PDF exportieren.'
+                : 'Pick a catering date, see available staff, set department + from/until per worker & export PDF.'}
+            </span>
+          </div>
+        </button>
+      </div>
+
+      {/* ==================== MODE 1: SINGLE WORKER CALENDAR DAYS ==================== */}
+      {mode === 'single_worker' && (
+        <section className="card">
+          <div className="ui-card-head" style={{ flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <h2 className="ui-section-title">
+                {lang === 'de' ? 'Wochenplan für einzelnen Mitarbeiter' : 'Single Worker Weekly Schedule'}
+              </h2>
+              <span className="ui-caption">
+                {formatShortDate(weekStartIso, lang)} – {formatShortDate(weekEndIso, lang)} ·{' '}
+                {lang === 'de'
+                  ? 'Grüne Tage = vom Mitarbeiter gewählte Verfügbarkeit'
+                  : 'Green days = worker selected availability'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={() => setWeekOffset((w) => w - 1)}
+                aria-label="Previous week"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={() => setWeekOffset(0)}
+              >
+                {lang === 'de' ? 'Nächste Woche' : 'Next Week'}
+              </button>
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={() => setWeekOffset((w) => w + 1)}
+                aria-label="Next week"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
+
+          <div style={{ padding: 'var(--space-6)', display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {/* Step 1: Choose Worker + Default Venue/Client for Quick Fill */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
+              <div className="mm-auth-field">
+                <label>{lang === 'de' ? 'Mitarbeiter wählen' : 'Select Worker'}</label>
+                <select
+                  className="ui-select"
+                  style={{ width: '100%' }}
+                  value={selectedWorker.id}
+                  onChange={(e) => {
+                    setSelectedWorkerId(e.target.value);
+                    setWorkerDayDrafts({});
+                  }}
+                >
+                  {activeStaff.map((u) => {
+                    const count = weekDates.filter((iso) => isWorkerAvailableOnDate(u.id, iso)).length;
+                    return (
+                      <option key={u.id} value={u.id}>
+                        {fullName(u)} ({count} {lang === 'de' ? 'Tage verfügbar' : 'days avail.'})
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+              <div className="mm-auth-field">
+                <label>{lang === 'de' ? 'Standard Firma' : 'Default Company'}</label>
+                <select
+                  className="ui-select"
+                  style={{ width: '100%' }}
+                  value={workerDefCompany}
+                  onChange={(e) => setWorkerDefCompany(e.target.value as MmCompanyId)}
+                >
+                  {MM_COMPANY_LIST.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="mm-auth-field">
+                <label>{lang === 'de' ? 'Standard Kunde / Projekt' : 'Default Client'}</label>
+                <input
+                  className="ui-input"
+                  placeholder="z.B. DON Catering"
+                  value={workerDefClient}
+                  onChange={(e) => setWorkerDefClient(e.target.value)}
+                />
+              </div>
+              <div className="mm-auth-field">
+                <label>{lang === 'de' ? 'Standard Standort' : 'Default Location'}</label>
+                <input
+                  className="ui-input"
+                  value={workerDefLocation}
+                  onChange={(e) => setWorkerDefLocation(e.target.value)}
+                />
+              </div>
+              <div className="mm-auth-field">
+                <label>{lang === 'de' ? 'Standard Ab' : 'Default From'}</label>
+                <input
+                  className="ui-input"
+                  type="time"
+                  value={workerDefStart}
+                  onChange={(e) => setWorkerDefStart(e.target.value)}
+                />
+              </div>
+              <div className="mm-auth-field">
+                <label>{lang === 'de' ? 'Standard Bis ca.' : 'Default Until'}</label>
+                <input
+                  className="ui-input"
+                  type="time"
+                  value={workerDefEnd}
+                  onChange={(e) => setWorkerDefEnd(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {selectedWorkerPlan?.notes && (
+              <div className="ui-alert ui-alert--success">
+                <CalendarCheck2 size={16} />
+                <span>
+                  <strong>{lang === 'de' ? `Notiz von ${fullName(selectedWorker)}:` : `Note from ${fullName(selectedWorker)}:`}</strong>{' '}
+                  {selectedWorkerPlan.notes}
+                </span>
+              </div>
+            )}
+
+            {/* Step 2: Clickable 7 Calendar Day Buttons (Green = Verfügbarkeit) */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                <strong style={{ fontSize: 13.5 }}>
+                  {lang === 'de'
+                    ? 'Tage anklicken, die du einteilen möchtest (Grün = Verfügbarkeit):'
+                    : 'Click each day you want to schedule (Green = Availability):'}
+                </strong>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" className="btn btn--secondary btn--sm" onClick={selectAllAvailableDaysForWorker}>
+                    <Check size={13} /> {lang === 'de' ? 'Alle grünen Tage wählen' : 'Select all green days'}
+                  </button>
+                  {activeWorkerDraftList.length > 0 && (
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => setWorkerDayDrafts({})}>
+                      {lang === 'de' ? 'Leeren' : 'Clear'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="mm-worker-days-grid">
+                {weekDates.map((iso, idx) => {
+                  const isAvail = isWorkerAvailableOnDate(selectedWorker.id, iso);
+                  const isVac = isOnApprovedVacation(selectedWorker.id, iso);
+                  const isSelected = Boolean(workerDayDrafts[iso]);
+                  const dayLabel = (lang === 'de' ? WEEKDAY_NAMES_DE : WEEKDAY_NAMES_EN)[idx];
+
+                  return (
+                    <button
+                      key={iso}
+                      type="button"
+                      className={`mm-day-pick-btn ${isAvail ? 'is-avail' : ''} ${isVac ? 'is-vacation' : ''} ${isSelected ? 'is-selected' : ''}`}
+                      onClick={() => toggleWorkerDay(iso)}
+                    >
+                      <span className="mm-day-pick-num">
+                        {idx + 1} · {dayLabel}
+                      </span>
+                      <span className="mm-day-pick-date">{formatShortDate(iso, lang).replace(/ \d{4}$/, '')}</span>
+                      {isVac ? (
+                        <span className="badge badge--warning">Urlaub</span>
+                      ) : isAvail ? (
+                        <span className="mm-day-avail-pill">
+                          <Check size={11} /> {lang === 'de' ? 'Verfügbarkeit' : 'Available'}
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: 11, opacity: 0.7 }}>
+                          {isSelected
+                            ? lang === 'de'
+                              ? 'Gewählt ✓'
+                              : 'Selected ✓'
+                            : lang === 'de'
+                              ? 'Nicht gemeldet'
+                              : 'Not marked'}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Step 3: Individual Shift Config Cards for Each Clicked Day */}
+            {activeWorkerDraftList.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <strong style={{ fontSize: 14 }}>
+                  {lang === 'de'
+                    ? `Ausgewählte Tage für ${fullName(selectedWorker)} (${activeWorkerDraftList.length}):`
+                    : `Selected Days for ${fullName(selectedWorker)} (${activeWorkerDraftList.length}):`}
+                </strong>
+
+                {activeWorkerDraftList.map((d) => (
+                  <div key={d.date} className="mm-day-shift-row-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <strong style={{ fontSize: 14.5 }}>{formatShortDate(d.date, lang)}</strong>
+                        <CompanyBadge company={d.company} short />
+                        {isWorkerAvailableOnDate(selectedWorker.id, d.date) && (
+                          <span className="mm-day-avail-pill">
+                            <Check size={10} /> Verfügbarkeit
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        onClick={() => toggleWorkerDay(d.date)}
+                      >
+                        <X size={14} /> {lang === 'de' ? 'Entfernen' : 'Remove'}
+                      </button>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10 }}>
+                      <div className="mm-auth-field">
+                        <label>{t(lang, 'company')}</label>
+                        <select
+                          className="ui-select"
+                          style={{ width: '100%' }}
+                          value={d.company}
+                          onChange={(e) => updateWorkerDayDraft(d.date, { company: e.target.value as MmCompanyId })}
+                        >
+                          {MM_COMPANY_LIST.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.shortName}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="mm-auth-field">
+                        <label>{lang === 'de' ? 'Abteilung' : 'Department'}</label>
+                        <select
+                          className="ui-select"
+                          style={{ width: '100%' }}
+                          value={d.department}
+                          onChange={(e) => updateWorkerDayDraft(d.date, { department: e.target.value })}
+                        >
+                          {settings.departments.map((dep) => (
+                            <option key={dep} value={dep}>
+                              {localizeDepartment(dep, lang)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="mm-auth-field">
+                        <label>{lang === 'de' ? 'Ab' : 'From'}</label>
+                        <input
+                          className="ui-input"
+                          type="time"
+                          value={d.startTime}
+                          onChange={(e) => updateWorkerDayDraft(d.date, { startTime: e.target.value })}
+                        />
+                      </div>
+                      <div className="mm-auth-field">
+                        <label>{lang === 'de' ? 'Bis ca.' : 'Until'}</label>
+                        <input
+                          className="ui-input"
+                          type="time"
+                          value={d.endTimeApprox}
+                          onChange={(e) => updateWorkerDayDraft(d.date, { endTimeApprox: e.target.value })}
+                        />
+                      </div>
+                      <div className="mm-auth-field">
+                        <label>{t(lang, 'client')}</label>
+                        <input
+                          className="ui-input"
+                          value={d.client}
+                          onChange={(e) => updateWorkerDayDraft(d.date, { client: e.target.value })}
+                        />
+                      </div>
+                      <div className="mm-auth-field">
+                        <label>{t(lang, 'location')}</label>
+                        <input
+                          className="ui-input"
+                          value={d.location}
+                          onChange={(e) => updateWorkerDayDraft(d.date, { location: e.target.value })}
+                        />
+                      </div>
+                      <div className="mm-auth-field">
+                        <label>{t(lang, 'dressCode')}</label>
+                        <select
+                          className="ui-select"
+                          style={{ width: '100%' }}
+                          value={d.dressCode}
+                          onChange={(e) => updateWorkerDayDraft(d.date, { dressCode: e.target.value })}
+                        >
+                          {settings.dressCodeTemplates.map((dc) => (
+                            <option key={dc} value={dc}>
+                              {dc}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="mm-auth-field">
+                        <label>{lang === 'de' ? 'Notiz' : 'Note'}</label>
+                        <input
+                          className="ui-input"
+                          placeholder={lang === 'de' ? 'Optional…' : 'Optional…'}
+                          value={d.notes}
+                          onChange={(e) => updateWorkerDayDraft(d.date, { notes: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Step 4: Actions — Export PDF, Alert Notice Toggle, Save */}
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+                paddingTop: 12,
+                borderTop: '1px solid var(--border)',
+              }}
+            >
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
+                <input
+                  className="ui-checkbox"
+                  type="checkbox"
+                  checked={workerNotify}
+                  onChange={(e) => setWorkerNotify(e.target.checked)}
+                />
+                <BellRing size={14} />
+                {lang === 'de'
+                  ? 'Pflicht-Pop-Up & Benachrichtigung senden'
+                  : 'Send mandatory alert notice'}
+              </label>
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--lg"
+                  disabled={activeWorkerDraftList.length === 0}
+                  onClick={() =>
+                    openWorkerSchedulePdf({
+                      worker: selectedWorker,
+                      entries: activeWorkerDraftList,
+                      settings,
+                      lang,
+                      weekLabel: `${formatShortDate(weekStartIso, lang)} – ${formatShortDate(weekEndIso, lang)}`,
+                    })
+                  }
+                >
+                  <FileText size={16} /> {lang === 'de' ? 'PDF Export' : 'Export PDF'}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn--orange btn--lg"
+                  disabled={activeWorkerDraftList.length === 0}
+                  onClick={handleSaveWorkerSchedule}
+                >
+                  <CalendarPlus size={16} />{' '}
+                  {lang === 'de'
+                    ? `Speichern & Benachrichtigen (${activeWorkerDraftList.length})`
+                    : `Save & Notify (${activeWorkerDraftList.length})`}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ==================== MODE 2: CATERING DAY / EVENT ROSTER ==================== */}
+      {mode === 'catering_day' && (
+        <section className="card">
+          <div className="ui-card-head">
+            <div>
+              <h2 className="ui-section-title">
+                {lang === 'de' ? 'Catering-Tag Einsatzplan erstellen' : 'Build Catering Day Roster'}
+              </h2>
+              <span className="ui-caption">
+                {formatShortDate(cateringDate, lang)} ·{' '}
+                <strong>
+                  {availableCountOnCateringDate} {lang === 'de' ? 'Mitarbeiter verfügbar gemeldet' : 'workers marked available'}
+                </strong>
+              </span>
+            </div>
+            <CompanyBadge company={cateringCompany} />
+          </div>
+
+          <form onSubmit={handleSaveCateringDay} style={{ padding: 'var(--space-6)', display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 20 }}>
+              {/* Left: Catering Day Shared Details */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, alignContent: 'start' }}>
+                <div className="mm-auth-field">
+                  <label>{t(lang, 'company')}</label>
+                  <select
+                    className="ui-select"
+                    style={{ width: '100%' }}
+                    value={cateringCompany}
+                    onChange={(e) => setCateringCompany(e.target.value as MmCompanyId)}
+                  >
+                    {MM_COMPANY_LIST.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="mm-auth-field">
+                  <label>{t(lang, 'date')}</label>
+                  <input
+                    className="ui-input"
+                    type="date"
+                    required
+                    value={cateringDate}
+                    onChange={(e) => setCateringDate(e.target.value)}
+                  />
+                </div>
+                <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
+                  <label>{t(lang, 'client')}</label>
+                  <input
+                    className="ui-input"
+                    required
+                    placeholder="z.B. DON Catering Gala / DO&CO"
+                    value={cateringClient}
+                    onChange={(e) => setCateringClient(e.target.value)}
+                  />
+                </div>
+                <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
+                  <label>{t(lang, 'location')}</label>
+                  <input
+                    className="ui-input"
+                    required
+                    value={cateringLocation}
+                    onChange={(e) => setCateringLocation(e.target.value)}
+                  />
+                </div>
+                <div className="mm-auth-field">
+                  <label>{t(lang, 'contactPerson')}</label>
+                  <input
+                    className="ui-input"
+                    value={cateringContact}
+                    onChange={(e) => setCateringContact(e.target.value)}
+                  />
+                </div>
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Telefon' : 'Contact Phone'}</label>
+                  <input
+                    className="ui-input"
+                    value={cateringPhone}
+                    onChange={(e) => setCateringPhone(e.target.value)}
+                  />
+                </div>
+                <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
+                  <label>{t(lang, 'dressCode')}</label>
+                  <select
+                    className="ui-select"
+                    style={{ width: '100%' }}
+                    value={cateringDress}
+                    onChange={(e) => setCateringDress(e.target.value)}
+                  >
+                    {settings.dressCodeTemplates.map((dc) => (
+                      <option key={dc} value={dc}>
+                        {dc}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
+                  <label>{lang === 'de' ? 'Notizen' : 'Notes'}</label>
+                  <input
+                    className="ui-input"
+                    placeholder={lang === 'de' ? 'Treffpunkt, Hinweise…' : 'Meeting point, notes…'}
+                    value={cateringNotes}
+                    onChange={(e) => setCateringNotes(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* Right: Always-Visible Available Staff List for Selected Catering Day */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: 13.5 }}>
+                    {lang === 'de' ? 'Verfügbare Mitarbeiter am' : 'Available Staff on'}{' '}
+                    {formatShortDate(cateringDate, lang)}
+                  </strong>
+                  <span className="badge badge--success">
+                    {availableCountOnCateringDate} {lang === 'de' ? 'verfügbar' : 'available'}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 330, overflowY: 'auto' }}>
+                  {sortedStaffForCateringDate.map((u) => {
+                    const avail = isWorkerAvailableOnDate(u.id, cateringDate);
+                    const onVac = isOnApprovedVacation(u.id, cateringDate);
+                    const added = cateringRoster.some((r) => r.userId === u.id);
+
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        className={`mm-shift-staff-card ${avail ? 'is-available-day' : ''} ${added ? 'is-selected' : ''} ${onVac ? 'has-conflict' : ''}`}
+                        onClick={() => toggleWorkerInCateringDay(u)}
+                      >
+                        <div>
+                          <strong style={{ display: 'block', fontSize: 13 }}>
+                            {added ? '✓ ' : ''}
+                            {fullName(u)}
+                          </strong>
+                          <span style={{ fontSize: 11.5, color: onVac ? 'var(--danger-700)' : 'var(--text-muted)' }}>
+                            {onVac
+                              ? lang === 'de'
+                                ? 'Genehmigter Urlaub'
+                                : 'Approved vacation'
+                              : u.departments.join(', ')}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                          {avail && !onVac && (
+                            <span className="mm-day-avail-pill">
+                              <Check size={10} /> Verfügbar
+                            </span>
+                          )}
+                          <span className={`badge ${added ? 'badge--ink' : 'badge--neutral'}`}>
+                            {added ? (lang === 'de' ? 'Im Plan' : 'Added') : '+'}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Same-Day Multi-Worker Roster: Each Worker has Individual Abteilung + Ab + Bis */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <strong style={{ fontSize: 14 }}>
+                  {lang === 'de'
+                    ? `Eingeteilte Mitarbeiter am ${formatShortDate(cateringDate, 'de')} (${cateringRoster.length})`
+                    : `Assigned Workers on ${formatShortDate(cateringDate, 'en')} (${cateringRoster.length})`}
+                </strong>
+
+                {/* Quick "+ Add another worker" dropdown */}
+                {activeStaff.some((u) => !cateringRoster.some((r) => r.userId === u.id)) && (
+                  <select
+                    className="ui-select"
+                    style={{ height: 34 }}
+                    value=""
+                    onChange={(e) => {
+                      const u = activeStaff.find((x) => x.id === e.target.value);
+                      if (u) toggleWorkerInCateringDay(u);
+                    }}
+                  >
+                    <option value="">
+                      + {lang === 'de' ? 'Weiteren Mitarbeiter hinzufügen…' : 'Add another worker…'}
+                    </option>
+                    {sortedStaffForCateringDate
+                      .filter((u) => !cateringRoster.some((r) => r.userId === u.id))
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {fullName(u)} {isWorkerAvailableOnDate(u.id, cateringDate) ? '✓ Verfügbar' : ''}
+                        </option>
+                      ))}
+                  </select>
+                )}
+              </div>
+
+              {cateringRoster.length === 0 ? (
+                <div className="mm-detail-box" style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                  {lang === 'de'
+                    ? 'Klicke oben rechts auf einen verfügbaren Mitarbeiter, um ihn mit Abteilung sowie Ab/Bis-Uhrzeit hinzuzufügen.'
+                    : 'Click any available worker on the right to add them with their own department and from/until times.'}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {cateringRoster.map((row) => {
+                    const u = staff.find((s) => s.id === row.userId);
+                    if (!u) return null;
+                    const avail = isWorkerAvailableOnDate(u.id, cateringDate);
+                    return (
+                      <div key={row.userId} className="mm-catering-roster-row">
+                        <div>
+                          <strong style={{ display: 'block', fontSize: 13.5 }}>{fullName(u)}</strong>
+                          {avail ? (
+                            <span className="mm-day-avail-pill" style={{ marginTop: 3 }}>
+                              <Check size={10} /> Verfügbar
+                            </span>
+                          ) : (
+                            <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                              {u.departments.join(', ')}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mm-auth-field">
+                          <label>{lang === 'de' ? 'Abteilung' : 'Department'}</label>
+                          <select
+                            className="ui-select"
+                            style={{ width: '100%' }}
+                            value={row.department}
+                            onChange={(e) => updateCateringRow(row.userId, { department: e.target.value })}
+                          >
+                            {settings.departments.map((d) => (
+                              <option key={d} value={d}>
+                                {localizeDepartment(d, lang)}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="mm-auth-field">
+                          <label>{lang === 'de' ? 'Ab' : 'From'}</label>
+                          <input
+                            className="ui-input"
+                            type="time"
+                            required
+                            value={row.startTime}
+                            onChange={(e) => updateCateringRow(row.userId, { startTime: e.target.value })}
+                          />
+                        </div>
+
+                        <div className="mm-auth-field">
+                          <label>{lang === 'de' ? 'Bis ca.' : 'Until'}</label>
+                          <input
+                            className="ui-input"
+                            type="time"
+                            required
+                            value={row.endTimeApprox}
+                            onChange={(e) => updateCateringRow(row.userId, { endTimeApprox: e.target.value })}
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--sm"
+                          style={{ alignSelf: 'flex-end' }}
+                          aria-label="Remove"
+                          onClick={() => toggleWorkerInCateringDay(u)}
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Bottom Actions: Notify Checkbox, PDF Export & Save */}
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+                paddingTop: 12,
+                borderTop: '1px solid var(--border)',
+              }}
+            >
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
+                <input
+                  className="ui-checkbox"
+                  type="checkbox"
+                  checked={cateringNotify}
+                  onChange={(e) => setCateringNotify(e.target.checked)}
+                />
+                <BellRing size={14} />
+                {lang === 'de'
+                  ? 'Pflicht-Pop-Up & Team benachrichtigen'
+                  : 'Send mandatory alert notice to team'}
+              </label>
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--lg"
+                  disabled={cateringRoster.length === 0}
+                  onClick={() =>
+                    openCateringDayPdf({
+                      date: cateringDate,
+                      company: cateringCompany,
+                      client: cateringClient || 'M&M Catering Event',
+                      location: cateringLocation,
+                      contactPerson: cateringContact,
+                      contactPhone: cateringPhone,
+                      dressCode: cateringDress,
+                      notes: cateringNotes,
+                      rows: cateringRoster.map((r) => {
+                        const u = staff.find((s) => s.id === r.userId);
+                        return {
+                          staffName: u ? fullName(u) : '',
+                          username: u?.username || '',
+                          department: r.department,
+                          startTime: r.startTime,
+                          endTimeApprox: r.endTimeApprox,
+                          available: isWorkerAvailableOnDate(r.userId, cateringDate),
+                        };
+                      }),
+                      settings,
+                      lang,
+                    })
+                  }
+                >
+                  <FileText size={16} /> {lang === 'de' ? 'PDF Export' : 'Export PDF'}
+                </button>
+
+                <button
+                  type="submit"
+                  className="btn btn--orange btn--lg"
+                  disabled={cateringRoster.length === 0}
+                >
+                  <Plus size={16} />{' '}
+                  {lang === 'de'
+                    ? `Speichern & Benachrichtigen (${cateringRoster.length})`
+                    : `Save & Notify (${cateringRoster.length})`}
+                </button>
+              </div>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {/* ==================== EXISTING SCHEDULED SHIFTS TABLE ==================== */}
+      <section className="card">
+        <div className="ui-card-head">
+          <div>
+            <h2 className="ui-section-title">{lang === 'de' ? 'Geplante Dienste' : 'Scheduled Shifts'}</h2>
+            <span className="ui-caption">
+              {shifts.length} {lang === 'de' ? 'Dienste' : 'shifts'}
+            </span>
+          </div>
+        </div>
+        <div style={{ padding: 'var(--space-5) var(--space-6)', overflowX: 'auto' }}>
+          <table className="ui-table ui-table--stack">
+            <thead>
+              <tr>
+                <th>{t(lang, 'date')}</th>
+                <th>{t(lang, 'company')}</th>
+                <th>{t(lang, 'client')}</th>
+                <th>{lang === 'de' ? 'Abteilung' : 'Department'}</th>
+                <th>{lang === 'de' ? 'Mitarbeiter' : 'Staff'}</th>
+                <th style={{ textAlign: 'right' }}>{lang === 'de' ? 'Aktionen' : 'Actions'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...shifts]
+                .sort((a, b) => a.date.localeCompare(b.date))
+                .map((s) => {
+                  const assignedNames = s.assignedStaffIds
+                    .map((id) => staff.find((u) => u.id === id))
+                    .filter((u): u is StaffUser => Boolean(u))
+                    .map((u) => fullName(u));
+                  return (
+                    <tr key={s.id}>
+                      <td data-label="Datum">
+                        <strong>{formatShortDate(s.date, lang)}</strong>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          {s.startTime} – {s.endTimeApprox}
+                        </div>
+                      </td>
+                      <td data-label="Firma">
+                        <CompanyBadge company={s.company} short />
+                      </td>
+                      <td data-label="Kunde">
+                        <strong>{renderMmText(s.client)}</strong>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{renderMmText(s.location)}</div>
+                      </td>
+                      <td data-label="Abteilung">
+                        <span className="mm-dept-pill">{s.department}</span>
+                      </td>
+                      <td data-label="Mitarbeiter">
+                        <span style={{ fontSize: 12.5 }}>{assignedNames.join(', ') || s.assignedStaffIds.length}</span>
+                      </td>
+                      <td data-label="Aktionen">
+                        <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                          <button
+                            type="button"
+                            className="btn btn--secondary btn--sm"
+                            title="PDF Export"
+                            onClick={() =>
+                              openCateringDayPdf({
+                                date: s.date,
+                                company: s.company || 'catering',
+                                client: s.client,
+                                location: s.location,
+                                contactPerson: s.contactPerson,
+                                contactPhone: s.contactPhone,
+                                dressCode: s.dressCode,
+                                notes: s.notes || '',
+                                rows: s.assignedStaffIds
+                                  .map((id) => staff.find((u) => u.id === id))
+                                  .filter((u): u is StaffUser => Boolean(u))
+                                  .map((u) => ({
+                                    staffName: fullName(u),
+                                    username: u.username,
+                                    department: s.department,
+                                    startTime: s.startTime,
+                                    endTimeApprox: s.endTimeApprox,
+                                    available: isWorkerAvailableOnDate(u.id, s.date),
+                                  })),
+                                settings,
+                                lang,
+                              })
+                            }
+                          >
+                            <FileText size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--secondary btn--sm"
+                            title={lang === 'de' ? 'Bearbeiten' : 'Edit'}
+                            onClick={() => setEditingShift({ ...s })}
+                          >
+                            <Edit3 size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--secondary btn--sm"
+                            title={lang === 'de' ? 'Duplizieren' : 'Duplicate'}
+                            onClick={() =>
+                              onCreateShift(
+                                {
+                                  company: s.company,
+                                  date: s.date,
+                                  startTime: s.startTime,
+                                  endTimeApprox: s.endTimeApprox,
+                                  client: `${s.client} (Kopie)`,
+                                  location: s.location,
+                                  mapsUrl: s.mapsUrl,
+                                  contactPerson: s.contactPerson,
+                                  contactPhone: s.contactPhone,
+                                  contactEmail: s.contactEmail,
+                                  dressCode: s.dressCode,
+                                  department: s.department,
+                                  assignedStaffIds: [...s.assignedStaffIds],
+                                  notes: s.notes,
+                                },
+                                false
+                              )
+                            }
+                          >
+                            <Copy size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--secondary btn--sm"
+                            title={lang === 'de' ? 'Löschen' : 'Delete'}
+                            onClick={() => onDeleteShift(s.id)}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Quick Edit Shift Modal */}
+      {editingShift && (
+        <div className="mm-modal-scrim" role="dialog" aria-modal="true" onClick={() => setEditingShift(null)}>
+          <div className="mm-modal-box" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+            <div className="ui-card-head">
+              <div>
+                <h3 className="ui-section-title">{lang === 'de' ? 'Dienst bearbeiten' : 'Edit Shift'}</h3>
+                <span className="ui-caption">{editingShift.client}</span>
+              </div>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditingShift(null)}>
+                <X size={16} />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onUpdateShift(editingShift.id, editingShift);
+                setEditingShift(null);
+                showToast(lang === 'de' ? 'Dienst aktualisiert.' : 'Shift updated.');
+              }}
+              style={{ padding: 'var(--space-5) var(--space-6)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}
+            >
+              <div className="mm-auth-field">
+                <label>{t(lang, 'date')}</label>
+                <input
+                  className="ui-input"
+                  type="date"
+                  value={editingShift.date}
+                  onChange={(e) => setEditingShift({ ...editingShift, date: e.target.value })}
+                />
+              </div>
+              <div className="mm-auth-field">
+                <label>{lang === 'de' ? 'Abteilung' : 'Department'}</label>
+                <select
+                  className="ui-select"
+                  style={{ width: '100%' }}
+                  value={editingShift.department}
+                  onChange={(e) => setEditingShift({ ...editingShift, department: e.target.value })}
+                >
+                  {settings.departments.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="mm-auth-field">
+                <label>{lang === 'de' ? 'Ab' : 'From'}</label>
+                <input
+                  className="ui-input"
+                  type="time"
+                  value={editingShift.startTime}
+                  onChange={(e) => setEditingShift({ ...editingShift, startTime: e.target.value })}
+                />
+              </div>
+              <div className="mm-auth-field">
+                <label>{lang === 'de' ? 'Bis ca.' : 'Until'}</label>
+                <input
+                  className="ui-input"
+                  type="time"
+                  value={editingShift.endTimeApprox}
+                  onChange={(e) => setEditingShift({ ...editingShift, endTimeApprox: e.target.value })}
+                />
+              </div>
+              <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
+                <label>{t(lang, 'client')}</label>
+                <input
+                  className="ui-input"
+                  value={editingShift.client}
+                  onChange={(e) => setEditingShift({ ...editingShift, client: e.target.value })}
+                />
+              </div>
+              <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
+                <label>{t(lang, 'location')}</label>
+                <input
+                  className="ui-input"
+                  value={editingShift.location}
+                  onChange={(e) => setEditingShift({ ...editingShift, location: e.target.value })}
+                />
+              </div>
+              <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button type="button" className="btn btn--secondary" onClick={() => setEditingShift(null)}>
+                  {lang === 'de' ? 'Abbrechen' : 'Cancel'}
+                </button>
+                <button type="submit" className="btn btn--orange">
+                  <Check size={14} /> {lang === 'de' ? 'Speichern' : 'Save'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

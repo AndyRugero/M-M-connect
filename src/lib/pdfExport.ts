@@ -188,3 +188,161 @@ export function openStaffRosterPdf({
   `;
   openPrintHtml(title, body);
 }
+
+export interface WorkerDaySchedulePdfRow {
+  date: string;
+  company: keyof typeof MM_COMPANIES;
+  department: string;
+  startTime: string;
+  endTimeApprox: string;
+  client: string;
+  location: string;
+  contactPerson: string;
+  dressCode: string;
+  notes: string;
+}
+
+export function openWorkerSchedulePdf({
+  worker,
+  entries,
+  settings,
+  lang,
+  weekLabel,
+}: {
+  worker: StaffUser;
+  entries: WorkerDaySchedulePdfRow[];
+  settings: CompanySettings;
+  lang: AppLanguage;
+  weekLabel: string;
+}): void {
+  const rows = [...entries]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(
+      (e) => `<tr>
+        <td><strong>${escapeHtml(formatShortDate(e.date, lang))}</strong></td>
+        <td>${escapeHtml(MM_COMPANIES[e.company].shortName)}</td>
+        <td><strong>${escapeHtml(e.department)}</strong></td>
+        <td>${escapeHtml(e.startTime)} – ${escapeHtml(e.endTimeApprox)}</td>
+        <td><strong>${escapeHtml(e.client)}</strong><br/><span>${escapeHtml(e.location)}</span></td>
+        <td>${escapeHtml(e.dressCode || '—')}</td>
+        <td>${escapeHtml(e.notes || e.contactPerson || '—')}</td>
+      </tr>`
+    )
+    .join('');
+
+  const title = `${settings.companyName} — ${lang === 'de' ? 'Dienstplan' : 'Shift Plan'} · ${fullName(worker)}`;
+  const body = `
+    <div class="head">
+      <div>
+        <h1>${escapeHtml(lang === 'de' ? 'Persönlicher Dienstplan' : 'Personal Shift Schedule')} · ${escapeHtml(fullName(worker))}</h1>
+        <div class="sub">@${escapeHtml(worker.username)} · ${escapeHtml(worker.departments.join(', '))} · ${escapeHtml(weekLabel)}</div>
+      </div>
+      <div class="sub">${new Date().toLocaleDateString(lang === 'de' ? 'de-AT' : 'en-GB')}</div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="v">${entries.length}</div><div class="l">${lang === 'de' ? 'Geplante Tage' : 'Scheduled Days'}</div></div>
+      <div class="kpi"><div class="v">${escapeHtml(fullName(worker))}</div><div class="l">${lang === 'de' ? 'Mitarbeiter' : 'Employee'}</div></div>
+      <div class="kpi"><div class="v">${escapeHtml(weekLabel)}</div><div class="l">${lang === 'de' ? 'Woche' : 'Week'}</div></div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>${lang === 'de' ? 'Datum' : 'Date'}</th>
+          <th>${lang === 'de' ? 'Firma' : 'Company'}</th>
+          <th>${lang === 'de' ? 'Abteilung' : 'Department'}</th>
+          <th>${lang === 'de' ? 'Ab – Bis ca.' : 'From – Until'}</th>
+          <th>${lang === 'de' ? 'Kunde & Standort' : 'Client & Location'}</th>
+          <th>${lang === 'de' ? 'Kleidung' : 'Dress Code'}</th>
+          <th>${lang === 'de' ? 'Kontakt / Notiz' : 'Contact / Note'}</th>
+        </tr>
+      </thead>
+      <tbody>${rows || `<tr><td colspan="7">${lang === 'de' ? 'Keine Tage gewählt' : 'No days selected'}</td></tr>`}</tbody>
+    </table>
+    <div class="foot">
+      <span>${escapeHtml(settings.companyName)} · M&amp;M Unternehmensgruppe</span>
+      <span>${escapeHtml(settings.hoursReportEmail)}</span>
+    </div>
+  `;
+  openPrintHtml(title, body);
+}
+
+export interface CateringDayRosterPdfRow {
+  staffName: string;
+  username: string;
+  department: string;
+  startTime: string;
+  endTimeApprox: string;
+  available: boolean;
+}
+
+export function openCateringDayPdf({
+  date,
+  company,
+  client,
+  location,
+  contactPerson,
+  contactPhone,
+  dressCode,
+  notes,
+  rows,
+  settings,
+  lang,
+}: {
+  date: string;
+  company: keyof typeof MM_COMPANIES;
+  client: string;
+  location: string;
+  contactPerson: string;
+  contactPhone: string;
+  dressCode: string;
+  notes: string;
+  rows: CateringDayRosterPdfRow[];
+  settings: CompanySettings;
+  lang: AppLanguage;
+}): void {
+  const tableRows = rows
+    .map(
+      (r) => `<tr>
+        <td><strong>${escapeHtml(r.staffName)}</strong> <span>(@${escapeHtml(r.username)})</span></td>
+        <td><strong>${escapeHtml(r.department)}</strong></td>
+        <td>${escapeHtml(r.startTime)}</td>
+        <td>${escapeHtml(r.endTimeApprox)}</td>
+        <td>${r.available ? (lang === 'de' ? 'Verfügbar ✓' : 'Available ✓') : lang === 'de' ? 'Manuell eingeteilt' : 'Manual'}</td>
+      </tr>`
+    )
+    .join('');
+
+  const title = `${settings.companyName} — ${lang === 'de' ? 'Catering-Tag Einsatzplan' : 'Catering Day Roster'} · ${formatShortDate(date, lang)}`;
+  const body = `
+    <div class="head">
+      <div>
+        <h1>${escapeHtml(client || MM_COMPANIES[company].name)} · ${escapeHtml(formatShortDate(date, lang))}</h1>
+        <div class="sub">${escapeHtml(MM_COMPANIES[company].name)} · ${escapeHtml(location)}</div>
+      </div>
+      <div class="sub">${new Date().toLocaleDateString(lang === 'de' ? 'de-AT' : 'en-GB')}</div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="v">${rows.length}</div><div class="l">${lang === 'de' ? 'Eingeteilte Mitarbeiter' : 'Assigned Workers'}</div></div>
+      <div class="kpi"><div class="v">${escapeHtml(contactPerson || '—')}</div><div class="l">${escapeHtml(contactPhone || (lang === 'de' ? 'Ansprechpartner' : 'Contact'))}</div></div>
+      <div class="kpi"><div class="v" style="font-size:11px;">${escapeHtml(dressCode || '—')}</div><div class="l">${lang === 'de' ? 'Arbeitskleidung' : 'Dress Code'}</div></div>
+    </div>
+    ${notes ? `<p style="margin:0 0 12px;padding:8px 10px;background:#f4f4f2;border-radius:6px;"><strong>${lang === 'de' ? 'Hinweis:' : 'Notes:'}</strong> ${escapeHtml(notes)}</p>` : ''}
+    <table>
+      <thead>
+        <tr>
+          <th>${lang === 'de' ? 'Mitarbeiter' : 'Worker'}</th>
+          <th>${lang === 'de' ? 'Abteilung' : 'Department'}</th>
+          <th>${lang === 'de' ? 'Ab' : 'From'}</th>
+          <th>${lang === 'de' ? 'Bis ca.' : 'Until'}</th>
+          <th>${lang === 'de' ? 'Verfügbarkeit' : 'Availability'}</th>
+        </tr>
+      </thead>
+      <tbody>${tableRows || `<tr><td colspan="5">${lang === 'de' ? 'Keine Mitarbeiter eingeteilt' : 'No workers assigned'}</td></tr>`}</tbody>
+    </table>
+    <div class="foot">
+      <span>${escapeHtml(settings.companyName)} · M&amp;M Unternehmensgruppe</span>
+      <span>${escapeHtml(settings.hoursReportEmail)}</span>
+    </div>
+  `;
+  openPrintHtml(title, body);
+}

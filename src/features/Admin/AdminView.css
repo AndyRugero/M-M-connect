@@ -85,11 +85,17 @@
   border-radius: var(--radius-control);
   border: 1.5px solid var(--border);
   background: var(--canvas);
+  color: var(--text-strong);
   width: 100%;
   text-align: left;
   cursor: pointer;
   font-family: var(--font-sans);
   transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease;
+}
+
+.mm-shift-staff-card.is-available-day {
+  border-color: #166534;
+  background: rgba(22, 101, 52, 0.08);
 }
 
 .mm-shift-staff-card.is-selected {
@@ -100,6 +106,168 @@
 .mm-shift-staff-card.has-conflict {
   border-color: var(--danger-200);
   background: var(--danger-50);
+}
+
+/* 2-Mode Shift Planner Switcher */
+.mm-shift-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-4);
+}
+
+.mm-shift-mode-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--radius-tile);
+  border: 1.5px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-strong);
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease, transform var(--dur-fast) var(--ease-snap);
+}
+
+.mm-shift-mode-btn:hover {
+  border-color: var(--text-strong);
+  transform: translateY(-1px);
+}
+
+.mm-shift-mode-btn.is-active {
+  background: #000000;
+  border-color: #000000;
+  color: #ffffff;
+}
+
+.mm-shift-mode-btn.is-active strong,
+.mm-shift-mode-btn.is-active span {
+  color: #ffffff;
+}
+
+.mm-shift-mode-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mm-shift-mode-btn.is-active .mm-shift-mode-icon {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+/* Single Worker 7-Day Availability Calendar Buttons */
+.mm-worker-days-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 10px;
+}
+
+.mm-day-pick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 12px;
+  border-radius: var(--radius-tile);
+  border: 1.5px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-strong);
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: transform var(--dur-fast) var(--ease-snap), border-color var(--dur-fast) ease, background var(--dur-fast) ease;
+}
+
+.mm-day-pick-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--text-strong);
+}
+
+.mm-day-pick-btn.is-avail {
+  border-color: #166534;
+  background: rgba(22, 101, 52, 0.11);
+}
+
+.mm-day-pick-btn.is-selected {
+  border-color: #166534;
+  background: #166534;
+  color: #ffffff;
+}
+
+.mm-day-pick-btn.is-selected .mm-day-pick-date,
+.mm-day-pick-btn.is-selected .mm-day-pick-num {
+  color: #ffffff;
+}
+
+.mm-day-pick-btn.is-vacation {
+  border-color: var(--warning-200);
+  background: var(--warning-50);
+}
+
+.mm-day-pick-num {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.mm-day-pick-date {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+
+.mm-day-avail-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #166534;
+  color: #ffffff;
+}
+
+.mm-day-pick-btn.is-selected .mm-day-avail-pill {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.mm-day-shift-row-card {
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-tile);
+  border: 1.5px solid #166534;
+  background: var(--surface-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mm-catering-roster-row {
+  display: grid;
+  grid-template-columns: minmax(170px, 1.3fr) minmax(150px, 1fr) 115px 115px auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+}
+
+@media (max-width: 780px) {
+  .mm-catering-roster-row {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .mm-modal-scrim {
