@@ -58,6 +58,7 @@ import {
   type WorkerMessage,
 } from '../../types/mmTypes';
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
+import TimePicker24, { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment, t } from '../../lib/i18n';
 import { openHoursPdfReport, openStaffRosterPdf } from '../../lib/pdfExport';
 import { getNextWeekPlanningWindow } from '../Availability/availabilityUtils';
@@ -1315,33 +1316,43 @@ export default function AdminView({
                         <td data-label="Datum">{formatShortDate(h.date, lang)}</td>
                         <td data-label="Zeit">
                           {isEditing ? (
-                            <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-                              <input
-                                className="ui-input"
-                                type="time"
-                                style={{ width: 96, height: 30, padding: '0 6px' }}
-                                value={editHourStart}
-                                onChange={(e) => setEditHourStart(e.target.value)}
-                              />
-                              <input
-                                className="ui-input"
-                                type="time"
-                                style={{ width: 96, height: 30, padding: '0 6px' }}
-                                value={editHourEnd}
-                                onChange={(e) => setEditHourEnd(e.target.value)}
-                              />
+                            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                              <div style={{ width: 120 }}>
+                                <TimePicker24
+                                  compact
+                                  value={editHourStart}
+                                  onChange={setEditHourStart}
+                                  lang={lang}
+                                />
+                              </div>
+                              <div style={{ width: 146 }}>
+                                <TimePicker24
+                                  compact
+                                  value={editHourEnd}
+                                  onChange={setEditHourEnd}
+                                  compareStartTime={editHourStart}
+                                  lang={lang}
+                                />
+                              </div>
                               <input
                                 className="ui-input"
                                 type="number"
                                 min={0}
                                 max={240}
-                                style={{ width: 64, height: 30, padding: '0 6px' }}
+                                style={{ width: 64, height: 32, padding: '0 6px' }}
                                 value={editHourBreak}
                                 onChange={(e) => setEditHourBreak(Number(e.target.value))}
                               />
                             </div>
                           ) : (
-                            `${h.startTime}–${h.endTime} (${h.breakMinutes}m)`
+                            <>
+                              {h.startTime}–{h.endTime} Uhr ({h.breakMinutes}m)
+                              {isNextDayTime(h.startTime, h.endTime) && (
+                                <span className="mm-tp-nextday" style={{ marginLeft: 6 }}>
+                                  {lang === 'de' ? '+1 Tag' : '+1 day'}
+                                </span>
+                              )}
+                            </>
                           )}
                         </td>
                         <td data-label="Netto">

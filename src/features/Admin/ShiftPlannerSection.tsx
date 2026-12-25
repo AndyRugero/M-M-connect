@@ -32,6 +32,7 @@ import {
   type WeeklyAvailabilityPlan,
 } from '../../types/mmTypes';
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
+import TimePicker24, { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment, t } from '../../lib/i18n';
 import { openCateringDayPdf, openWorkerSchedulePdf } from '../../lib/pdfExport';
 import { getNextWeekPlanningWindow } from '../Availability/availabilityUtils';
@@ -661,21 +662,16 @@ export default function ShiftPlannerSection({
                 />
               </div>
               <div className="mm-auth-field">
-                <label>{lang === 'de' ? 'Standard Ab' : 'Default From'}</label>
-                <input
-                  className="ui-input"
-                  type="time"
-                  value={workerDefStart}
-                  onChange={(e) => setWorkerDefStart(e.target.value)}
-                />
+                <label>{lang === 'de' ? 'Standard Ab (Uhr)' : 'Default From (24h)'}</label>
+                <TimePicker24 value={workerDefStart} onChange={setWorkerDefStart} lang={lang} />
               </div>
               <div className="mm-auth-field">
-                <label>{lang === 'de' ? 'Standard Bis ca.' : 'Default Until'}</label>
-                <input
-                  className="ui-input"
-                  type="time"
+                <label>{lang === 'de' ? 'Standard Bis ca. (Uhr)' : 'Default Until (24h)'}</label>
+                <TimePicker24
                   value={workerDefEnd}
-                  onChange={(e) => setWorkerDefEnd(e.target.value)}
+                  onChange={setWorkerDefEnd}
+                  compareStartTime={workerDefStart}
+                  lang={lang}
                 />
               </div>
             </div>
@@ -861,21 +857,20 @@ export default function ShiftPlannerSection({
                         </select>
                       </div>
                       <div className="mm-auth-field">
-                        <label>{lang === 'de' ? 'Ab' : 'From'}</label>
-                        <input
-                          className="ui-input"
-                          type="time"
+                        <label>{lang === 'de' ? 'Ab (Uhr)' : 'From (24h)'}</label>
+                        <TimePicker24
                           value={d.startTime}
-                          onChange={(e) => updateWorkerDayDraft(d.date, { startTime: e.target.value })}
+                          onChange={(next) => updateWorkerDayDraft(d.date, { startTime: next })}
+                          lang={lang}
                         />
                       </div>
                       <div className="mm-auth-field">
-                        <label>{lang === 'de' ? 'Bis ca.' : 'Until'}</label>
-                        <input
-                          className="ui-input"
-                          type="time"
+                        <label>{lang === 'de' ? 'Bis ca. (Uhr)' : 'Until (24h)'}</label>
+                        <TimePicker24
                           value={d.endTimeApprox}
-                          onChange={(e) => updateWorkerDayDraft(d.date, { endTimeApprox: e.target.value })}
+                          onChange={(next) => updateWorkerDayDraft(d.date, { endTimeApprox: next })}
+                          compareStartTime={d.startTime}
+                          lang={lang}
                         />
                       </div>
                       <div className="mm-auth-field">
@@ -1269,24 +1264,21 @@ export default function ShiftPlannerSection({
                         </div>
 
                         <div className="mm-auth-field">
-                          <label>{lang === 'de' ? 'Ab' : 'From'}</label>
-                          <input
-                            className="ui-input"
-                            type="time"
-                            required
+                          <label>{lang === 'de' ? 'Ab (Uhr)' : 'From (24h)'}</label>
+                          <TimePicker24
                             value={row.startTime}
-                            onChange={(e) => updateCateringRow(row.userId, { startTime: e.target.value })}
+                            onChange={(next) => updateCateringRow(row.userId, { startTime: next })}
+                            lang={lang}
                           />
                         </div>
 
                         <div className="mm-auth-field">
-                          <label>{lang === 'de' ? 'Bis ca.' : 'Until'}</label>
-                          <input
-                            className="ui-input"
-                            type="time"
-                            required
+                          <label>{lang === 'de' ? 'Bis ca. (Uhr)' : 'Until (24h)'}</label>
+                          <TimePicker24
                             value={row.endTimeApprox}
-                            onChange={(e) => updateCateringRow(row.userId, { endTimeApprox: e.target.value })}
+                            onChange={(next) => updateCateringRow(row.userId, { endTimeApprox: next })}
+                            compareStartTime={row.startTime}
+                            lang={lang}
                           />
                         </div>
 
@@ -1576,7 +1568,12 @@ export default function ShiftPlannerSection({
                       <td data-label="Datum">
                         <strong>{formatShortDate(s.date, lang)}</strong>
                         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          {s.startTime} – {s.endTimeApprox}
+                          {s.startTime} – {s.endTimeApprox} Uhr
+                          {isNextDayTime(s.startTime, s.endTimeApprox) && (
+                            <span className="mm-tp-nextday" style={{ marginLeft: 5 }}>
+                              {lang === 'de' ? '+1 Tag' : '+1 day'}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td data-label="Firma">
@@ -1727,21 +1724,20 @@ export default function ShiftPlannerSection({
                 </select>
               </div>
               <div className="mm-auth-field">
-                <label>{lang === 'de' ? 'Ab' : 'From'}</label>
-                <input
-                  className="ui-input"
-                  type="time"
+                <label>{lang === 'de' ? 'Ab (Uhr)' : 'From (24h)'}</label>
+                <TimePicker24
                   value={editingShift.startTime}
-                  onChange={(e) => setEditingShift({ ...editingShift, startTime: e.target.value })}
+                  onChange={(next) => setEditingShift({ ...editingShift, startTime: next })}
+                  lang={lang}
                 />
               </div>
               <div className="mm-auth-field">
-                <label>{lang === 'de' ? 'Bis ca.' : 'Until'}</label>
-                <input
-                  className="ui-input"
-                  type="time"
+                <label>{lang === 'de' ? 'Bis ca. (Uhr)' : 'Until (24h)'}</label>
+                <TimePicker24
                   value={editingShift.endTimeApprox}
-                  onChange={(e) => setEditingShift({ ...editingShift, endTimeApprox: e.target.value })}
+                  onChange={(next) => setEditingShift({ ...editingShift, endTimeApprox: next })}
+                  compareStartTime={editingShift.startTime}
+                  lang={lang}
                 />
               </div>
               <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>

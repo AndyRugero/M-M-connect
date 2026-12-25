@@ -3,6 +3,7 @@ import { Globe, Lock, LogOut, Moon, Plus, Save, ShieldCheck, Sun, Trash2 } from 
 import type { AppLanguage } from '@mm/shared';
 import { MM_COMPANY_LIST, fullName, type CompanySettings, type StaffUser } from '../../types/mmTypes';
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
+import TimePicker24 from '../../components/TimePicker24';
 import { t } from '../../lib/i18n';
 import PageHero from '../Layout/PageHero';
 
@@ -200,13 +201,13 @@ export default function SettingsView({
                       </option>
                     ))}
                   </select>
-                  <input
-                    className="ui-input"
-                    type="time"
-                    style={{ width: 112 }}
-                    value={draft.availabilityCutoffTime}
-                    onChange={(e) => setDraft({ ...draft, availabilityCutoffTime: e.target.value })}
-                  />
+                  <div style={{ width: 138 }}>
+                    <TimePicker24
+                      value={draft.availabilityCutoffTime}
+                      onChange={(next) => setDraft({ ...draft, availabilityCutoffTime: next })}
+                      lang={lang}
+                    />
+                  </div>
                 </div>
               </div>
             </div>

@@ -292,7 +292,7 @@ export function openWorkerSchedulePdf({
         <td><strong>${escapeHtml(formatShortDate(e.date, lang))}</strong></td>
         <td>${escapeHtml(MM_COMPANIES[e.company].shortName)}</td>
         <td><strong>${escapeHtml(e.department)}</strong>${e.specialTask ? `<br/><span class="pill" style="background:#fff0e8;color:#852c20;border:1px solid #e3bfb9;margin-top:3px;">${escapeHtml(e.specialTask)}</span>` : ''}</td>
-        <td>${escapeHtml(e.startTime)} – ${escapeHtml(e.endTimeApprox)}</td>
+        <td>${escapeHtml(e.startTime)} – ${escapeHtml(e.endTimeApprox)} Uhr${e.endTimeApprox <= e.startTime ? ` (${lang === 'de' ? '+1 Tag' : '+1 day'})` : ''}</td>
         <td><strong>${escapeHtml(e.client)}</strong><br/><span>${escapeHtml(e.location)}</span></td>
         <td>${escapeHtml(e.dressCode || '—')}</td>
         <td>${escapeHtml(e.notes || e.contactPerson || '—')}</td>
@@ -391,8 +391,8 @@ export function openCateringDayPdf({
       (r) => `<tr>
         <td><strong>${escapeHtml(r.staffName)}</strong> <span>(@${escapeHtml(r.username)})</span></td>
         <td><strong>${escapeHtml(r.department)}</strong>${r.specialTask ? ` · <span class="pill" style="background:#fff0e8;color:#852c20;border:1px solid #e3bfb9;">${escapeHtml(r.specialTask)}</span>` : ''}</td>
-        <td>${escapeHtml(r.startTime)}</td>
-        <td>${escapeHtml(r.endTimeApprox)}</td>
+        <td>${escapeHtml(r.startTime)} Uhr</td>
+        <td>${escapeHtml(r.endTimeApprox)} Uhr${r.endTimeApprox <= r.startTime ? ` (${lang === 'de' ? '+1 Tag' : '+1 day'})` : ''}</td>
         <td>${r.available ? (lang === 'de' ? 'Verfügbar ✓' : 'Available ✓') : lang === 'de' ? 'Manuell eingeteilt' : 'Manual'}</td>
       </tr>`
     )

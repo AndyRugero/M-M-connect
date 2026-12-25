@@ -1,0 +1,197 @@
+/* M&M Connect — 24-Hour Scrollable TimePicker (00:00–23:59 Uhr, zero AM/PM) */
+.mm-tp-trigger {
+  width: 100%;
+  height: var(--control-md);
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+.mm-tp-trigger--compact {
+  height: 32px;
+  padding: 0 9px;
+  font-size: 12.5px;
+}
+
+.mm-tp-trigger:hover {
+  border-color: var(--text-strong);
+}
+
+.mm-tp-trigger:focus-visible,
+.mm-tp-trigger.is-open {
+  outline: none;
+  border-color: var(--text-strong);
+  box-shadow: var(--focus-ring);
+}
+
+.mm-tp-trigger-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.mm-tp-uhr {
+  font-weight: 600;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.mm-tp-nextday {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--company-foodworks-soft);
+  color: var(--accent-700);
+  border: 1px solid var(--warning-200);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.mm-tp-popover {
+  position: fixed;
+  z-index: 2000;
+  width: 248px;
+  background: var(--canvas);
+  color: var(--text-strong);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.mm-tp-head {
+  padding: 10px 12px;
+  background: var(--ink-900);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mm-tp-head-time {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.mm-tp-cols-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.mm-tp-cols-head span {
+  padding: 6px 8px;
+  text-align: center;
+}
+
+.mm-tp-cols-head span:first-child {
+  border-right: 1px solid var(--border);
+}
+
+.mm-tp-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 224px;
+}
+
+.mm-tp-col {
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+
+.mm-tp-col:first-child {
+  border-right: 1px solid var(--border);
+}
+
+.mm-tp-opt {
+  width: 100%;
+  min-height: 34px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.mm-tp-opt:hover {
+  background: var(--surface);
+}
+
+.mm-tp-opt.is-selected {
+  background: #000000;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .mm-tp-opt.is-selected {
+  background: #fc6a22;
+  color: #202328;
+}
+
+.mm-tp-foot {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mm-tp-step-btn {
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-muted);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mm-tp-step-btn:hover {
+  color: var(--text-strong);
+  border-color: var(--text-strong);
+}

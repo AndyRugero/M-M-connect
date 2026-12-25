@@ -18,6 +18,7 @@ import {
   type StaffUser,
 } from '../../types/mmTypes';
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
+import TimePicker24, { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment, t } from '../../lib/i18n';
 import PageHero from '../Layout/PageHero';
 import './HoursView.css';
@@ -274,7 +275,7 @@ export default function HoursView({
             </div>
             <div className="mm-auth-field">
               <label>{t(lang, 'startLabel')}</label>
-              <input className="ui-input" type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+              <TimePicker24 value={startTime} onChange={setStartTime} lang={lang} ariaLabel={t(lang, 'startLabel')} />
             </div>
             <div className="mm-auth-field">
               <label>{t(lang, 'breakLabel')}</label>
@@ -282,7 +283,13 @@ export default function HoursView({
             </div>
             <div className="mm-auth-field">
               <label>{t(lang, 'endLabel')}</label>
-              <input className="ui-input" type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+              <TimePicker24
+                value={endTime}
+                onChange={setEndTime}
+                compareStartTime={startTime}
+                lang={lang}
+                ariaLabel={t(lang, 'endLabel')}
+              />
             </div>
             <div className="mm-auth-field">
               <label>{t(lang, 'department')}</label>
@@ -368,7 +375,14 @@ export default function HoursView({
                         <span className="badge badge--neutral">{renderMmText(h.companyName || '—')}</span>
                       )}
                     </td>
-                    <td data-label={t(lang, 'time')}>{h.startTime} – {h.endTime}</td>
+                    <td data-label={t(lang, 'time')}>
+                      {h.startTime} – {h.endTime} Uhr
+                      {isNextDayTime(h.startTime, h.endTime) && (
+                        <span className="mm-tp-nextday" style={{ marginLeft: 6 }}>
+                          {lang === 'de' ? '+1 Tag' : '+1 day'}
+                        </span>
+                      )}
+                    </td>
                     <td data-label={t(lang, 'breakLabel')}>{h.breakMinutes} min</td>
                     <td data-label="Netto"><strong>{formatWorkedHours(net)}</strong></td>
                     <td data-label={t(lang, 'department')}><span className="mm-dept-pill">{localizeDepartment(h.department, lang)}</span></td>

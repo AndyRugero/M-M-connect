@@ -261,7 +261,7 @@
 
 .mm-catering-roster-row {
   display: grid;
-  grid-template-columns: minmax(150px, 1.2fr) minmax(135px, 1fr) minmax(135px, 1fr) 105px 105px auto;
+  grid-template-columns: minmax(140px, 1.1fr) minmax(130px, 1fr) minmax(130px, 1fr) 138px 156px auto;
   gap: 10px;
   align-items: center;
   padding: 10px 12px;
