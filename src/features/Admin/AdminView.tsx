@@ -303,11 +303,34 @@ export default function AdminView({
   const handleCreateStaff = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setStaffError(null);
-    const cleanedUsername = (newUsername || `${firstName}.${lastName}`)
+    let cleanedUsername = newUsername
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9._-]/g, '')
       .slice(0, 24);
+    if (!cleanedUsername) {
+      const baseFirst = firstName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+        .slice(0, 14);
+      const baseLast = lastName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+        .slice(0, 10);
+      const base = baseFirst.length >= 2 ? baseFirst : `${baseFirst}${baseLast}`.slice(0, 14) || 'user';
+      const taken = new Set(staff.map((u) => u.username.toLowerCase()));
+      cleanedUsername = base;
+      if (taken.has(cleanedUsername) && baseLast) {
+        cleanedUsername = `${base}.${baseLast[0]}`;
+      }
+      let n = 2;
+      while (taken.has(cleanedUsername)) {
+        cleanedUsername = `${base}${n}`;
+        n += 1;
+      }
+    }
     const cleanedPin = newPin.replace(/\D/g, '').slice(0, 12);
     if (cleanedPin && cleanedPin.length < 4) {
       setStaffError(lang === 'de' ? 'Zahlen-Passwort muss mindestens 4 Ziffern haben.' : 'Numeric password must be at least 4 digits.');
@@ -729,9 +752,8 @@ export default function AdminView({
                 />
                 <input
                   className="ui-input"
-                  required
                   maxLength={24}
-                  placeholder={lang === 'de' ? 'Kurzer Benutzername (z.B. osman)' : 'Short username (e.g. osman)'}
+                  placeholder={lang === 'de' ? 'Benutzername (optional)' : 'Username (optional)'}
                   value={newUsername}
                   onChange={(e) => setNewUsername(e.target.value.replace(/[^a-zA-Z0-9._-]/g, ''))}
                 />
@@ -739,7 +761,7 @@ export default function AdminView({
                   className="ui-input"
                   inputMode="numeric"
                   maxLength={12}
-                  placeholder={lang === 'de' ? 'Zahlen-PIN (optional, 4-12)' : 'Numeric PIN (optional)'}
+                  placeholder={lang === 'de' ? 'Zahlen-PIN (optional)' : 'Numeric PIN (optional)'}
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 12))}
                 />
@@ -752,7 +774,7 @@ export default function AdminView({
                 />
                 <input
                   className="ui-input"
-                  placeholder={lang === 'de' ? 'Telefon' : 'Phone'}
+                  placeholder={lang === 'de' ? 'Telefon (optional)' : 'Phone (optional)'}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                 />
