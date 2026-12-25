@@ -37,7 +37,7 @@ describe('@mm/shared schemas & catering time math', () => {
       username: 'lukas',
       password: '123456',
       firstName: 'Lukas',
-      lastName: 'Berger',
+      lastName: 'Steindl',
       departments: ['Service', 'Koch'],
     });
     expect(ok.success).toBe(true);
@@ -46,7 +46,7 @@ describe('@mm/shared schemas & catering time math', () => {
       username: 'lukas',
       password: 'password123',
       firstName: 'Lukas',
-      lastName: 'Berger',
+      lastName: 'Steindl',
     });
     expect(nonNumeric.success).toBe(false);
 
@@ -61,11 +61,11 @@ describe('@mm/shared schemas & catering time math', () => {
 
   it('validates admin staff creation with short username and optional numeric PIN', () => {
     const ok = adminCreateStaffSchema.safeParse({
-      username: 'sophie',
+      username: 'osman',
       password: '482910',
-      firstName: 'Sophie',
-      lastName: 'Gruber',
-      departments: ['Service'],
+      firstName: 'Osman',
+      lastName: 'Maulid',
+      departments: ['Koch', 'Service'],
     });
     expect(ok.success).toBe(true);
   });

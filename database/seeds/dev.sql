@@ -15,21 +15,10 @@ VALUES
     'de'
   ),
   (
-    'leitung@mm-catering.at',
-    'miriam',
-    'Miriam',
-    'Maier',
-    '+43 1 555 0100',
-    '$2b$10$gBcxg7kK7sNCM/nHWOpOWOnHrJxcgC351n2bcHxAueSvRR0msOoo6',
-    'admin',
-    ARRAY['Büro'],
-    'de'
-  ),
-  (
-    'lukas.berger@m-m.co.at',
+    'lukas.steindl@m-m.co.at',
     'lukas',
     'Lukas',
-    'Berger',
+    'Steindl',
     '+43 660 7654321',
     '$2b$10$gBcxg7kK7sNCM/nHWOpOWOnHrJxcgC351n2bcHxAueSvRR0msOoo6',
     'staff',
@@ -37,11 +26,33 @@ VALUES
     'de'
   ),
   (
-    'sophie.gruber@m-m.co.at',
-    'sophie',
-    'Sophie',
-    'Gruber',
+    'osman.maulid@m-m.co.at',
+    'osman',
+    'Osman',
+    'Maulid',
     '+43 660 4829130',
+    '$2b$10$gBcxg7kK7sNCM/nHWOpOWOnHrJxcgC351n2bcHxAueSvRR0msOoo6',
+    'staff',
+    ARRAY['Koch', 'Küchenhilfe', 'Service'],
+    'de'
+  ),
+  (
+    'yosef.nigevan@m-m.co.at',
+    'yosef',
+    'Yosef',
+    'Nigevan',
+    '+43 664 9812233',
+    '$2b$10$gBcxg7kK7sNCM/nHWOpOWOnHrJxcgC351n2bcHxAueSvRR0msOoo6',
+    'staff',
+    ARRAY['Logistik', 'Service', 'Abwasch'],
+    'de'
+  ),
+  (
+    'berrin.erpolat@m-m.co.at',
+    'berrin',
+    'Berrin',
+    'Erpolat',
+    '+43 676 4451120',
     '$2b$10$gBcxg7kK7sNCM/nHWOpOWOnHrJxcgC351n2bcHxAueSvRR0msOoo6',
     'staff',
     ARRAY['Service', 'Garderobe'],

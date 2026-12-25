@@ -310,7 +310,7 @@ describe('M&M Connect Backend API (Admin-Only Lock, Short Username + Numeric PIN
       .send({
         username: 'lukas',
         firstName: 'Lukas',
-        lastName: 'Berger',
+        lastName: 'Steindl',
         departments: ['Service', 'Koch'],
       });
     assert.equal(created.status, 201);
@@ -380,10 +380,10 @@ describe('M&M Connect Backend API (Admin-Only Lock, Short Username + Numeric PIN
   it('generates and verifies 2FA TOTP QR code and Staff JWT QR badge with rotation', async () => {
     const adminReg = await request(app).post('/api/auth/register').send({
       email: 'leitung@mm-catering.at',
-      username: 'miriam',
+      username: 'andy',
       password: '123456',
-      firstName: 'Miriam',
-      lastName: 'Maier',
+      firstName: 'Andy',
+      lastName: 'Rugero',
     });
     const adminToken = adminReg.body.token;
 

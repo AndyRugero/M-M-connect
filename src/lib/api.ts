@@ -33,14 +33,14 @@ export function loadPersistedSession(): PersistedSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedSession>;
     if (!parsed.user || !parsed.user.id) return null;
-    // Migrate legacy cached demo staff session to default staff Lukas Berger
-    if (parsed.isDemo && parsed.user.username === 'anna') {
+    // Migrate legacy cached demo staff session to default staff Lukas Steindl
+    if (parsed.isDemo && (parsed.user.username === 'anna' || parsed.user.lastName === 'Berger')) {
       parsed.user = {
         ...parsed.user,
         username: 'lukas',
-        email: 'lukas.berger@m-m.co.at',
+        email: 'lukas.steindl@m-m.co.at',
         firstName: 'Lukas',
-        lastName: 'Berger',
+        lastName: 'Steindl',
         phone: '+43 660 7654321',
         departments: ['Service', 'Koch', 'Küchenhilfe'],
       };

@@ -14,10 +14,10 @@ const {
 describe('authHelper (JWT, bcrypt, numeric PIN & QR badge tokens)', () => {
   const sampleUser = {
     id: '11111111-1111-4111-8111-111111111111',
-    email: 'lukas.berger@m-m.co.at',
+    email: 'lukas.steindl@m-m.co.at',
     username: 'lukas',
     first_name: 'Lukas',
-    last_name: 'Berger',
+    last_name: 'Steindl',
     role: 'staff',
     departments: ['Service', 'Koch'],
     preferred_language: 'de',
