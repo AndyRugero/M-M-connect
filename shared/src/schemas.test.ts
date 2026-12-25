@@ -11,16 +11,16 @@ import {
 } from './index';
 
 describe('@mm/shared schemas & catering time math', () => {
-  it('defines all 8 default M&M Catering departments from the project plan', () => {
-    expect(DEFAULT_DEPARTMENTS).toHaveLength(8);
+  it('defines the 7 default M&M Catering departments without Hostess', () => {
+    expect(DEFAULT_DEPARTMENTS).toHaveLength(7);
     expect(DEFAULT_DEPARTMENTS).toContain('Abwasch');
     expect(DEFAULT_DEPARTMENTS).toContain('Service');
     expect(DEFAULT_DEPARTMENTS).toContain('Küchenhilfe');
     expect(DEFAULT_DEPARTMENTS).toContain('Koch');
     expect(DEFAULT_DEPARTMENTS).toContain('Logistik');
     expect(DEFAULT_DEPARTMENTS).toContain('Büro');
-    expect(DEFAULT_DEPARTMENTS).toContain('Hostess');
     expect(DEFAULT_DEPARTMENTS).toContain('Garderobe');
+    expect(DEFAULT_DEPARTMENTS).not.toContain('Hostess');
   });
 
   it('calculates regular and overnight catering shift durations accurately', () => {

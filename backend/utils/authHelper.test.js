@@ -19,7 +19,7 @@ describe('authHelper (JWT, bcrypt, numeric PIN & QR badge tokens)', () => {
     first_name: 'Lukas',
     last_name: 'Berger',
     role: 'staff',
-    departments: ['Service', 'Hostess'],
+    departments: ['Service', 'Koch'],
     preferred_language: 'de',
     password_hash: 'secret-hash',
     two_factor_secret: 'TOPSECRET',
@@ -43,7 +43,7 @@ describe('authHelper (JWT, bcrypt, numeric PIN & QR badge tokens)', () => {
     const decoded = verifyToken(qrToken);
     assert.equal(decoded.type, 'staff_qr');
     assert.equal(decoded.v, 2);
-    assert.deepEqual(decoded.departments, ['Service', 'Hostess']);
+    assert.deepEqual(decoded.departments, ['Service', 'Koch']);
   });
 
   it('generates numeric-only PINs and verifies bcrypt hashes', async () => {

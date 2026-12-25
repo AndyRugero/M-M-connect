@@ -68,7 +68,7 @@ const INITIAL_STATE: WorkspaceState = {
       lastName: 'Gruber',
       phone: '+43 660 4829130',
       role: 'staff',
-      departments: ['Service', 'Hostess'],
+      departments: ['Service', 'Garderobe'],
       preferredLanguage: 'de',
       isActive: true,
       twoFactorEnabled: true,
@@ -76,13 +76,13 @@ const INITIAL_STATE: WorkspaceState = {
     },
     {
       id: '44444444-4444-4444-8444-444444444444',
-      email: 'elena.hostess@m-m.co.at',
+      email: 'elena.service@m-m.co.at',
       username: 'elena',
       firstName: 'Elena',
       lastName: 'Novak',
       phone: '+43 664 9812233',
       role: 'staff',
-      departments: ['Hostess', 'Garderobe', 'Service'],
+      departments: ['Garderobe', 'Service'],
       preferredLanguage: 'de',
       isActive: true,
       twoFactorEnabled: false,
@@ -316,15 +316,23 @@ export function loadWorkspace(): WorkspaceState {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<WorkspaceState>;
+      const mergedSettings = { ...INITIAL_STATE.settings, ...(parsed.settings || {}) };
+      mergedSettings.departments = mergedSettings.departments.filter((d) => d.toLowerCase() !== 'hostess');
+      if (mergedSettings.departments.length === 0) mergedSettings.departments = [...DEFAULT_DEPARTMENTS];
+      const cleanedStaff = (Array.isArray(parsed.staff) ? parsed.staff : INITIAL_STATE.staff).map((u) => {
+        const nextDepts = u.departments.filter((d) => d.toLowerCase() !== 'hostess');
+        return { ...u, departments: nextDepts.length ? nextDepts : ['Service'] };
+      });
       return {
         ...INITIAL_STATE,
         ...parsed,
+        staff: cleanedStaff,
         availabilityPlans: Array.isArray(parsed.availabilityPlans)
           ? parsed.availabilityPlans
           : INITIAL_STATE.availabilityPlans,
         auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : INITIAL_STATE.auditLogs,
         checkIns: Array.isArray(parsed.checkIns) ? parsed.checkIns : INITIAL_STATE.checkIns,
-        settings: { ...INITIAL_STATE.settings, ...(parsed.settings || {}) },
+        settings: mergedSettings,
       };
     }
 

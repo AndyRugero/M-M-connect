@@ -5,7 +5,6 @@ export const DEFAULT_DEPARTMENTS = [
   'Koch',
   'Logistik',
   'Büro',
-  'Hostess',
   'Garderobe',
 ] as const;
 
@@ -18,7 +17,6 @@ export const DEPARTMENT_LABELS_EN: Record<string, string> = {
   Koch: 'Chef',
   Logistik: 'Logistics',
   Büro: 'Office',
-  Hostess: 'Hostess',
   Garderobe: 'Cloakroom',
 };
 
@@ -27,7 +25,7 @@ export const DEFAULT_DRESS_CODES = [
   'Komplett Schwarz (Service-Uniform, gepflegte Schuhe)',
   'Kochjacke weiß, Sicherheitsschuhe, Schürze',
   'M&M Polo-Shirt, Arbeitshose, Sicherheitsschuhe (Logistik)',
-  'Business Elegant (Anzug / Kostüm, Hostess)',
+  'Business Elegant (Anzug / Kostüm)',
 ] as const;
 
 export type AppLanguage = 'de' | 'en';

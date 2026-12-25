@@ -7,6 +7,17 @@ ALTER TABLE company_settings
   ADD COLUMN IF NOT EXISTS availability_cutoff_day INTEGER NOT NULL DEFAULT 4 CHECK (availability_cutoff_day BETWEEN 0 AND 6),
   ADD COLUMN IF NOT EXISTS availability_cutoff_time TEXT NOT NULL DEFAULT '14:30';
 
+UPDATE company_settings
+SET departments = array_remove(departments, 'Hostess')
+WHERE 'Hostess' = ANY(departments);
+
+UPDATE users
+SET departments = CASE
+  WHEN array_length(array_remove(departments, 'Hostess'), 1) IS NULL THEN ARRAY['Service']::TEXT[]
+  ELSE array_remove(departments, 'Hostess')
+END
+WHERE 'Hostess' = ANY(departments);
+
 ALTER TABLE company_notices
   ADD COLUMN IF NOT EXISTS company TEXT NOT NULL DEFAULT 'all'
     CHECK (company IN ('all', 'management', 'catering', 'foodworks'));

@@ -44,7 +44,7 @@ VALUES
     '+43 660 4829130',
     '$2b$10$gBcxg7kK7sNCM/nHWOpOWOnHrJxcgC351n2bcHxAueSvRR0msOoo6',
     'staff',
-    ARRAY['Service', 'Hostess'],
+    ARRAY['Service', 'Garderobe'],
     'de'
   )
 ON CONFLICT (email) DO NOTHING;

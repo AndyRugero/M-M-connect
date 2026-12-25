@@ -23,7 +23,7 @@ function createMockDb() {
     company_name: 'M&M Connect',
     hours_report_email: 'stunden@m-m.co.at',
     logo_url: '/brand/MM_Connect_Logo_weiss.svg',
-    departments: ['Abwasch', 'Service', 'Küchenhilfe', 'Koch', 'Logistik', 'Büro', 'Hostess', 'Garderobe'],
+    departments: ['Abwasch', 'Service', 'Küchenhilfe', 'Koch', 'Logistik', 'Büro', 'Garderobe'],
     dress_code_templates: ['Schwarze Stoffhose, weißes Hemd/Bluse, schwarze Schuhe'],
     auto_send_monthly_hours: true,
     allow_self_registration: false,

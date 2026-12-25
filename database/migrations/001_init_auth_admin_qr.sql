@@ -37,7 +37,6 @@ CREATE TABLE IF NOT EXISTS company_settings (
     'Koch',
     'Logistik',
     'Büro',
-    'Hostess',
     'Garderobe'
   ]::TEXT[],
   dress_code_templates TEXT[] NOT NULL DEFAULT ARRAY[
@@ -45,7 +44,7 @@ CREATE TABLE IF NOT EXISTS company_settings (
     'Komplett Schwarz (Service-Uniform, gepflegte Schuhe)',
     'Kochjacke weiß, Sicherheitsschuhe, Schürze',
     'M&M Polo-Shirt, Arbeitshose, Sicherheitsschuhe (Logistik)',
-    'Business Elegant (Anzug / Kostüm, Hostess)'
+    'Business Elegant (Anzug / Kostüm)'
   ]::TEXT[],
   auto_send_monthly_hours BOOLEAN NOT NULL DEFAULT TRUE,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
