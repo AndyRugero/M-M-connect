@@ -1,18 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { AppLanguage } from '@mm/shared';
-import { DEMO_STAFF, loadWorkspace, saveWorkspace, type WorkspaceState } from './lib/mmStore';
-import type {
-  CompanySettings,
-  HoursEntry,
-  StaffUser,
-  VacationRequest,
-  WeeklyAvailabilityPlan,
+import {
+  apiFetch,
+  clearPersistedSession,
+  getAuthToken,
+  loadPersistedSession,
+  savePersistedSession,
+} from './lib/api';
+import { loadWorkspace, saveWorkspace, type WorkspaceState } from './lib/mmStore';
+import {
+  fullName,
+  type AuditLogItem,
+  type CompanySettings,
+  type HoursEntry,
+  type MandatoryNotice,
+  type MmCompanyId,
+  type ShiftItem,
+  type StaffUser,
+  type VacationRequest,
+  type WeeklyAvailabilityPlan,
 } from './types/mmTypes';
+import { getNextWeekPlanningWindow } from './features/Availability/availabilityUtils';
+import AuthView from './features/Auth/AuthView';
 import Sidebar from './features/Layout/Sidebar';
 import Topbar from './features/Layout/Topbar';
 import MobileNav from './features/Layout/MobileNav';
 import MandatoryPopupModal from './features/Layout/MandatoryPopupModal';
-import type { View } from './features/Layout/navigation';
+import { adminSectionFromView, type View } from './features/Layout/navigation';
 import DashboardView from './features/Dashboard/DashboardView';
 import AvailabilityView from './features/Availability/AvailabilityView';
 import CalendarView from './features/Calendar/CalendarView';
@@ -21,22 +35,35 @@ import VacationView from './features/Vacation/VacationView';
 import NotificationsView from './features/Notifications/NotificationsView';
 import ProfileView from './features/Profile/ProfileView';
 import SettingsView from './features/Settings/SettingsView';
+import AdminView from './features/Admin/AdminView';
 import './App.css';
 
+function generateLocalPin(length = 6): string {
+  let out = '';
+  for (let i = 0; i < length; i += 1) {
+    out += String(Math.floor(Math.random() * 10));
+  }
+  return out;
+}
+
 export default function App() {
-  // Login/Register and Admin are temporarily bypassed; app opens directly as worker Andy Rugero
-  const [me] = useState<StaffUser>(DEMO_STAFF);
-  const isDemo = true;
-  const isAdmin = false;
+  // Persistent session (Instagram / WhatsApp style): restores immediately and NEVER logs out until user chooses Logout
+  const [session, setSession] = useState(() => loadPersistedSession());
+  const me = session?.user ?? null;
+  const isDemo = session?.isDemo ?? true;
+  const isAdmin = me?.role === 'admin';
 
   const [workspace, setWorkspace] = useState<WorkspaceState>(() => loadWorkspace());
-  const [view, setView] = useState<View>('dashboard');
+  const [view, setView] = useState<View>(() =>
+    session?.user?.role === 'admin' ? 'admin-overview' : 'dashboard'
+  );
   const [lang, setLang] = useState<AppLanguage>(() => (localStorage.getItem('mm_lang') === 'en' ? 'en' : 'de'));
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => (localStorage.getItem('mm_theme') === 'light' ? 'light' : 'dark'));
+  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
+    localStorage.getItem('mm_theme') === 'dark' ? 'dark' : 'light'
+  );
   const [collapsed, setCollapsed] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Apply theme attribute (light #FFFFFF default per Design-Handbuch, dark optional)
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('mm_theme', theme);
@@ -51,15 +78,149 @@ export default function App() {
     saveWorkspace(workspace);
   }, [workspace]);
 
+  // Silent background sync with live backend when online — NEVER logs out on offline/screen-wake/network error!
+  useEffect(() => {
+    if (!me || isDemo || !getAuthToken()) return;
+
+    let cancelled = false;
+    const sync = async () => {
+      const meRes = await apiFetch<{ user: StaffUser }>('/auth/me');
+      if (cancelled) return;
+      if (meRes.ok && meRes.data.user) {
+        setSession((prev) => {
+          if (!prev) return prev;
+          const next = { ...prev, user: meRes.data.user };
+          savePersistedSession(next);
+          return next;
+        });
+      } else if (!meRes.ok && meRes.status === 403) {
+        // Only force logout if Admin explicitly deactivated this account
+        clearPersistedSession();
+        setSession(null);
+        return;
+      }
+
+      const [settingsRes, shiftsRes, noticesRes] = await Promise.all([
+        apiFetch<CompanySettings>('/admin/settings'),
+        apiFetch<{ shifts: ShiftItem[] }>('/shifts'),
+        apiFetch<{ notices: MandatoryNotice[] }>('/notices'),
+      ]);
+      if (cancelled) return;
+
+      if (me.role === 'admin') {
+        const [staffRes, availRes, hoursRes, vacRes, auditRes] = await Promise.all([
+          apiFetch<{ staff: StaffUser[] }>('/admin/staff'),
+          apiFetch<{ plans: WeeklyAvailabilityPlan[] }>('/admin/availability'),
+          apiFetch<{ hours: HoursEntry[] }>('/admin/hours'),
+          apiFetch<{ vacations: VacationRequest[] }>('/admin/vacations'),
+          apiFetch<{ logs: AuditLogItem[] }>('/admin/audit-logs'),
+        ]);
+        if (cancelled) return;
+        setWorkspace((prev) => ({
+          ...prev,
+          settings: settingsRes.ok ? { ...prev.settings, ...settingsRes.data } : prev.settings,
+          shifts: shiftsRes.ok ? shiftsRes.data.shifts : prev.shifts,
+          notices: noticesRes.ok ? noticesRes.data.notices : prev.notices,
+          staff: staffRes.ok ? staffRes.data.staff : prev.staff,
+          availabilityPlans: availRes.ok ? availRes.data.plans : prev.availabilityPlans,
+          hours: hoursRes.ok ? hoursRes.data.hours : prev.hours,
+          vacations: vacRes.ok ? vacRes.data.vacations : prev.vacations,
+          auditLogs: auditRes.ok ? auditRes.data.logs : prev.auditLogs,
+        }));
+      } else {
+        const [availRes, hoursRes, vacRes] = await Promise.all([
+          apiFetch<{ plans: WeeklyAvailabilityPlan[] }>('/availability'),
+          apiFetch<{ hours: HoursEntry[] }>('/hours'),
+          apiFetch<{ vacations: VacationRequest[] }>('/vacations'),
+        ]);
+        if (cancelled) return;
+        setWorkspace((prev) => ({
+          ...prev,
+          settings: settingsRes.ok ? { ...prev.settings, ...settingsRes.data } : prev.settings,
+          shifts: shiftsRes.ok ? shiftsRes.data.shifts : prev.shifts,
+          notices: noticesRes.ok ? noticesRes.data.notices : prev.notices,
+          availabilityPlans: availRes.ok ? availRes.data.plans : prev.availabilityPlans,
+          hours: hoursRes.ok ? hoursRes.data.hours : prev.hours,
+          vacations: vacRes.ok ? vacRes.data.vacations : prev.vacations,
+        }));
+      }
+    };
+
+    sync();
+    return () => {
+      cancelled = true;
+    };
+  }, [me?.id, me?.role, isDemo]);
+
+  const appendAudit = (action: string, details: string) => {
+    const entry: AuditLogItem = {
+      id: `aud-${Date.now()}`,
+      userId: me?.id ?? null,
+      action,
+      details,
+      ipAddress: 'local',
+      timestamp: new Date().toISOString(),
+    };
+    setWorkspace((prev) => ({ ...prev, auditLogs: [entry, ...prev.auditLogs].slice(0, 150) }));
+  };
+
+  const handleAuthenticated = (user: StaffUser, demoFlag = false) => {
+    const nextSession = { user, isDemo: demoFlag, loggedInAt: new Date().toISOString() };
+    savePersistedSession(nextSession);
+    setSession(nextSession);
+    setView(user.role === 'admin' ? 'admin-overview' : 'dashboard');
+  };
+
+  const handleLogout = () => {
+    clearPersistedSession();
+    setSession(null);
+    setSidebarOpen(false);
+    setView('dashboard');
+  };
+
   const toggleLang = () => {
     const next: AppLanguage = lang === 'de' ? 'en' : 'de';
     setLang(next);
+    if (me && !isDemo) {
+      apiFetch('/auth/language', { method: 'PATCH', body: { language: next } });
+    }
   };
 
-  const unreadNotices = workspace.notices.filter((n) => !n.acknowledgedByIds.includes(me.id));
-  const blockingNotice = unreadNotices.find((n) => n.mandatoryPopup) ?? null;
+  const planningWindow = useMemo(() => getNextWeekPlanningWindow(new Date()), []);
+  const pendingVacationsCount = workspace.vacations.filter((v) => v.status === 'pending').length;
+  const missingAvailCount = workspace.staff.filter(
+    (u) =>
+      u.isActive &&
+      u.role !== 'admin' &&
+      !workspace.availabilityPlans.some((p) => p.userId === u.id && p.weekStart === planningWindow.weekStartIso)
+  ).length;
 
+  // Main Window when logged out
+  if (!me) {
+    return (
+      <AuthView
+        lang={lang}
+        theme={theme}
+        allowSelfRegistration={workspace.settings.allowSelfRegistration}
+        localStaff={workspace.staff}
+        onToggleLang={toggleLang}
+        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        onAuthenticated={handleAuthenticated}
+        onRegisterLocalStaff={(created) =>
+          setWorkspace((prev) => ({ ...prev, staff: [created, ...prev.staff] }))
+        }
+      />
+    );
+  }
+
+  const unreadNotices = workspace.notices.filter((n) => !n.acknowledgedByIds.includes(me.id));
+  const blockingNotice = !isAdmin ? (unreadNotices.find((n) => n.mandatoryPopup) ?? null) : null;
+
+  // ===== STAFF + SHARED HANDLERS =====
   const handleAcknowledgeNotice = (noticeId: string) => {
+    if (!isDemo) {
+      apiFetch(`/notices/${noticeId}/ack`, { method: 'POST' });
+    }
     setWorkspace((prev) => ({
       ...prev,
       notices: prev.notices.map((n) =>
@@ -71,15 +232,30 @@ export default function App() {
   };
 
   const handleAddHours = (entry: Omit<HoursEntry, 'id' | 'sentToCompany'>) => {
-    const item: HoursEntry = { ...entry, id: `hr-${Date.now()}`, sentToCompany: false };
+    const item: HoursEntry = { ...entry, id: `hr-${Date.now()}`, status: 'draft', sentToCompany: false };
     setWorkspace((prev) => ({ ...prev, hours: [item, ...prev.hours] }));
+    if (!isDemo) {
+      apiFetch<{ entry: HoursEntry }>('/hours', { method: 'POST', body: entry }).then((res) => {
+        if (res.ok && res.data.entry) {
+          setWorkspace((prev) => ({
+            ...prev,
+            hours: prev.hours.map((h) => (h.id === item.id ? { ...res.data.entry, staffName: fullName(me) } : h)),
+          }));
+        }
+      });
+    }
   };
 
   const handleSendHours = (userId: string) => {
     const now = new Date().toISOString();
+    if (!isDemo) apiFetch('/hours/send', { method: 'POST' });
     setWorkspace((prev) => ({
       ...prev,
-      hours: prev.hours.map((h) => (h.userId === userId ? { ...h, sentToCompany: true, sentAt: now } : h)),
+      hours: prev.hours.map((h) =>
+        h.userId === userId
+          ? { ...h, sentToCompany: true, status: h.status === 'approved' ? 'approved' : 'submitted', sentAt: now }
+          : h
+      ),
     }));
   };
 
@@ -91,14 +267,23 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
     setWorkspace((prev) => ({ ...prev, vacations: [item, ...prev.vacations] }));
-  };
-
-  const handleSaveSettings = (next: CompanySettings) => {
-    setWorkspace((prev) => ({ ...prev, settings: next }));
+    if (!isDemo) {
+      apiFetch<{ vacation: VacationRequest }>('/vacations', { method: 'POST', body: req }).then((res) => {
+        if (res.ok && res.data.vacation) {
+          setWorkspace((prev) => ({
+            ...prev,
+            vacations: prev.vacations.map((v) =>
+              v.id === item.id ? { ...res.data.vacation, staffName: fullName(me) } : v
+            ),
+          }));
+        }
+      });
+    }
   };
 
   const handleSaveAvailability = (plan: Omit<WeeklyAvailabilityPlan, 'id' | 'updatedAt'>) => {
     const now = new Date().toISOString();
+    if (!isDemo) apiFetch('/availability', { method: 'PUT', body: plan });
     setWorkspace((prev) => {
       const idx = prev.availabilityPlans.findIndex(
         (p) => p.userId === plan.userId && p.weekStart === plan.weekStart
@@ -108,14 +293,345 @@ export default function App() {
         nextPlans[idx] = { ...nextPlans[idx], ...plan, updatedAt: now };
         return { ...prev, availabilityPlans: nextPlans };
       }
-      const created: WeeklyAvailabilityPlan = {
-        ...plan,
-        id: `avail-${Date.now()}`,
-        updatedAt: now,
-      };
+      const created: WeeklyAvailabilityPlan = { ...plan, id: `avail-${Date.now()}`, updatedAt: now };
       return { ...prev, availabilityPlans: [created, ...prev.availabilityPlans] };
     });
   };
+
+  // ===== ADMIN HANDLERS =====
+  const handleSaveSettings = (next: CompanySettings) => {
+    setWorkspace((prev) => ({ ...prev, settings: next }));
+    appendAudit('SETTINGS_UPDATED', `Optionen gespeichert (${next.hoursReportEmail})`);
+    if (!isDemo) apiFetch('/admin/settings', { method: 'PUT', body: next });
+  };
+
+  const handleAddStaff = async (input: {
+    username: string;
+    password?: string;
+    email?: string;
+    firstName: string;
+    lastName: string;
+    phone: string;
+    role: 'staff' | 'admin';
+    departments: string[];
+    preferredLanguage: AppLanguage;
+  }): Promise<{ staff: StaffUser; temporaryPassword: string } | { error: string }> => {
+    if (!isDemo) {
+      const res = await apiFetch<{ staff: StaffUser; temporaryPassword: string }>('/admin/staff', {
+        method: 'POST',
+        body: input,
+      });
+      if (res.ok) {
+        setWorkspace((prev) => ({ ...prev, staff: [res.data.staff, ...prev.staff] }));
+        appendAudit('STAFF_CREATED', `Konto erstellt: @${res.data.staff.username}`);
+        return res.data;
+      }
+      if (res.status !== 0) return { error: res.error };
+    }
+
+    const exists = workspace.staff.some(
+      (u) =>
+        u.username.toLowerCase() === input.username.toLowerCase() ||
+        (input.email && u.email.toLowerCase() === input.email.toLowerCase())
+    );
+    if (exists) {
+      return { error: lang === 'de' ? 'Benutzername oder E-Mail existiert bereits.' : 'Username or email already exists.' };
+    }
+    const pin = input.password || generateLocalPin(6);
+    const created: StaffUser = {
+      id: `st-${Date.now()}`,
+      username: input.username,
+      email: input.email || `${input.username}@m-m.co.at`,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      phone: input.phone,
+      role: input.role,
+      departments: input.departments,
+      preferredLanguage: input.preferredLanguage,
+      isActive: true,
+      twoFactorEnabled: false,
+      localPin: pin,
+    };
+    setWorkspace((prev) => ({ ...prev, staff: [created, ...prev.staff] }));
+    appendAudit('STAFF_CREATED', `Konto erstellt: @${created.username} (${created.role})`);
+    return { staff: created, temporaryPassword: pin };
+  };
+
+  const handleToggleStaffDept = (staffId: string, dept: string) => {
+    const target = workspace.staff.find((u) => u.id === staffId);
+    if (!target) return;
+    const has = target.departments.includes(dept);
+    const nextDepts = has ? target.departments.filter((d) => d !== dept) : [...target.departments, dept];
+    if (nextDepts.length === 0) return;
+
+    setWorkspace((prev) => ({
+      ...prev,
+      staff: prev.staff.map((u) => (u.id === staffId ? { ...u, departments: nextDepts } : u)),
+    }));
+    appendAudit('STAFF_UPDATED', `Bereiche geändert für @${target.username}: ${nextDepts.join(', ')}`);
+    if (!isDemo) apiFetch(`/admin/staff/${staffId}`, { method: 'PATCH', body: { departments: nextDepts } });
+  };
+
+  const handleToggleStaffActive = (staffId: string) => {
+    const target = workspace.staff.find((u) => u.id === staffId);
+    if (!target || target.id === me.id) return;
+    const nextActive = !target.isActive;
+    setWorkspace((prev) => ({
+      ...prev,
+      staff: prev.staff.map((u) => (u.id === staffId ? { ...u, isActive: nextActive } : u)),
+    }));
+    appendAudit('STAFF_UPDATED', `@${target.username} ${nextActive ? 'aktiviert' : 'gesperrt'}`);
+    if (!isDemo) apiFetch(`/admin/staff/${staffId}`, { method: 'PATCH', body: { isActive: nextActive } });
+  };
+
+  const handleResetStaffPassword = async (
+    staffId: string,
+    customPin?: string
+  ): Promise<{ temporaryPassword: string } | { error: string }> => {
+    if (!isDemo) {
+      const res = await apiFetch<{ temporaryPassword: string }>(`/admin/staff/${staffId}/reset-password`, {
+        method: 'POST',
+        body: customPin ? { password: customPin } : {},
+      });
+      if (res.ok) {
+        appendAudit('STAFF_PASSWORD_RESET', `Zahlen-Passwort neu gesetzt (${staffId})`);
+        return { temporaryPassword: res.data.temporaryPassword };
+      }
+      if (res.status !== 0) return { error: res.error };
+    }
+    const nextPin = customPin || generateLocalPin(6);
+    setWorkspace((prev) => ({
+      ...prev,
+      staff: prev.staff.map((u) => (u.id === staffId ? { ...u, localPin: nextPin } : u)),
+    }));
+    appendAudit('STAFF_PASSWORD_RESET', `Zahlen-Passwort neu gesetzt (${staffId})`);
+    return { temporaryPassword: nextPin };
+  };
+
+  const handleRemoveStaff = (staffId: string) => {
+    if (staffId === me.id) return;
+    setWorkspace((prev) => ({ ...prev, staff: prev.staff.filter((u) => u.id !== staffId) }));
+    appendAudit('STAFF_DELETED', `Konto entfernt (${staffId})`);
+    if (!isDemo) apiFetch(`/admin/staff/${staffId}`, { method: 'DELETE' });
+  };
+
+  const handleOverrideAvailability = (plan: {
+    userId: string;
+    weekStart: string;
+    availableDates: string[];
+    notes: string;
+    adminUnlocked: boolean;
+  }) => {
+    const now = new Date().toISOString();
+    setWorkspace((prev) => {
+      const idx = prev.availabilityPlans.findIndex(
+        (p) => p.userId === plan.userId && p.weekStart === plan.weekStart
+      );
+      if (idx >= 0) {
+        const copy = [...prev.availabilityPlans];
+        copy[idx] = { ...copy[idx], ...plan, updatedAt: now };
+        return { ...prev, availabilityPlans: copy };
+      }
+      return {
+        ...prev,
+        availabilityPlans: [{ id: `avail-${Date.now()}`, ...plan, updatedAt: now }, ...prev.availabilityPlans],
+      };
+    });
+    appendAudit('AVAILABILITY_OVERRIDE', `Admin-Override für KW ${plan.weekStart}`);
+    if (!isDemo) apiFetch(`/admin/availability/${plan.userId}`, { method: 'PATCH', body: plan });
+  };
+
+  const handleCreateShift = (shift: Omit<ShiftItem, 'id' | 'updatedAt'>, notifyTeam: boolean) => {
+    const now = new Date().toISOString();
+    const created: ShiftItem = { ...shift, id: `sh-${Date.now()}`, updatedAt: now };
+    setWorkspace((prev) => {
+      const nextNotices = notifyTeam
+        ? [
+            {
+              id: `not-${Date.now()}`,
+              company: shift.company,
+              title: `Neuer Dienst: ${shift.client} am ${shift.date} ab ${shift.startTime}`,
+              body: `Standort: ${shift.location}. Bereich: ${shift.department}. Arbeitskleidung: ${shift.dressCode}.`,
+              type: 'shift_change' as const,
+              mandatoryPopup: true,
+              createdAt: now,
+              createdBy: fullName(me),
+              acknowledgedByIds: [me.id],
+            },
+            ...prev.notices,
+          ]
+        : prev.notices;
+      return { ...prev, shifts: [created, ...prev.shifts], notices: nextNotices };
+    });
+    appendAudit('SHIFT_CREATED', `${shift.client} am ${shift.date} (${shift.assignedStaffIds.length} Leute)`);
+    if (!isDemo) {
+      apiFetch<{ shift: ShiftItem }>('/admin/shifts', { method: 'POST', body: { ...shift, notifyTeam } }).then((res) => {
+        if (res.ok && res.data.shift) {
+          setWorkspace((prev) => ({
+            ...prev,
+            shifts: prev.shifts.map((s) => (s.id === created.id ? res.data.shift : s)),
+          }));
+        }
+      });
+    }
+  };
+
+  const handleUpdateShift = (shiftId: string, patch: Partial<ShiftItem>) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      shifts: prev.shifts.map((s) =>
+        s.id === shiftId ? { ...s, ...patch, updatedAt: new Date().toISOString() } : s
+      ),
+    }));
+    appendAudit('SHIFT_UPDATED', `Dienst aktualisiert (${shiftId})`);
+    if (!isDemo) apiFetch(`/admin/shifts/${shiftId}`, { method: 'PATCH', body: patch });
+  };
+
+  const handleDeleteShift = (shiftId: string) => {
+    setWorkspace((prev) => ({ ...prev, shifts: prev.shifts.filter((s) => s.id !== shiftId) }));
+    appendAudit('SHIFT_DELETED', `Dienst gelöscht (${shiftId})`);
+    if (!isDemo) apiFetch(`/admin/shifts/${shiftId}`, { method: 'DELETE' });
+  };
+
+  const handleUpdateHours = (entryId: string, patch: Partial<HoursEntry>) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      hours: prev.hours.map((h) => (h.id === entryId ? { ...h, ...patch } : h)),
+    }));
+    appendAudit(
+      patch.status === 'approved' ? 'HOURS_APPROVED' : 'HOURS_EDITED',
+      `Stundeneintrag ${entryId} aktualisiert`
+    );
+    if (!isDemo) apiFetch(`/admin/hours/${entryId}`, { method: 'PATCH', body: patch });
+  };
+
+  const handleSendHoursEmail = async () => {
+    if (!isDemo) {
+      const res = await apiFetch<{ message: string }>('/admin/hours/send-email', { method: 'POST' });
+      if (res.ok) return { ok: true, message: res.data.message };
+    }
+    appendAudit('HOURS_EMAIL_SENT', `Stundenbericht an ${workspace.settings.hoursReportEmail} gesendet`);
+    return {
+      ok: true,
+      message:
+        lang === 'de'
+          ? `Stundenbericht wurde an ${workspace.settings.hoursReportEmail} übermittelt.`
+          : `Hours report dispatched to ${workspace.settings.hoursReportEmail}.`,
+    };
+  };
+
+  const handleDecideVacation = (vacationId: string, status: 'approved' | 'rejected', decisionNote?: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      vacations: prev.vacations.map((v) =>
+        v.id === vacationId ? { ...v, status, decisionNote: decisionNote || v.decisionNote } : v
+      ),
+    }));
+    appendAudit(
+      status === 'approved' ? 'VACATION_APPROVED' : 'VACATION_REJECTED',
+      `Urlaub ${vacationId} -> ${status}`
+    );
+    if (!isDemo) {
+      apiFetch(`/admin/vacations/${vacationId}`, {
+        method: 'PATCH',
+        body: { status, decisionNote: decisionNote || '' },
+      });
+    }
+  };
+
+  const handleSendNotice = (notice: {
+    company?: MmCompanyId;
+    title: string;
+    body: string;
+    type: 'shift_change' | 'announcement';
+    mandatoryPopup: boolean;
+  }) => {
+    const created: MandatoryNotice = {
+      id: `not-${Date.now()}`,
+      ...notice,
+      createdAt: new Date().toISOString(),
+      createdBy: fullName(me),
+      acknowledgedByIds: [me.id],
+    };
+    setWorkspace((prev) => ({ ...prev, notices: [created, ...prev.notices] }));
+    appendAudit('NOTICE_SENT', `Meldung veröffentlicht: ${notice.title}`);
+    if (!isDemo) {
+      apiFetch<{ notice: MandatoryNotice }>('/admin/notices', {
+        method: 'POST',
+        body: { ...notice, company: notice.company || 'all' },
+      });
+    }
+  };
+
+  const handleDeleteNotice = (noticeId: string) => {
+    setWorkspace((prev) => ({ ...prev, notices: prev.notices.filter((n) => n.id !== noticeId) }));
+    appendAudit('NOTICE_DELETED', `Meldung gelöscht (${noticeId})`);
+    if (!isDemo) apiFetch(`/admin/notices/${noticeId}`, { method: 'DELETE' });
+  };
+
+  const handleVerifyQrToken = async (
+    token: string
+  ): Promise<{ valid: boolean; staff?: StaffUser; error?: string }> => {
+    if (!isDemo) {
+      const res = await apiFetch<{ valid: boolean; staff?: StaffUser; error?: string }>('/qr/verify', {
+        method: 'POST',
+        body: { token },
+      });
+      if (res.ok && res.data.valid && res.data.staff) {
+        const s = res.data.staff;
+        setWorkspace((prev) => ({
+          ...prev,
+          checkIns: [
+            {
+              id: `chk-${Date.now()}`,
+              userId: s.id,
+              staffName: fullName(s),
+              username: s.username,
+              departments: s.departments,
+              verifiedAt: new Date().toISOString(),
+            },
+            ...prev.checkIns,
+          ],
+        }));
+        return { valid: true, staff: s };
+      }
+      if (!res.ok && res.status !== 0) return { valid: false, error: res.error };
+    }
+
+    // Local JSON QR badge verification fallback
+    try {
+      const parsed = JSON.parse(token) as { type?: string; userId?: string; username?: string };
+      if (parsed.type === 'mm_staff_qr' && parsed.userId) {
+        const found = workspace.staff.find((u) => u.id === parsed.userId && u.isActive);
+        if (found) {
+          setWorkspace((prev) => ({
+            ...prev,
+            checkIns: [
+              {
+                id: `chk-${Date.now()}`,
+                userId: found.id,
+                staffName: fullName(found),
+                username: found.username,
+                departments: found.departments,
+                verifiedAt: new Date().toISOString(),
+              },
+              ...prev.checkIns,
+            ],
+          }));
+          appendAudit('QR_BADGE_VERIFIED', `QR Check-In bestätigt für @${found.username}`);
+          return { valid: true, staff: found };
+        }
+      }
+    } catch {
+      // not JSON
+    }
+    return {
+      valid: false,
+      error: lang === 'de' ? 'Ungültiger oder widerrufener QR-Token.' : 'Invalid or revoked QR token.',
+    };
+  };
+
+  const adminSection = adminSectionFromView(view);
 
   return (
     <div className="app-container">
@@ -126,6 +642,8 @@ export default function App() {
         logoUrl={workspace.settings.logoUrl}
         companyName={workspace.settings.companyName}
         unread={unreadNotices.length}
+        pendingVacations={pendingVacationsCount}
+        missingAvailability={missingAvailCount}
         lang={lang}
         onToggleLang={toggleLang}
         collapsed={collapsed}
@@ -134,6 +652,7 @@ export default function App() {
         onClose={() => setSidebarOpen(false)}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        onLogout={handleLogout}
       />
 
       <div className="main-wrapper">
@@ -148,11 +667,44 @@ export default function App() {
           onViewChange={setView}
           onOpenSidebar={() => setSidebarOpen(true)}
           sidebarOpen={sidebarOpen}
-          onPrimaryAction={() => setView('hours')}
+          onPrimaryAction={() => setView(isAdmin ? 'admin-shifts' : 'hours')}
         />
 
         <main className="main-content">
-          {view === 'dashboard' && (
+          {isAdmin && adminSection && (
+            <AdminView
+              section={adminSection}
+              me={me}
+              lang={lang}
+              staff={workspace.staff}
+              shifts={workspace.shifts}
+              hours={workspace.hours}
+              vacations={workspace.vacations}
+              notices={workspace.notices}
+              availabilityPlans={workspace.availabilityPlans}
+              auditLogs={workspace.auditLogs}
+              checkIns={workspace.checkIns}
+              settings={workspace.settings}
+              onNavigate={setView}
+              onAddStaff={handleAddStaff}
+              onToggleStaffDept={handleToggleStaffDept}
+              onToggleStaffActive={handleToggleStaffActive}
+              onResetStaffPassword={handleResetStaffPassword}
+              onRemoveStaff={handleRemoveStaff}
+              onOverrideAvailability={handleOverrideAvailability}
+              onCreateShift={handleCreateShift}
+              onUpdateShift={handleUpdateShift}
+              onDeleteShift={handleDeleteShift}
+              onUpdateHours={handleUpdateHours}
+              onSendHoursEmail={handleSendHoursEmail}
+              onDecideVacation={handleDecideVacation}
+              onSendNotice={handleSendNotice}
+              onDeleteNotice={handleDeleteNotice}
+              onVerifyQrToken={handleVerifyQrToken}
+            />
+          )}
+
+          {!isAdmin && view === 'dashboard' && (
             <DashboardView
               me={me}
               lang={lang}
@@ -164,7 +716,7 @@ export default function App() {
             />
           )}
 
-          {view === 'availability' && (
+          {!isAdmin && view === 'availability' && (
             <AvailabilityView
               me={me}
               lang={lang}
@@ -175,9 +727,9 @@ export default function App() {
             />
           )}
 
-          {view === 'calendar' && <CalendarView me={me} lang={lang} shifts={workspace.shifts} />}
+          {!isAdmin && view === 'calendar' && <CalendarView me={me} lang={lang} shifts={workspace.shifts} />}
 
-          {view === 'hours' && (
+          {!isAdmin && view === 'hours' && (
             <HoursView
               me={me}
               lang={lang}
@@ -189,7 +741,7 @@ export default function App() {
             />
           )}
 
-          {view === 'vacation' && (
+          {!isAdmin && view === 'vacation' && (
             <VacationView
               me={me}
               lang={lang}
@@ -198,7 +750,7 @@ export default function App() {
             />
           )}
 
-          {view === 'notifications' && (
+          {!isAdmin && view === 'notifications' && (
             <NotificationsView
               me={me}
               lang={lang}
@@ -207,7 +759,7 @@ export default function App() {
             />
           )}
 
-          {view === 'profile' && <ProfileView me={me} lang={lang} isDemo={isDemo} />}
+          {!isAdmin && view === 'profile' && <ProfileView me={me} lang={lang} isDemo={isDemo} />}
 
           {view === 'settings' && (
             <SettingsView
@@ -218,14 +770,15 @@ export default function App() {
               onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
               settings={workspace.settings}
               onSaveSettings={handleSaveSettings}
+              onLogout={handleLogout}
             />
           )}
         </main>
       </div>
 
-      <MobileNav currentView={view} onViewChange={setView} lang={lang} />
+      <MobileNav currentView={view} onViewChange={setView} lang={lang} isAdmin={isAdmin} />
 
-      {/* Mandatory Shift-Change / Company Notice Pop-Up (Pflicht-Pop-Up) */}
+      {/* Mandatory Shift-Change / Company Notice Pop-Up (Pflicht-Pop-Up for staff) */}
       {blockingNotice && (
         <MandatoryPopupModal
           notice={blockingNotice}

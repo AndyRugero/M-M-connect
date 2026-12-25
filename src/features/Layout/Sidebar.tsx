@@ -13,6 +13,8 @@ interface SidebarProps {
   logoUrl: string;
   companyName: string;
   unread: number;
+  pendingVacations?: number;
+  missingAvailability?: number;
   lang: AppLanguage;
   onToggleLang: () => void;
   collapsed: boolean;
@@ -39,6 +41,8 @@ export default function Sidebar({
   logoUrl,
   companyName,
   unread,
+  pendingVacations = 0,
+  missingAvailability = 0,
   lang,
   onToggleLang,
   collapsed,
@@ -50,7 +54,7 @@ export default function Sidebar({
   onLogout,
 }: SidebarProps) {
   const isAdmin = me.role === 'admin';
-  const groups = navGroupsFor({ isAdmin, unread, lang });
+  const groups = navGroupsFor({ isAdmin, unread, pendingVacations, missingAvailability, lang });
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const profileBtnRef = useRef<HTMLButtonElement>(null);

@@ -1,0 +1,123 @@
+/* Admin Console UI styles (aligned with M&M Design-Handbuch tokens) */
+.mm-admin-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.mm-admin-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: var(--space-6);
+}
+
+.mm-admin-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--space-4);
+}
+
+.mm-admin-quick-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--space-5);
+  border-radius: var(--radius-tile);
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-strong);
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: border-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-snap);
+}
+
+.mm-admin-quick-card:hover {
+  border-color: var(--text-strong);
+  transform: translateY(-1px);
+}
+
+.mm-admin-quick-card strong {
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.mm-admin-quick-card span {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.mm-avail-matrix-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.mm-avail-matrix-badge--ok {
+  background: #166534;
+  color: #ffffff;
+}
+
+.mm-avail-matrix-badge--no {
+  background: var(--surface);
+  color: var(--text-faint);
+}
+
+.mm-avail-matrix-badge--vac {
+  background: var(--warning-50);
+  color: var(--warning-700);
+  border: 1px solid var(--warning-200);
+}
+
+.mm-shift-staff-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1.5px solid var(--border);
+  background: var(--canvas);
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease;
+}
+
+.mm-shift-staff-card.is-selected {
+  border-color: #166534;
+  background: var(--success-50);
+}
+
+.mm-shift-staff-card.has-conflict {
+  border-color: var(--danger-200);
+  background: var(--danger-50);
+}
+
+.mm-modal-scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  z-index: var(--z-modal);
+}
+
+.mm-modal-box {
+  width: 100%;
+  max-width: 440px;
+  background: var(--canvas);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+}

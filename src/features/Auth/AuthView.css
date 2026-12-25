@@ -1,6 +1,6 @@
 /*
- * M&M Connect AuthView — Bright, clean, angular login & registration screen
- * White card on #F4F4F2 light-gray surface, official M&M Connect SVG logo, zero gradients.
+ * M&M Connect Main Window & Auth Portal
+ * Two prominent BLACK buttons with ALL WHITE FONT for Mitarbeiter & Administration
  */
 .mm-auth-shell {
   min-height: 100vh;
@@ -13,10 +13,12 @@
 
 .mm-auth-card {
   width: 100%;
-  max-width: 480px;
+  max-width: 500px;
   overflow: hidden;
   border-radius: var(--radius-card);
   background: var(--canvas);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
 }
 
 .mm-auth-hero {
@@ -62,6 +64,128 @@
   gap: var(--space-5);
 }
 
+/* Main Window: BLACK buttons with ALL WHITE FONT */
+.mm-portal-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.mm-portal-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 20px 22px;
+  border-radius: var(--radius-tile);
+  border: 1.5px solid #000000;
+  background: #000000;
+  color: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: transform var(--dur-fast) var(--ease-snap), background var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+.mm-portal-btn:hover {
+  background: #181a1f;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+}
+
+.mm-portal-btn:active {
+  transform: translateY(0);
+}
+
+.mm-portal-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.mm-portal-btn-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.mm-portal-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mm-portal-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mm-portal-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.mm-portal-desc {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #ffffff;
+  opacity: 0.9;
+}
+
+.mm-portal-arrow {
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.mm-auth-portal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background: #000000;
+  color: #ffffff;
+}
+
+.mm-auth-portal-bar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.mm-auth-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mm-auth-back-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
 .mm-auth-form {
   display: flex;
   flex-direction: column;
@@ -83,6 +207,51 @@
   color: var(--text-strong);
 }
 
+.mm-pin-input {
+  letter-spacing: 0.18em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-auth-submit-black {
+  width: 100%;
+  height: var(--control-lg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--radius-control);
+  border: 1px solid #000000;
+  background: #000000;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background var(--dur-fast) ease;
+}
+
+.mm-auth-submit-black:hover:not(:disabled) {
+  background: #1d2026;
+}
+
+.mm-auth-submit-black:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.mm-stay-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
 .mm-auth-divider {
   display: flex;
   align-items: center;
@@ -102,12 +271,6 @@
   background: var(--border);
 }
 
-.mm-demo-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-}
-
 @media (max-width: 480px) {
   .mm-auth-hero {
     padding: var(--space-6) var(--space-5) var(--space-5);
@@ -117,7 +280,7 @@
     padding: var(--space-5);
   }
 
-  .mm-demo-grid {
-    grid-template-columns: 1fr;
+  .mm-portal-btn {
+    padding: 16px 16px;
   }
 }

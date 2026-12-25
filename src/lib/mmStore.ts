@@ -1,16 +1,18 @@
 import { DEFAULT_DEPARTMENTS, DEFAULT_DRESS_CODES } from '@mm/shared';
 import type {
+  AuditLogItem,
   CompanySettings,
   HoursEntry,
   MandatoryNotice,
+  QrCheckInRecord,
   ShiftItem,
   StaffUser,
   VacationRequest,
   WeeklyAvailabilityPlan,
 } from '../types/mmTypes';
 
-const STORE_KEY = 'mm_connect_workspace_v5';
-const LEGACY_STORE_KEY = 'mm_connect_workspace_v4';
+const STORE_KEY = 'mm_connect_workspace_v6';
+const LEGACY_STORE_KEY = 'mm_connect_workspace_v5';
 
 export interface WorkspaceState {
   staff: StaffUser[];
@@ -19,13 +21,15 @@ export interface WorkspaceState {
   vacations: VacationRequest[];
   notices: MandatoryNotice[];
   availabilityPlans: WeeklyAvailabilityPlan[];
+  auditLogs: AuditLogItem[];
+  checkIns: QrCheckInRecord[];
   settings: CompanySettings;
 }
 
 export const DEMO_ADMIN: StaffUser = {
   id: '11111111-1111-4111-8111-111111111111',
   email: 'andruge70@gmail.com',
-  username: 'andy.admin',
+  username: 'andy',
   firstName: 'Andy',
   lastName: 'Rugero',
   phone: '+43 676 9781869',
@@ -34,20 +38,22 @@ export const DEMO_ADMIN: StaffUser = {
   preferredLanguage: 'de',
   isActive: true,
   twoFactorEnabled: false,
+  localPin: '123456',
 };
 
 export const DEMO_STAFF: StaffUser = {
   id: '22222222-2222-4222-8222-222222222222',
-  email: 'andy.rugero26@m-m.co.at',
-  username: 'andy.rugero',
-  firstName: 'Andy',
-  lastName: 'Rugero',
+  email: 'anna.service@m-m.co.at',
+  username: 'anna',
+  firstName: 'Anna',
+  lastName: 'Huber',
   phone: '+43 660 4829130',
   role: 'staff',
   departments: ['Service', 'Hostess'],
   preferredLanguage: 'de',
   isActive: true,
   twoFactorEnabled: false,
+  localPin: '123456',
 };
 
 const INITIAL_STATE: WorkspaceState = {
@@ -57,7 +63,7 @@ const INITIAL_STATE: WorkspaceState = {
     {
       id: '33333333-3333-4333-8333-333333333333',
       email: 'lukas.koch@m-m.co.at',
-      username: 'lukas.berger',
+      username: 'lukas',
       firstName: 'Lukas',
       lastName: 'Berger',
       phone: '+43 660 7654321',
@@ -66,11 +72,12 @@ const INITIAL_STATE: WorkspaceState = {
       preferredLanguage: 'en',
       isActive: true,
       twoFactorEnabled: true,
+      localPin: '123456',
     },
     {
       id: '44444444-4444-4444-8444-444444444444',
       email: 'elena.hostess@m-m.co.at',
-      username: 'elena.novak',
+      username: 'elena',
       firstName: 'Elena',
       lastName: 'Novak',
       phone: '+43 664 9812233',
@@ -79,11 +86,12 @@ const INITIAL_STATE: WorkspaceState = {
       preferredLanguage: 'de',
       isActive: true,
       twoFactorEnabled: false,
+      localPin: '123456',
     },
     {
       id: '55555555-5555-4555-8555-555555555555',
       email: 'marko.logistik@m-m.co.at',
-      username: 'marko.kovac',
+      username: 'marko',
       firstName: 'Marko',
       lastName: 'Kovac',
       phone: '+43 676 4451120',
@@ -92,6 +100,7 @@ const INITIAL_STATE: WorkspaceState = {
       preferredLanguage: 'de',
       isActive: true,
       twoFactorEnabled: false,
+      localPin: '123456',
     },
   ],
   shifts: [
@@ -124,7 +133,7 @@ const INITIAL_STATE: WorkspaceState = {
       mapsUrl: 'https://maps.google.com/?q=Dampfm%C3%BChlgasse+5,+1110+Wien',
       contactPerson: '',
       contactPhone: '',
-      dressCode: 'Kochjacke weiß, Kochhose, Sicherheitsschuhe, Schürze (Küchengewand)',
+      dressCode: 'Kochjacke weiß, Sicherheitsschuhe, Schürze',
       department: 'Küchenhilfe',
       assignedStaffIds: [DEMO_ADMIN.id, DEMO_STAFF.id, '33333333-3333-4333-8333-333333333333'],
       notes: 'Abteilung Bäckerei',
@@ -153,6 +162,7 @@ const INITIAL_STATE: WorkspaceState = {
     {
       id: 'hr-1',
       company: 'catering',
+      companyName: 'M&M Catering GmbH',
       userId: DEMO_ADMIN.id,
       staffName: 'Andy Rugero',
       department: 'Service',
@@ -162,15 +172,17 @@ const INITIAL_STATE: WorkspaceState = {
       endTime: '23:30',
       location: 'Marktstraße 5, 2331 Vösendorf',
       notes: 'DON Catering Event',
+      status: 'approved',
       sentToCompany: true,
       sentAt: '2026-12-15T09:10:00Z',
+      approvedAt: '2026-12-15T12:00:00Z',
     },
     {
       id: 'hr-2',
       company: 'foodworks',
       companyName: 'M&M Foodworks',
       userId: DEMO_STAFF.id,
-      staffName: 'Andy Rugero',
+      staffName: 'Anna Huber',
       department: 'Service',
       date: '2026-12-18',
       startTime: '11:00',
@@ -178,11 +190,14 @@ const INITIAL_STATE: WorkspaceState = {
       endTime: '19:30',
       location: 'Marktstraße 5, 2331 Vösendorf',
       notes: 'Mittagsservice & Event-Vorbereitung',
-      sentToCompany: false,
+      status: 'submitted',
+      sentToCompany: true,
+      sentAt: '2026-12-19T08:30:00Z',
     },
     {
       id: 'hr-3',
       company: 'catering',
+      companyName: 'M&M Catering GmbH',
       userId: '33333333-3333-4333-8333-333333333333',
       staffName: 'Lukas Berger',
       department: 'Koch',
@@ -192,6 +207,7 @@ const INITIAL_STATE: WorkspaceState = {
       endTime: '17:15',
       location: 'M&M Zentralküche, Vösendorf / Wien',
       notes: 'Mise en place & Warmküche',
+      status: 'submitted',
       sentToCompany: true,
       sentAt: '2026-12-20T08:00:00Z',
     },
@@ -200,9 +216,9 @@ const INITIAL_STATE: WorkspaceState = {
     {
       id: 'vac-1',
       userId: DEMO_STAFF.id,
-      staffName: 'Andy Rugero',
-      startDate: '2027-01-12',
-      endDate: '2027-01-16',
+      staffName: 'Anna Huber',
+      startDate: '2027-01-08',
+      endDate: '2027-01-12',
       days: 5,
       reason: 'Winterurlaub im Jänner',
       status: 'pending',
@@ -217,6 +233,7 @@ const INITIAL_STATE: WorkspaceState = {
       days: 4,
       reason: 'Zeitausgleich nach Jänner-Events',
       status: 'approved',
+      decisionNote: 'Genehmigt, schönen Ausgleich!',
       createdAt: '2026-12-18T14:00:00Z',
     },
   ],
@@ -230,7 +247,7 @@ const INITIAL_STATE: WorkspaceState = {
       mandatoryPopup: true,
       createdAt: '2026-12-23T18:15:00Z',
       createdBy: 'Maximilian A.',
-      acknowledgedByIds: ['33333333-3333-4333-8333-333333333333'],
+      acknowledgedByIds: ['33333333-3333-4333-8333-333333333333', DEMO_ADMIN.id],
     },
     {
       id: 'not-2',
@@ -244,7 +261,43 @@ const INITIAL_STATE: WorkspaceState = {
       acknowledgedByIds: [DEMO_ADMIN.id, DEMO_STAFF.id],
     },
   ],
-  availabilityPlans: [],
+  availabilityPlans: [
+    {
+      id: 'avail-seed-1',
+      userId: DEMO_STAFF.id,
+      weekStart: '2026-12-28',
+      availableDates: ['2026-12-28', '2026-12-29', '2026-12-31', '2027-01-02', '2027-01-03'],
+      notes: 'Montag erst ab 15:00 Uhr verfügbar',
+      updatedAt: '2026-12-24T10:20:00Z',
+    },
+    {
+      id: 'avail-seed-2',
+      userId: '33333333-3333-4333-8333-333333333333',
+      weekStart: '2026-12-28',
+      availableDates: ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'],
+      notes: 'Frühschicht bevorzugt (06:00)',
+      updatedAt: '2026-12-24T11:05:00Z',
+    },
+  ],
+  auditLogs: [
+    {
+      id: 'aud-1',
+      userId: DEMO_ADMIN.id,
+      action: 'SETTINGS_UPDATED',
+      details: 'Firmen-Optionen gespeichert (stunden@m-m.co.at · Admin-Only aktiv)',
+      ipAddress: '127.0.0.1',
+      timestamp: '2026-12-24T13:40:00Z',
+    },
+    {
+      id: 'aud-2',
+      userId: DEMO_ADMIN.id,
+      action: 'SHIFT_CREATED',
+      details: 'Dienst erstellt: M&M Catering GmbH am 26.12.2026 (3 Mitarbeiter)',
+      ipAddress: '127.0.0.1',
+      timestamp: '2026-12-23T18:00:00Z',
+    },
+  ],
+  checkIns: [],
   settings: {
     companyName: 'M&M Connect',
     hoursReportEmail: 'stunden@m-m.co.at',
@@ -252,6 +305,9 @@ const INITIAL_STATE: WorkspaceState = {
     departments: [...DEFAULT_DEPARTMENTS],
     dressCodeTemplates: [...DEFAULT_DRESS_CODES],
     autoSendMonthlyHours: true,
+    allowSelfRegistration: false,
+    availabilityCutoffDay: 4,
+    availabilityCutoffTime: '14:30',
   },
 };
 
@@ -263,18 +319,25 @@ export function loadWorkspace(): WorkspaceState {
       return {
         ...INITIAL_STATE,
         ...parsed,
-        availabilityPlans: Array.isArray(parsed.availabilityPlans) ? parsed.availabilityPlans : INITIAL_STATE.availabilityPlans,
+        availabilityPlans: Array.isArray(parsed.availabilityPlans)
+          ? parsed.availabilityPlans
+          : INITIAL_STATE.availabilityPlans,
+        auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : INITIAL_STATE.auditLogs,
+        checkIns: Array.isArray(parsed.checkIns) ? parsed.checkIns : INITIAL_STATE.checkIns,
         settings: { ...INITIAL_STATE.settings, ...(parsed.settings || {}) },
       };
     }
 
-    // Preserve user availability plans from previous store version while refreshing default sample shifts
     const legacyRaw = localStorage.getItem(LEGACY_STORE_KEY);
     if (legacyRaw) {
       const legacy = JSON.parse(legacyRaw) as Partial<WorkspaceState>;
-      if (Array.isArray(legacy.availabilityPlans) && legacy.availabilityPlans.length > 0) {
-        return { ...INITIAL_STATE, availabilityPlans: legacy.availabilityPlans };
-      }
+      return {
+        ...INITIAL_STATE,
+        availabilityPlans: Array.isArray(legacy.availabilityPlans) && legacy.availabilityPlans.length > 0
+          ? legacy.availabilityPlans
+          : INITIAL_STATE.availabilityPlans,
+        settings: { ...INITIAL_STATE.settings, ...(legacy.settings || {}) },
+      };
     }
   } catch {
     // ignore corrupted local storage

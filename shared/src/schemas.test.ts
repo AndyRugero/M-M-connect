@@ -7,6 +7,7 @@ import {
   minutesToDecimalHours,
   registerSchema,
   companySettingsSchema,
+  adminCreateStaffSchema,
 } from './index';
 
 describe('@mm/shared schemas & catering time math', () => {
@@ -31,19 +32,25 @@ describe('@mm/shared schemas & catering time math', () => {
     expect(formatShortDate('2027-01-12', 'en')).toContain('Jan');
   });
 
-  it('validates registration payload with Zod', () => {
+  it('validates registration with short username and numeric-only password', () => {
     const ok = registerSchema.safeParse({
-      email: 'staff@mm-catering.at',
-      username: 'anna.service',
-      password: 'password123',
+      username: 'anna',
+      password: '123456',
       firstName: 'Anna',
       lastName: 'Huber',
       departments: ['Service', 'Hostess'],
     });
     expect(ok.success).toBe(true);
 
+    const nonNumeric = registerSchema.safeParse({
+      username: 'anna',
+      password: 'password123',
+      firstName: 'Anna',
+      lastName: 'Huber',
+    });
+    expect(nonNumeric.success).toBe(false);
+
     const bad = registerSchema.safeParse({
-      email: 'not-an-email',
       username: 'a',
       password: '123',
       firstName: '',
@@ -52,7 +59,18 @@ describe('@mm/shared schemas & catering time math', () => {
     expect(bad.success).toBe(false);
   });
 
-  it('validates company settings schema', () => {
+  it('validates admin staff creation with short username and optional numeric PIN', () => {
+    const ok = adminCreateStaffSchema.safeParse({
+      username: 'sophie',
+      password: '482910',
+      firstName: 'Sophie',
+      lastName: 'Gruber',
+      departments: ['Service'],
+    });
+    expect(ok.success).toBe(true);
+  });
+
+  it('validates company settings schema with admin-only lock and cutoff defaults', () => {
     const res = companySettingsSchema.safeParse({
       companyName: 'M&M Connect',
       hoursReportEmail: 'stunden@m-m.co.at',
@@ -63,7 +81,9 @@ describe('@mm/shared schemas & catering time math', () => {
     expect(res.success).toBe(true);
     if (res.success) {
       expect(res.data.logoUrl).toBe('/brand/MM_Connect_Logo_weiss.svg');
+      expect(res.data.allowSelfRegistration).toBe(false);
+      expect(res.data.availabilityCutoffDay).toBe(4);
+      expect(res.data.availabilityCutoffTime).toBe('14:30');
     }
   });
 });
-

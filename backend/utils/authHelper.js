@@ -9,7 +9,8 @@ const getJwtSecret = () => {
   return process.env.JWT_SECRET || 'mm-connect-dev-jwt-secret-change-in-production';
 };
 
-const signAuthToken = (user, expiresIn = process.env.JWT_EXPIRES_IN || '7d') => {
+// Persistent session token by default (10 years): stays logged in across screen lock / reopen until explicit logout
+const signAuthToken = (user, expiresIn = process.env.JWT_EXPIRES_IN || '3650d') => {
   return jwt.sign(
     {
       userId: user.id,
@@ -23,7 +24,7 @@ const signAuthToken = (user, expiresIn = process.env.JWT_EXPIRES_IN || '7d') => 
   );
 };
 
-const signQrBadgeToken = (user, expiresIn = '30d') => {
+const signQrBadgeToken = (user, expiresIn = '365d') => {
   return jwt.sign(
     {
       userId: user.id,
@@ -45,6 +46,15 @@ const hashPassword = async (plain) => bcrypt.hash(plain, 10);
 const verifyPassword = async (plain, hash) => bcrypt.compare(plain, hash);
 
 const generateRandomPassword = (bytes = 12) => crypto.randomBytes(bytes).toString('base64url');
+
+// Numeric PIN/password generator (digits 0-9) for short username + numeric password flow
+const generateNumericPassword = (digits = 6) => {
+  let out = '';
+  for (let i = 0; i < digits; i += 1) {
+    out += String(crypto.randomInt(0, 10));
+  }
+  return out;
+};
 
 const sanitizeUser = (u) => {
   if (!u) return null;
@@ -72,6 +82,6 @@ module.exports = {
   hashPassword,
   verifyPassword,
   generateRandomPassword,
+  generateNumericPassword,
   sanitizeUser,
 };
-

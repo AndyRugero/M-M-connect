@@ -1,5 +1,14 @@
+import type { StaffUser } from '../types/mmTypes';
+
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:5002';
 const TOKEN_KEY = 'mm_connect_token';
+const SESSION_KEY = 'mm_connect_session_v1';
+
+export interface PersistedSession {
+  user: StaffUser;
+  isDemo: boolean;
+  loggedInAt: string;
+}
 
 export function getAuthToken(): string | null {
   try {
@@ -13,6 +22,39 @@ export function setAuthToken(token: string | null): void {
   try {
     if (token) localStorage.setItem(TOKEN_KEY, token);
     else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadPersistedSession(): PersistedSession | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedSession>;
+    if (!parsed.user || !parsed.user.id) return null;
+    return {
+      user: parsed.user,
+      isDemo: Boolean(parsed.isDemo),
+      loggedInAt: parsed.loggedInAt || new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function savePersistedSession(session: PersistedSession): void {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // ignore storage quota
+  }
+}
+
+export function clearPersistedSession(): void {
+  try {
+    localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(TOKEN_KEY);
   } catch {
     // ignore
   }
@@ -48,4 +90,3 @@ export async function apiFetch<T>(
     };
   }
 }
-

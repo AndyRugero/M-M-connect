@@ -79,28 +79,22 @@ const createApp = (database) => {
     app.set('trust proxy', Number.isNaN(hops) ? process.env.TRUST_PROXY : hops);
   }
 
+  // No restrictive screen-wake / session-resume rate limits (stays logged in like WhatsApp / IG)
   const globalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 2000,
+    max: 10000,
     keyGenerator: rateLimitKey,
-    message: { error: 'Too many requests. Please wait a few minutes and try again.' },
+    message: { error: 'Too many requests. Please wait a moment and try again.' },
     standardHeaders: true,
     legacyHeaders: false,
-    skip: () => process.env.NODE_ENV === 'test',
-  });
-
-  const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 20,
-    message: { error: 'Too many authentication attempts. Please try again later.' },
-    standardHeaders: true,
-    legacyHeaders: false,
-    skip: () => process.env.NODE_ENV === 'test',
+    skip: (req) =>
+      process.env.NODE_ENV === 'test' ||
+      req.path === '/auth/me' ||
+      req.path === '/settings/public' ||
+      req.path === '/health',
   });
 
   app.use('/api', globalLimiter);
-  app.use('/api/auth/login', authLimiter);
-  app.use('/api/auth/register', authLimiter);
 
   app.get('/api/health', async (_req, res) => {
     let dbStatus = 'connected';
@@ -123,6 +117,7 @@ const createApp = (database) => {
   app.use('/api/auth', twoFactorRouter);
   app.use('/api', require('./routes/qr')(database));
   app.use('/api/admin', require('./routes/admin')(database));
+  app.use('/api', require('./routes/operations')(database));
 
   return app;
 };

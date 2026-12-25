@@ -96,7 +96,7 @@ export default function Topbar({
       <button
         type="button"
         className="topbar-mobile-brand"
-        onClick={() => onViewChange('dashboard')}
+        onClick={() => onViewChange(isAdmin ? 'admin-overview' : 'dashboard')}
         aria-label="M&M Connect"
       >
         <img
@@ -108,7 +108,7 @@ export default function Topbar({
       </button>
 
       <nav className="topbar-crumbs" aria-label="Breadcrumb">
-        <button type="button" className="topbar-crumb-home" onClick={() => onViewChange('dashboard')}>
+        <button type="button" className="topbar-crumb-home" onClick={() => onViewChange(isAdmin ? 'admin-overview' : 'dashboard')}>
           {t(lang, 'home')}
         </button>
         <ChevronRight size={14} aria-hidden="true" />
@@ -186,7 +186,7 @@ export default function Topbar({
         <button
           type="button"
           className="btn-icon"
-          onClick={() => onViewChange('notifications')}
+          onClick={() => onViewChange(isAdmin ? 'admin-notices' : 'notifications')}
           aria-label={t(lang, 'notifications')}
           style={{ position: 'relative' }}
         >

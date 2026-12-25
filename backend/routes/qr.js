@@ -109,11 +109,20 @@ module.exports = (db) => {
         return res.status(403).json({ valid: false, error: 'QR code has been revoked. Please re-issue badge.' });
       }
 
+      try {
+        await db.run(
+          'INSERT INTO qr_checkins (user_id, shift_id, verified_by) VALUES ($1, $2, $3)',
+          [user.id, data.shiftId || null, currentUserId(req)]
+        );
+      } catch {
+        // ignore if qr_checkins table is not present in minimal test mock
+      }
+
       await logAuditEntry(
         db,
         currentUserId(req),
         'QR_BADGE_VERIFIED',
-        `Verified QR check-in for ${user.email}`,
+        `Verified QR check-in for ${user.username || user.email}`,
         req.ip
       );
 

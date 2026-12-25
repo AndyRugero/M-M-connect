@@ -64,6 +64,8 @@ export interface StaffUser {
   isActive: boolean;
   twoFactorEnabled: boolean;
   createdAt?: string | null;
+  /** Demo/offline numeric PIN stored locally only when backend is offline */
+  localPin?: string;
 }
 
 export interface ShiftItem {
@@ -96,6 +98,8 @@ export function resolveMmCompanyId(input: string): MmCompanyId | undefined {
   return undefined;
 }
 
+export type HoursStatus = 'draft' | 'submitted' | 'approved';
+
 export interface HoursEntry {
   id: string;
   company?: MmCompanyId;
@@ -109,8 +113,10 @@ export interface HoursEntry {
   endTime: string; // HH:mm
   location: string;
   notes: string;
+  status?: HoursStatus;
   sentToCompany: boolean;
   sentAt?: string;
+  approvedAt?: string;
 }
 
 export type VacationStatus = 'pending' | 'approved' | 'rejected';
@@ -124,6 +130,7 @@ export interface VacationRequest {
   days: number;
   reason: string;
   status: VacationStatus;
+  decisionNote?: string;
   createdAt: string;
 }
 
@@ -145,7 +152,27 @@ export interface WeeklyAvailabilityPlan {
   weekStart: string; // YYYY-MM-DD (Monday of next week)
   availableDates: string[]; // YYYY-MM-DD[]
   notes: string;
+  adminUnlocked?: boolean;
   updatedAt: string;
+}
+
+export interface AuditLogItem {
+  id: string;
+  userId?: string | null;
+  action: string;
+  details: string;
+  ipAddress?: string | null;
+  timestamp: string;
+}
+
+export interface QrCheckInRecord {
+  id: string;
+  userId: string;
+  staffName: string;
+  username: string;
+  departments: string[];
+  shiftLabel?: string;
+  verifiedAt: string;
 }
 
 export interface CompanySettings {
@@ -155,6 +182,9 @@ export interface CompanySettings {
   departments: string[];
   dressCodeTemplates: string[];
   autoSendMonthlyHours: boolean;
+  allowSelfRegistration: boolean;
+  availabilityCutoffDay: number; // 4 = Thursday
+  availabilityCutoffTime: string; // '14:30'
 }
 
 export function fullName(u: Pick<StaffUser, 'firstName' | 'lastName' | 'username'>): string {
