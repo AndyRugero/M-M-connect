@@ -26,25 +26,25 @@ VALUES
     'de'
   ),
   (
-    'anna.service@mm-catering.at',
-    'anna',
-    'Anna',
-    'Huber',
-    '+43 660 1234567',
-    '$2b$10$gBcxg7kK7sNCM/nHWOpOWOnHrJxcgC351n2bcHxAueSvRR0msOoo6',
-    'staff',
-    ARRAY['Service', 'Hostess'],
-    'de'
-  ),
-  (
-    'lukas.koch@mm-catering.at',
+    'lukas.berger@m-m.co.at',
     'lukas',
     'Lukas',
     'Berger',
     '+43 660 7654321',
     '$2b$10$gBcxg7kK7sNCM/nHWOpOWOnHrJxcgC351n2bcHxAueSvRR0msOoo6',
     'staff',
-    ARRAY['Koch', 'Küchenhilfe'],
-    'en'
+    ARRAY['Service', 'Koch', 'Küchenhilfe'],
+    'de'
+  ),
+  (
+    'sophie.gruber@m-m.co.at',
+    'sophie',
+    'Sophie',
+    'Gruber',
+    '+43 660 4829130',
+    '$2b$10$gBcxg7kK7sNCM/nHWOpOWOnHrJxcgC351n2bcHxAueSvRR0msOoo6',
+    'staff',
+    ARRAY['Service', 'Hostess'],
+    'de'
   )
 ON CONFLICT (email) DO NOTHING;

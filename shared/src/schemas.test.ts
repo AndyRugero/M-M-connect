@@ -34,19 +34,19 @@ describe('@mm/shared schemas & catering time math', () => {
 
   it('validates registration with short username and numeric-only password', () => {
     const ok = registerSchema.safeParse({
-      username: 'anna',
+      username: 'lukas',
       password: '123456',
-      firstName: 'Anna',
-      lastName: 'Huber',
-      departments: ['Service', 'Hostess'],
+      firstName: 'Lukas',
+      lastName: 'Berger',
+      departments: ['Service', 'Koch'],
     });
     expect(ok.success).toBe(true);
 
     const nonNumeric = registerSchema.safeParse({
-      username: 'anna',
+      username: 'lukas',
       password: 'password123',
-      firstName: 'Anna',
-      lastName: 'Huber',
+      firstName: 'Lukas',
+      lastName: 'Berger',
     });
     expect(nonNumeric.success).toBe(false);
 

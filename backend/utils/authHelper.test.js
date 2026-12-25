@@ -14,10 +14,10 @@ const {
 describe('authHelper (JWT, bcrypt, numeric PIN & QR badge tokens)', () => {
   const sampleUser = {
     id: '11111111-1111-4111-8111-111111111111',
-    email: 'anna.service@mm-catering.at',
-    username: 'anna',
-    first_name: 'Anna',
-    last_name: 'Huber',
+    email: 'lukas.berger@m-m.co.at',
+    username: 'lukas',
+    first_name: 'Lukas',
+    last_name: 'Berger',
     role: 'staff',
     departments: ['Service', 'Hostess'],
     preferred_language: 'de',
@@ -59,7 +59,7 @@ describe('authHelper (JWT, bcrypt, numeric PIN & QR badge tokens)', () => {
   it('strips password_hash and two_factor_secret in sanitizeUser', () => {
     const clean = sanitizeUser(sampleUser);
     assert.equal(clean.email, sampleUser.email);
-    assert.equal(clean.firstName, 'Anna');
+    assert.equal(clean.firstName, 'Lukas');
     assert.equal(clean.twoFactorEnabled, true);
     assert.equal('password_hash' in clean, false);
     assert.equal('two_factor_secret' in clean, false);

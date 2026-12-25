@@ -11,8 +11,8 @@ import type {
   WeeklyAvailabilityPlan,
 } from '../types/mmTypes';
 
-const STORE_KEY = 'mm_connect_workspace_v6';
-const LEGACY_STORE_KEY = 'mm_connect_workspace_v5';
+const STORE_KEY = 'mm_connect_workspace_v7';
+const LEGACY_STORE_KEY = 'mm_connect_workspace_v6';
 
 export interface WorkspaceState {
   staff: StaffUser[];
@@ -43,13 +43,13 @@ export const DEMO_ADMIN: StaffUser = {
 
 export const DEMO_STAFF: StaffUser = {
   id: '22222222-2222-4222-8222-222222222222',
-  email: 'anna.service@m-m.co.at',
-  username: 'anna',
-  firstName: 'Anna',
-  lastName: 'Huber',
-  phone: '+43 660 4829130',
+  email: 'lukas.berger@m-m.co.at',
+  username: 'lukas',
+  firstName: 'Lukas',
+  lastName: 'Berger',
+  phone: '+43 660 7654321',
   role: 'staff',
-  departments: ['Service', 'Hostess'],
+  departments: ['Service', 'Koch', 'Küchenhilfe'],
   preferredLanguage: 'de',
   isActive: true,
   twoFactorEnabled: false,
@@ -62,14 +62,14 @@ const INITIAL_STATE: WorkspaceState = {
     DEMO_STAFF,
     {
       id: '33333333-3333-4333-8333-333333333333',
-      email: 'lukas.koch@m-m.co.at',
-      username: 'lukas',
-      firstName: 'Lukas',
-      lastName: 'Berger',
-      phone: '+43 660 7654321',
+      email: 'sophie.gruber@m-m.co.at',
+      username: 'sophie',
+      firstName: 'Sophie',
+      lastName: 'Gruber',
+      phone: '+43 660 4829130',
       role: 'staff',
-      departments: ['Koch', 'Küchenhilfe'],
-      preferredLanguage: 'en',
+      departments: ['Service', 'Hostess'],
+      preferredLanguage: 'de',
       isActive: true,
       twoFactorEnabled: true,
       localPin: '123456',
@@ -182,7 +182,7 @@ const INITIAL_STATE: WorkspaceState = {
       company: 'foodworks',
       companyName: 'M&M Foodworks',
       userId: DEMO_STAFF.id,
-      staffName: 'Anna Huber',
+      staffName: 'Lukas Berger',
       department: 'Service',
       date: '2026-12-18',
       startTime: '11:00',
@@ -199,8 +199,8 @@ const INITIAL_STATE: WorkspaceState = {
       company: 'catering',
       companyName: 'M&M Catering GmbH',
       userId: '33333333-3333-4333-8333-333333333333',
-      staffName: 'Lukas Berger',
-      department: 'Koch',
+      staffName: 'Sophie Gruber',
+      department: 'Service',
       date: '2026-12-19',
       startTime: '08:00',
       breakMinutes: 45,
@@ -216,7 +216,7 @@ const INITIAL_STATE: WorkspaceState = {
     {
       id: 'vac-1',
       userId: DEMO_STAFF.id,
-      staffName: 'Anna Huber',
+      staffName: 'Lukas Berger',
       startDate: '2027-01-08',
       endDate: '2027-01-12',
       days: 5,
@@ -227,7 +227,7 @@ const INITIAL_STATE: WorkspaceState = {
     {
       id: 'vac-2',
       userId: '33333333-3333-4333-8333-333333333333',
-      staffName: 'Lukas Berger',
+      staffName: 'Sophie Gruber',
       startDate: '2027-02-02',
       endDate: '2027-02-05',
       days: 4,

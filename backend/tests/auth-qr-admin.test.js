@@ -308,18 +308,18 @@ describe('M&M Connect Backend API (Admin-Only Lock, Short Username + Numeric PIN
       .post('/api/admin/staff')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
-        username: 'anna',
-        firstName: 'Anna',
-        lastName: 'Huber',
-        departments: ['Service', 'Hostess'],
+        username: 'lukas',
+        firstName: 'Lukas',
+        lastName: 'Berger',
+        departments: ['Service', 'Koch'],
       });
     assert.equal(created.status, 201);
-    assert.equal(created.body.staff.username, 'anna');
+    assert.equal(created.body.staff.username, 'lukas');
     assert.match(created.body.temporaryPassword, /^\d{6}$/);
 
     // 4. Employee logs in with short username + numeric PIN on Staff portal
     const staffLogin = await request(app).post('/api/auth/login').send({
-      email: 'anna',
+      email: 'lukas',
       password: created.body.temporaryPassword,
       portal: 'staff',
     });
@@ -328,7 +328,7 @@ describe('M&M Connect Backend API (Admin-Only Lock, Short Username + Numeric PIN
 
     // 5. Employee MUST be blocked from Administration portal and /api/admin/staff
     const adminPortalBlocked = await request(app).post('/api/auth/login').send({
-      email: 'anna',
+      email: 'lukas',
       password: created.body.temporaryPassword,
       portal: 'admin',
     });
