@@ -8,6 +8,7 @@ import {
   CalendarDays,
   Clock,
   Download,
+  ExternalLink,
   Mail,
   MapPin,
   Palmtree,
@@ -30,7 +31,10 @@ import type {
   VacationRequest,
 } from '../../types/mmTypes';
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
-import LocationMapEmbed from '../../components/LocationMapEmbed';
+import LocationMapEmbed, {
+  buildGoogleMapsDirectionsUrl,
+  buildGoogleMapsSearchUrl,
+} from '../../components/LocationMapEmbed';
 import { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment, t } from '../../lib/i18n';
 import { extractShiftTaskAndWarning, openPersonalShiftsPdf } from '../../lib/pdfExport';
@@ -203,14 +207,16 @@ export default function DashboardView({
             {nextShift && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <CompanyBadge company={nextShift.company} />
-                <button
-                  type="button"
+                <a
+                  href={buildGoogleMapsDirectionsUrl(nextShift.location)}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="btn btn--secondary btn--sm"
-                  onClick={() => handleDownloadSchedule([nextShift], formatShortDate(nextShift.date, lang))}
+                  title={nextShift.location}
                 >
-                  <Download size={13} aria-hidden="true" />{' '}
-                  {lang === 'de' ? 'Dienst PDF' : 'Shift PDF'}
-                </button>
+                  <MapPin size={14} aria-hidden="true" /> {t(lang, 'openMaps')}{' '}
+                  <ExternalLink size={12} aria-hidden="true" />
+                </a>
               </div>
             )}
           </div>
@@ -390,20 +396,27 @@ export default function DashboardView({
                             ? ` (${lang === 'de' ? '+1 Tag' : '+1 day'})`
                             : ''}
                         </span>
+                        <span style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <MapPin size={11} aria-hidden="true" style={{ flexShrink: 0 }} />
+                          <span>{renderMmText(s.location)}</span>
+                        </span>
                         {parsed.warningNote && (
                           <span style={{ fontSize: 12, fontWeight: 700, color: '#9c2b23' }}>
                             ⚠️ {parsed.warningNote}
                           </span>
                         )}
                       </div>
-                      <button
-                        type="button"
+                      <a
+                        href={buildGoogleMapsSearchUrl(s.location)}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="btn btn--secondary btn--sm"
-                        title={lang === 'de' ? 'Diesen Dienst als PDF laden' : 'Download this shift as PDF'}
-                        onClick={() => handleDownloadSchedule([s], formatShortDate(s.date, lang))}
+                        title={`${lang === 'de' ? 'Standort in Google Maps öffnen' : 'Open location in Google Maps'}: ${s.location}`}
+                        aria-label={`${lang === 'de' ? 'Standort öffnen' : 'Open location'}: ${s.location}`}
                       >
-                        <Download size={13} aria-hidden="true" /> PDF
-                      </button>
+                        <MapPin size={14} aria-hidden="true" />
+                        <ExternalLink size={12} aria-hidden="true" />
+                      </a>
                     </div>
                   );
                 })
