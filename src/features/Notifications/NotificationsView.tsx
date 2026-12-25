@@ -37,12 +37,29 @@ export default function NotificationsView({ me, lang, notices, onAcknowledge }: 
         {notices.map((n) => {
           const acked = n.acknowledgedByIds.includes(me.id);
           const highlight = !acked || n.mandatoryPopup;
+          const isWarn = n.type === 'warning';
+          const typeLabel =
+            n.type === 'warning'
+              ? t(lang, 'warningTag')
+              : n.type === 'reminder'
+                ? t(lang, 'reminderTag')
+                : n.type === 'shift_change'
+                  ? t(lang, 'shiftChangeTag')
+                  : t(lang, 'announcementTag');
+          const audienceTag =
+            n.targetScope === 'staff'
+              ? lang === 'de'
+                ? 'Persönlich'
+                : 'Personal'
+              : n.targetScope === 'department' && n.targetDepartments?.length
+                ? `Team: ${n.targetDepartments.join(', ')}`
+                : null;
           return (
             <article key={n.id} className={`card ${highlight ? 'card--notice-brand' : ''}`}>
               <div className="ui-card-head">
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minWidth: 0, flex: '1 1 220px' }}>
-                  {n.type === 'shift_change' ? (
-                    <AlertTriangle size={18} style={{ marginTop: 2, flexShrink: 0 }} />
+                  {n.type === 'shift_change' || isWarn ? (
+                    <AlertTriangle size={18} style={{ marginTop: 2, flexShrink: 0, color: isWarn ? '#fc6a22' : undefined }} />
                   ) : (
                     <Bell size={18} style={{ marginTop: 2, flexShrink: 0 }} />
                   )}
@@ -50,9 +67,9 @@ export default function NotificationsView({ me, lang, notices, onAcknowledge }: 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       {n.company && <CompanyBadge company={n.company} short />}
                       <span
-                        className="badge badge--neutral"
+                        className={`badge ${isWarn ? 'badge--danger' : 'badge--neutral'}`}
                         style={
-                          highlight
+                          highlight && !isWarn
                             ? {
                                 background: 'rgba(255,255,255,0.14)',
                                 borderColor: 'rgba(255,255,255,0.22)',
@@ -61,8 +78,24 @@ export default function NotificationsView({ me, lang, notices, onAcknowledge }: 
                             : undefined
                         }
                       >
-                        {n.type === 'shift_change' ? t(lang, 'shiftChangeTag') : t(lang, 'announcementTag')}
+                        {typeLabel}
                       </span>
+                      {audienceTag && (
+                        <span
+                          className="badge badge--neutral"
+                          style={
+                            highlight
+                              ? {
+                                  background: 'rgba(255,255,255,0.12)',
+                                  borderColor: 'rgba(255,255,255,0.2)',
+                                  color: '#ffffff',
+                                }
+                              : undefined
+                          }
+                        >
+                          {audienceTag}
+                        </span>
+                      )}
                     </div>
                     <h3 className="ui-section-title" style={{ overflowWrap: 'anywhere' }}>{renderMmText(n.title)}</h3>
                     <span className="ui-caption">{renderMmText(n.createdBy)}</span>

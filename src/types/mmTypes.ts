@@ -134,16 +134,54 @@ export interface VacationRequest {
   createdAt: string;
 }
 
+export type NoticeType = 'shift_change' | 'announcement' | 'warning' | 'reminder';
+export type NoticeTargetScope = 'all' | 'staff' | 'department';
+
 export interface MandatoryNotice {
   id: string;
   company?: MmCompanyId;
   title: string;
   body: string;
-  type: 'shift_change' | 'announcement';
+  type: NoticeType;
   mandatoryPopup: boolean;
+  targetScope?: NoticeTargetScope;
+  targetUserIds?: string[];
+  targetDepartments?: string[];
   createdAt: string;
   createdBy: string;
   acknowledgedByIds: string[];
+}
+
+export function isNoticeForUser(
+  notice: MandatoryNotice,
+  user: Pick<StaffUser, 'id' | 'role' | 'departments'>
+): boolean {
+  if (user.role === 'admin') return true;
+  const scope = notice.targetScope || 'all';
+  if (scope === 'staff') {
+    const ids = notice.targetUserIds || [];
+    return ids.length === 0 || ids.includes(user.id);
+  }
+  if (scope === 'department') {
+    const depts = notice.targetDepartments || [];
+    return depts.length === 0 || user.departments.some((d) => depts.includes(d));
+  }
+  return true;
+}
+
+export function getTargetedStaff(notice: MandatoryNotice, activeStaff: StaffUser[]): StaffUser[] {
+  const scope = notice.targetScope || 'all';
+  if (scope === 'staff') {
+    const ids = notice.targetUserIds || [];
+    return ids.length ? activeStaff.filter((u) => ids.includes(u.id)) : activeStaff;
+  }
+  if (scope === 'department') {
+    const depts = notice.targetDepartments || [];
+    return depts.length
+      ? activeStaff.filter((u) => u.departments.some((d) => depts.includes(d)))
+      : activeStaff;
+  }
+  return activeStaff;
 }
 
 export interface WeeklyAvailabilityPlan {

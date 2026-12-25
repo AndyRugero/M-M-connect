@@ -81,8 +81,11 @@ export const createNoticeSchema = z.object({
   company: z.enum(['all', 'management', 'catering', 'foodworks']).optional().default('all'),
   title: z.string().trim().min(2, 'Title required').max(160),
   body: z.string().trim().min(2, 'Message body required').max(2000),
-  type: z.enum(['shift_change', 'announcement']).default('announcement'),
+  type: z.enum(['shift_change', 'announcement', 'warning', 'reminder']).default('announcement'),
   mandatoryPopup: z.boolean().default(true),
+  targetScope: z.enum(['all', 'staff', 'department']).optional().default('all'),
+  targetUserIds: z.array(z.string().trim().min(1)).optional().default([]),
+  targetDepartments: z.array(z.string().trim().min(1)).optional().default([]),
 });
 
 export const shiftSchema = z.object({

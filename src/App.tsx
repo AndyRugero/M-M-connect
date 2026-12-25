@@ -10,11 +10,14 @@ import {
 import { loadWorkspace, saveWorkspace, type WorkspaceState } from './lib/mmStore';
 import {
   fullName,
+  isNoticeForUser,
   type AuditLogItem,
   type CompanySettings,
   type HoursEntry,
   type MandatoryNotice,
   type MmCompanyId,
+  type NoticeTargetScope,
+  type NoticeType,
   type ShiftItem,
   type StaffUser,
   type VacationRequest,
@@ -213,7 +216,8 @@ export default function App() {
     );
   }
 
-  const unreadNotices = workspace.notices.filter((n) => !n.acknowledgedByIds.includes(me.id));
+  const visibleNotices = workspace.notices.filter((n) => isNoticeForUser(n, me));
+  const unreadNotices = visibleNotices.filter((n) => !n.acknowledgedByIds.includes(me.id));
   const blockingNotice = !isAdmin ? (unreadNotices.find((n) => n.mandatoryPopup) ?? null) : null;
 
   // ===== STAFF + SHARED HANDLERS =====
@@ -543,22 +547,35 @@ export default function App() {
     company?: MmCompanyId;
     title: string;
     body: string;
-    type: 'shift_change' | 'announcement';
+    type: NoticeType;
     mandatoryPopup: boolean;
+    targetScope?: NoticeTargetScope;
+    targetUserIds?: string[];
+    targetDepartments?: string[];
   }) => {
+    const scope = notice.targetScope || 'all';
     const created: MandatoryNotice = {
       id: `not-${Date.now()}`,
       ...notice,
+      targetScope: scope,
+      targetUserIds: scope === 'staff' ? notice.targetUserIds || [] : [],
+      targetDepartments: scope === 'department' ? notice.targetDepartments || [] : [],
       createdAt: new Date().toISOString(),
       createdBy: fullName(me),
       acknowledgedByIds: [me.id],
     };
     setWorkspace((prev) => ({ ...prev, notices: [created, ...prev.notices] }));
-    appendAudit('NOTICE_SENT', `Meldung veröffentlicht: ${notice.title}`);
+    appendAudit('NOTICE_SENT', `Meldung (${notice.type} · ${scope}): ${notice.title}`);
     if (!isDemo) {
       apiFetch<{ notice: MandatoryNotice }>('/admin/notices', {
         method: 'POST',
-        body: { ...notice, company: notice.company || 'all' },
+        body: {
+          ...notice,
+          company: notice.company || 'all',
+          targetScope: scope,
+          targetUserIds: created.targetUserIds,
+          targetDepartments: created.targetDepartments,
+        },
       });
     }
   };
@@ -711,7 +728,7 @@ export default function App() {
               shifts={workspace.shifts}
               hours={workspace.hours}
               vacations={workspace.vacations}
-              notices={workspace.notices}
+              notices={visibleNotices}
               onNavigate={setView}
             />
           )}
@@ -754,7 +771,7 @@ export default function App() {
             <NotificationsView
               me={me}
               lang={lang}
-              notices={workspace.notices}
+              notices={visibleNotices}
               onAcknowledge={handleAcknowledgeNotice}
             />
           )}

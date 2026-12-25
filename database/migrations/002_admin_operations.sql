@@ -20,7 +20,16 @@ WHERE 'Hostess' = ANY(departments);
 
 ALTER TABLE company_notices
   ADD COLUMN IF NOT EXISTS company TEXT NOT NULL DEFAULT 'all'
-    CHECK (company IN ('all', 'management', 'catering', 'foodworks'));
+    CHECK (company IN ('all', 'management', 'catering', 'foodworks')),
+  ADD COLUMN IF NOT EXISTS target_scope TEXT NOT NULL DEFAULT 'all'
+    CHECK (target_scope IN ('all', 'staff', 'department')),
+  ADD COLUMN IF NOT EXISTS target_user_ids TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  ADD COLUMN IF NOT EXISTS target_departments TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
+
+ALTER TABLE company_notices DROP CONSTRAINT IF EXISTS company_notices_type_check;
+ALTER TABLE company_notices
+  ADD CONSTRAINT company_notices_type_check
+  CHECK (type IN ('shift_change', 'announcement', 'warning', 'reminder'));
 
 CREATE TABLE IF NOT EXISTS shifts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

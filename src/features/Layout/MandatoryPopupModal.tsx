@@ -15,6 +15,17 @@ interface MandatoryPopupModalProps {
  * Clean, angular, high-contrast #202328 header without gradients or glow effects.
  */
 export default function MandatoryPopupModal({ notice, lang, onAcknowledge }: MandatoryPopupModalProps) {
+  const isWarning = notice.type === 'warning';
+  const isShift = notice.type === 'shift_change';
+  const isReminder = notice.type === 'reminder';
+  const typeLabel = isWarning
+    ? t(lang, 'warningTag')
+    : isReminder
+      ? t(lang, 'reminderTag')
+      : isShift
+        ? t(lang, 'shiftChangeTag')
+        : t(lang, 'announcementTag');
+
   return (
     <div
       className="ui-scrim"
@@ -35,21 +46,27 @@ export default function MandatoryPopupModal({ notice, lang, onAcknowledge }: Man
         <div
           className="ui-dialog-head"
           style={{
-            background: 'linear-gradient(135deg, #1b1211 0%, #3a1d17 52%, #5c2b20 100%)',
+            background: isWarning
+              ? 'linear-gradient(135deg, #3c0e0b 0%, #7a1c15 55%, #a63a2b 100%)'
+              : 'linear-gradient(135deg, #1b1211 0%, #3a1d17 52%, #5c2b20 100%)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-            {notice.type === 'shift_change' ? (
-              <AlertTriangle size={20} aria-hidden="true" style={{ marginTop: 2, flexShrink: 0 }} />
+            {isWarning || isShift ? (
+              <AlertTriangle size={22} aria-hidden="true" style={{ marginTop: 2, flexShrink: 0, color: isWarning ? '#fc6a22' : undefined }} />
             ) : (
               <BellRing size={20} aria-hidden="true" style={{ marginTop: 2, flexShrink: 0 }} />
             )}
             <div>
               <h2 className="ui-dialog-title" id="mandatory-notice-title">
-                {t(lang, 'mandatoryTitle')}
+                {isWarning
+                  ? lang === 'de'
+                    ? 'Wichtige Warnung · Bitte bestätigen'
+                    : 'Important Warning · Please Confirm'
+                  : t(lang, 'mandatoryTitle')}
               </h2>
               <span style={{ display: 'inline-block', marginTop: 4, fontSize: 12, color: 'var(--ink-muted)' }}>
-                {notice.type === 'shift_change' ? t(lang, 'shiftChangeTag') : t(lang, 'announcementTag')} · {renderMmText(notice.createdBy)}
+                {typeLabel} · {renderMmText(notice.createdBy)}
               </span>
             </div>
           </div>

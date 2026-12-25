@@ -583,8 +583,13 @@ module.exports = (db) => {
   );
 
   // ==================== STAFF NOTICES ====================
-  router.get('/notices', authenticateToken, async (_req, res) => {
+  router.get('/notices', authenticateToken, async (req, res) => {
     try {
+      const uid = currentUserId(req);
+      const admin = isAdmin(req);
+      const userRow = admin ? null : await db.get('SELECT departments FROM users WHERE id = $1', [uid]);
+      const userDepts = Array.isArray(userRow?.departments) ? userRow.departments : [];
+
       const rows = await db.all('SELECT * FROM company_notices ORDER BY created_at DESC');
       const acks = await db.all('SELECT notice_id, user_id FROM notice_acknowledgements');
       const ackMap = new Map();
@@ -593,19 +598,34 @@ module.exports = (db) => {
         list.push(a.user_id);
         ackMap.set(a.notice_id, list);
       }
-      return res.status(200).json({
-        notices: rows.map((n) => ({
+
+      const mapped = rows
+        .map((n) => ({
           id: n.id,
           company: n.company && n.company !== 'all' ? n.company : undefined,
           title: n.title,
           body: n.body,
           type: n.type,
           mandatoryPopup: Boolean(n.mandatory_popup),
+          targetScope: n.target_scope || 'all',
+          targetUserIds: Array.isArray(n.target_user_ids) ? n.target_user_ids : [],
+          targetDepartments: Array.isArray(n.target_departments) ? n.target_departments : [],
           createdBy: n.created_by || '',
           createdAt: n.created_at,
           acknowledgedByIds: ackMap.get(n.id) || [],
-        })),
-      });
+        }))
+        .filter((n) => {
+          if (admin) return true;
+          if (n.targetScope === 'staff') {
+            return n.targetUserIds.length === 0 || n.targetUserIds.includes(uid);
+          }
+          if (n.targetScope === 'department') {
+            return n.targetDepartments.length === 0 || userDepts.some((d) => n.targetDepartments.includes(d));
+          }
+          return true;
+        });
+
+      return res.status(200).json({ notices: mapped });
     } catch (err) {
       return sendError(res, err, 'Failed to load notices.');
     }

@@ -40,11 +40,14 @@ import {
   MM_COMPANIES,
   MM_COMPANY_LIST,
   fullName,
+  getTargetedStaff,
   type AuditLogItem,
   type CompanySettings,
   type HoursEntry,
   type MandatoryNotice,
   type MmCompanyId,
+  type NoticeTargetScope,
+  type NoticeType,
   type QrCheckInRecord,
   type ShiftItem,
   type StaffUser,
@@ -106,8 +109,11 @@ interface AdminViewProps {
     company?: MmCompanyId;
     title: string;
     body: string;
-    type: 'shift_change' | 'announcement';
+    type: NoticeType;
     mandatoryPopup: boolean;
+    targetScope?: NoticeTargetScope;
+    targetUserIds?: string[];
+    targetDepartments?: string[];
   }) => void;
   onDeleteNotice: (noticeId: string) => void;
   onVerifyQrToken: (token: string) => Promise<{ valid: boolean; staff?: StaffUser; error?: string }>;
@@ -185,10 +191,14 @@ export default function AdminView({
 
   // ===== NOTICES COMPOSER =====
   const [noticeCompany, setNoticeCompany] = useState<'all' | MmCompanyId>('all');
-  const [noticeType, setNoticeType] = useState<'announcement' | 'shift_change'>('announcement');
+  const [noticeType, setNoticeType] = useState<NoticeType>('announcement');
+  const [noticeScope, setNoticeScope] = useState<NoticeTargetScope>('all');
+  const [noticeTargetUserIds, setNoticeTargetUserIds] = useState<string[]>([]);
+  const [noticeTargetDepts, setNoticeTargetDepts] = useState<string[]>([]);
   const [noticeTitle, setNoticeTitle] = useState('');
   const [noticeBody, setNoticeBody] = useState('');
   const [noticeMandatory, setNoticeMandatory] = useState(true);
+  const [noticeError, setNoticeError] = useState<string | null>(null);
 
   // ===== QR VERIFIER =====
   const [qrInput, setQrInput] = useState('');
@@ -395,6 +405,7 @@ export default function AdminView({
   };
 
   const handleSendAvailabilityReminder = () => {
+    const missingIds = missingAvailStaff.map((u) => u.id);
     onSendNotice({
       title:
         lang === 'de'
@@ -404,10 +415,16 @@ export default function AdminView({
         lang === 'de'
           ? `Bitte trag deine verfügbaren Tage für ${formatShortDate(planningWindow.weekStartIso, 'de')} – ${formatShortDate(planningWindow.weekEndIso, 'de')} spätestens bis Donnerstag ${settings.availabilityCutoffTime} Uhr ein.`
           : `Please submit your available days for ${formatShortDate(planningWindow.weekStartIso, 'en')} – ${formatShortDate(planningWindow.weekEndIso, 'en')} no later than Thursday ${settings.availabilityCutoffTime}.`,
-      type: 'announcement',
+      type: 'reminder',
       mandatoryPopup: true,
+      targetScope: missingIds.length > 0 ? 'staff' : 'all',
+      targetUserIds: missingIds,
     });
-    setAvailToast(lang === 'de' ? 'Erinnerung ans Team gesendet.' : 'Reminder sent to team.');
+    setAvailToast(
+      lang === 'de'
+        ? `Erinnerung an ${missingIds.length || activeStaff.length} Mitarbeiter gesendet.`
+        : `Reminder sent to ${missingIds.length || activeStaff.length} staff member(s).`
+    );
     window.setTimeout(() => setAvailToast(null), 3000);
   };
 
@@ -457,15 +474,37 @@ export default function AdminView({
 
   const handleSendNoticeSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setNoticeError(null);
+    if (noticeScope === 'staff' && noticeTargetUserIds.length === 0) {
+      setNoticeError(
+        lang === 'de'
+          ? 'Bitte wähle mindestens einen Mitarbeiter aus.'
+          : 'Please select at least one worker.'
+      );
+      return;
+    }
+    if (noticeScope === 'department' && noticeTargetDepts.length === 0) {
+      setNoticeError(
+        lang === 'de'
+          ? 'Bitte wähle mindestens ein Team / eine Abteilung aus.'
+          : 'Please select at least one team / department.'
+      );
+      return;
+    }
     onSendNotice({
       company: noticeCompany === 'all' ? undefined : noticeCompany,
       title: noticeTitle.trim(),
       body: noticeBody.trim(),
       type: noticeType,
       mandatoryPopup: noticeMandatory,
+      targetScope: noticeScope,
+      targetUserIds: noticeScope === 'staff' ? noticeTargetUserIds : [],
+      targetDepartments: noticeScope === 'department' ? noticeTargetDepts : [],
     });
     setNoticeTitle('');
     setNoticeBody('');
+    setNoticeTargetUserIds([]);
+    setNoticeTargetDepts([]);
   };
 
   const handleQrVerifySubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
@@ -1512,6 +1551,111 @@ export default function AdminView({
                 onSubmit={handleSendNoticeSubmit}
                 style={{ padding: 'var(--space-5) var(--space-6)', display: 'flex', flexDirection: 'column', gap: 14 }}
               >
+                {/* Audience Selector: All Staff | Single / Selected Worker(s) | Specific Team */}
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Empfänger' : 'Recipients'}</label>
+                  <div className="segmented" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={noticeScope === 'all'}
+                      style={{ flex: 1 }}
+                      onClick={() => {
+                        setNoticeScope('all');
+                        setNoticeError(null);
+                      }}
+                    >
+                      {lang === 'de' ? 'Alle' : 'Everyone'}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={noticeScope === 'staff'}
+                      style={{ flex: 1 }}
+                      onClick={() => {
+                        setNoticeScope('staff');
+                        setNoticeError(null);
+                      }}
+                    >
+                      {lang === 'de' ? 'Mitarbeiter' : 'Worker(s)'}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={noticeScope === 'department'}
+                      style={{ flex: 1 }}
+                      onClick={() => {
+                        setNoticeScope('department');
+                        setNoticeError(null);
+                      }}
+                    >
+                      {lang === 'de' ? 'Team / Bereich' : 'Team / Dept'}
+                    </button>
+                  </div>
+                </div>
+
+                {noticeScope === 'staff' && (
+                  <div className="mm-detail-box" style={{ gap: 8 }}>
+                    <span className="mm-detail-label">
+                      {lang === 'de'
+                        ? `Einzelne oder mehrere Mitarbeiter wählen (${noticeTargetUserIds.length} gewählt):`
+                        : `Pick a single worker or multiple workers (${noticeTargetUserIds.length} selected):`}
+                    </span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {activeStaff.map((u) => {
+                        const selected = noticeTargetUserIds.includes(u.id);
+                        return (
+                          <button
+                            key={u.id}
+                            type="button"
+                            className={`chip ${selected ? 'is-active' : ''}`}
+                            style={{ height: 28, padding: '0 10px', fontSize: 12 }}
+                            onClick={() =>
+                              setNoticeTargetUserIds((prev) =>
+                                prev.includes(u.id) ? prev.filter((id) => id !== u.id) : [...prev, u.id]
+                              )
+                            }
+                          >
+                            {selected ? '✓ ' : ''}
+                            {fullName(u)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {noticeScope === 'department' && (
+                  <div className="mm-detail-box" style={{ gap: 8 }}>
+                    <span className="mm-detail-label">
+                      {lang === 'de'
+                        ? `Team / Abteilung wählen (${noticeTargetDepts.length} gewählt):`
+                        : `Select specific team / department (${noticeTargetDepts.length} selected):`}
+                    </span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {settings.departments.map((d) => {
+                        const selected = noticeTargetDepts.includes(d);
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            className={`chip ${selected ? 'is-active' : ''}`}
+                            style={{ height: 28, padding: '0 10px', fontSize: 12 }}
+                            onClick={() =>
+                              setNoticeTargetDepts((prev) =>
+                                prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]
+                              )
+                            }
+                          >
+                            {selected ? '✓ ' : ''}
+                            {localizeDepartment(d, lang)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                   <div className="mm-auth-field">
                     <label>{t(lang, 'company')}</label>
@@ -1535,13 +1679,58 @@ export default function AdminView({
                       className="ui-select"
                       style={{ width: '100%' }}
                       value={noticeType}
-                      onChange={(e) => setNoticeType(e.target.value as 'announcement' | 'shift_change')}
+                      onChange={(e) => setNoticeType(e.target.value as NoticeType)}
                     >
                       <option value="announcement">{t(lang, 'announcementTag')}</option>
+                      <option value="warning">⚠️ {t(lang, 'warningTag')}</option>
+                      <option value="reminder">{t(lang, 'reminderTag')}</option>
                       <option value="shift_change">{t(lang, 'shiftChangeTag')}</option>
                     </select>
                   </div>
                 </div>
+
+                {/* Quick 1-click presets for common Admin warnings & reminders */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => {
+                      setNoticeType('warning');
+                      setNoticeMandatory(true);
+                      setNoticeTitle(lang === 'de' ? 'Warnung: Pünktlichkeit beim Dienstbeginn' : 'Warning: Punctuality & Arriving on Time');
+                      setNoticeBody(
+                        lang === 'de'
+                          ? 'Bitte erscheine künftig mindestens 15 Minuten vor Dienstbeginn pünktlich am Einsatzort. Wiederholte Verspätungen können nicht toleriert werden.'
+                          : 'Please arrive at least 15 minutes before your shift starts. Repeated lateness cannot be accepted.'
+                      );
+                    }}
+                  >
+                    <AlertTriangle size={12} /> {lang === 'de' ? 'Vorlage: Verspätung' : 'Template: Lateness Warning'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => {
+                      setNoticeType('reminder');
+                      setNoticeMandatory(true);
+                      setNoticeTitle(lang === 'de' ? 'Erinnerung: Arbeitskleidung & Treffpunkt' : 'Reminder: Dress Code & Meeting Point');
+                      setNoticeBody(
+                        lang === 'de'
+                          ? 'Kurze Erinnerung: Bitte denk an die vorgeschriebene Arbeitskleidung und melde dich pünktlich vor Ort.'
+                          : 'Quick reminder: Please bring the required dress code and check in on time.'
+                      );
+                    }}
+                  >
+                    <BellRing size={12} /> {lang === 'de' ? 'Vorlage: Erinnerung' : 'Template: Reminder'}
+                  </button>
+                </div>
+
+                {noticeError && (
+                  <div className="ui-alert ui-alert--danger" role="alert">
+                    <span>{noticeError}</span>
+                  </div>
+                )}
+
                 <input
                   className="ui-input"
                   required
@@ -1553,7 +1742,7 @@ export default function AdminView({
                   className="ui-input"
                   rows={4}
                   required
-                  placeholder={lang === 'de' ? 'Nachricht ans Team…' : 'Message to the team…'}
+                  placeholder={lang === 'de' ? 'Nachricht schreiben…' : 'Write your message…'}
                   value={noticeBody}
                   onChange={(e) => setNoticeBody(e.target.value)}
                   style={{ height: 'auto', padding: '10px 14px' }}
@@ -1584,12 +1773,33 @@ export default function AdminView({
               </div>
               <div className="mm-list-pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {notices.map((n) => {
-                  const confirmedUsers = activeStaff.filter((u) => n.acknowledgedByIds.includes(u.id));
-                  const pendingUsers = activeStaff.filter((u) => !n.acknowledgedByIds.includes(u.id));
+                  const targeted = getTargetedStaff(n, activeStaff);
+                  const confirmedUsers = targeted.filter((u) => n.acknowledgedByIds.includes(u.id));
+                  const pendingUsers = targeted.filter((u) => !n.acknowledgedByIds.includes(u.id));
+                  const scopeLabel =
+                    n.targetScope === 'staff'
+                      ? `${lang === 'de' ? 'Mitarbeiter' : 'Worker(s)'}: ${targeted.map((u) => fullName(u)).join(', ')}`
+                      : n.targetScope === 'department' && n.targetDepartments?.length
+                        ? `Team: ${n.targetDepartments.join(', ')}`
+                        : lang === 'de'
+                          ? 'Alle Mitarbeiter'
+                          : 'Everyone';
                   return (
                     <div key={n.id} className="mm-detail-box" style={{ gap: 8, padding: 'var(--space-4)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                         <div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 4 }}>
+                            <span className={`badge ${n.type === 'warning' ? 'badge--danger' : 'badge--neutral'}`}>
+                              {n.type === 'warning'
+                                ? `⚠️ ${t(lang, 'warningTag')}`
+                                : n.type === 'reminder'
+                                  ? t(lang, 'reminderTag')
+                                  : n.type === 'shift_change'
+                                    ? t(lang, 'shiftChangeTag')
+                                    : t(lang, 'announcementTag')}
+                            </span>
+                            <span className="badge badge--ink">{scopeLabel}</span>
+                          </div>
                           <strong style={{ fontSize: 13.5, color: 'var(--text-strong)' }}>{renderMmText(n.title)}</strong>
                           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{n.body}</div>
                         </div>
@@ -1604,7 +1814,7 @@ export default function AdminView({
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                         <span className={`badge ${pendingUsers.length === 0 ? 'badge--success' : 'badge--warning'}`}>
-                          {t(lang, 'confirmedBy')}: {confirmedUsers.length}/{activeStaff.length}
+                          {t(lang, 'confirmedBy')}: {confirmedUsers.length}/{targeted.length}
                         </span>
                         {n.mandatoryPopup && <span className="badge badge--ink">Pflicht-Pop-Up</span>}
                       </div>

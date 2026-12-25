@@ -315,6 +315,9 @@ module.exports = (db) => {
         body: n.body,
         type: n.type,
         mandatoryPopup: Boolean(n.mandatory_popup),
+        targetScope: n.target_scope || 'all',
+        targetUserIds: Array.isArray(n.target_user_ids) ? n.target_user_ids : [],
+        targetDepartments: Array.isArray(n.target_departments) ? n.target_departments : [],
         createdBy: n.created_by || '',
         createdAt: n.created_at,
         acknowledgedByIds: ackMap.get(n.id) || [],
@@ -333,13 +336,32 @@ module.exports = (db) => {
     try {
       const id = crypto.randomUUID();
       const created = await db.get(
-        `INSERT INTO company_notices (id, company, title, body, type, mandatory_popup, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `INSERT INTO company_notices (
+           id, company, title, body, type, mandatory_popup, target_scope, target_user_ids, target_departments, created_by
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          RETURNING *`,
-        [id, data.company || 'all', data.title, data.body, data.type, data.mandatoryPopup, currentUserId(req)]
+        [
+          id,
+          data.company || 'all',
+          data.title,
+          data.body,
+          data.type,
+          data.mandatoryPopup,
+          data.targetScope || 'all',
+          data.targetUserIds || [],
+          data.targetDepartments || [],
+          currentUserId(req),
+        ]
       );
 
-      await logAuditEntry(db, currentUserId(req), 'NOTICE_SENT', `Published notice: ${data.title}`, req.ip);
+      await logAuditEntry(
+        db,
+        currentUserId(req),
+        'NOTICE_SENT',
+        `Published ${data.type} (${data.targetScope || 'all'}): ${data.title}`,
+        req.ip
+      );
       return res.status(201).json({
         notice: {
           id: created?.id || id,
@@ -348,6 +370,11 @@ module.exports = (db) => {
           body: created?.body || data.body,
           type: created?.type || data.type,
           mandatoryPopup: Boolean(created?.mandatory_popup ?? data.mandatoryPopup),
+          targetScope: created?.target_scope || data.targetScope || 'all',
+          targetUserIds: Array.isArray(created?.target_user_ids) ? created.target_user_ids : data.targetUserIds || [],
+          targetDepartments: Array.isArray(created?.target_departments)
+            ? created.target_departments
+            : data.targetDepartments || [],
           createdBy: currentUserId(req),
           createdAt: created?.created_at || new Date().toISOString(),
           acknowledgedByIds: [],

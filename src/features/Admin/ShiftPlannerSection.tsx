@@ -24,6 +24,8 @@ import {
   fullName,
   type CompanySettings,
   type MmCompanyId,
+  type NoticeTargetScope,
+  type NoticeType,
   type ShiftItem,
   type StaffUser,
   type VacationRequest,
@@ -92,8 +94,11 @@ interface ShiftPlannerSectionProps {
     company?: MmCompanyId;
     title: string;
     body: string;
-    type: 'shift_change' | 'announcement';
+    type: NoticeType;
     mandatoryPopup: boolean;
+    targetScope?: NoticeTargetScope;
+    targetUserIds?: string[];
+    targetDepartments?: string[];
   }) => void;
 }
 
@@ -311,6 +316,8 @@ export default function ShiftPlannerSection({
         body: warningTrimmed ? `${summary} · ⚠️ ${warningTrimmed}` : summary,
         type: 'shift_change',
         mandatoryPopup: true,
+        targetScope: 'staff',
+        targetUserIds: [selectedWorker.id],
       });
     }
 
@@ -459,6 +466,8 @@ export default function ShiftPlannerSection({
         body: bodyParts.join(' · '),
         type: 'shift_change',
         mandatoryPopup: true,
+        targetScope: 'staff',
+        targetUserIds: cateringRoster.map((r) => r.userId),
       });
     }
 
