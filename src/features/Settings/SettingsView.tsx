@@ -367,32 +367,15 @@ export default function SettingsView({
         </div>
       </section>
 
-      {/* Account & Persistent Session Logout (Instagram / WhatsApp style) */}
+      {/* Account & Logout */}
       <section className="card">
         <div className="ui-card-head">
           <div>
-            <h2 className="ui-section-title">{lang === 'de' ? 'Konto & Sitzung' : 'Account & Session'}</h2>
+            <h2 className="ui-section-title">{lang === 'de' ? 'Konto' : 'Account'}</h2>
             <span className="ui-caption">
               {fullName(me)} (@{me.username}) · {isAdmin ? 'Administration' : 'Mitarbeiter'}
             </span>
           </div>
-          <span className="badge badge--success">
-            {lang === 'de' ? 'Dauerhaft angemeldet' : 'Always signed in'}
-          </span>
-        </div>
-        <div
-          style={{
-            padding: 'var(--space-6)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 16,
-          }}
-        >
-          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-muted)', maxWidth: 520, lineHeight: 1.55 }}>
-            {t(lang, 'stayLoggedInHint')}
-          </p>
           <button type="button" className="btn btn--danger" onClick={onLogout}>
             <LogOut size={16} aria-hidden="true" /> {t(lang, 'logout')}
           </button>
