@@ -152,7 +152,9 @@ export default function AdminView({
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [newRole, setNewRole] = useState<'staff' | 'admin'>('staff');
-  const [newDept, setNewDept] = useState(settings.departments[1] || settings.departments[0] || 'Service');
+  const [newDepts, setNewDepts] = useState<string[]>([
+    settings.departments[1] || settings.departments[0] || 'Service',
+  ]);
   const [staffSearch, setStaffSearch] = useState('');
   const [staffDeptFilter, setStaffDeptFilter] = useState('all');
   const [credentialToast, setCredentialToast] = useState<{ username: string; pin: string; label: string } | null>(null);
@@ -312,6 +314,9 @@ export default function AdminView({
       return;
     }
 
+    const uniqueDepts = Array.from(new Set(newDepts.filter(Boolean)));
+    const finalDepts = uniqueDepts.length > 0 ? uniqueDepts : [settings.departments[0] || 'Service'];
+
     const res = await onAddStaff({
       username: cleanedUsername,
       password: cleanedPin || undefined,
@@ -320,7 +325,7 @@ export default function AdminView({
       lastName: lastName.trim(),
       phone: phone.trim(),
       role: newRole,
-      departments: [newDept],
+      departments: finalDepts,
       preferredLanguage: 'de',
     });
 
@@ -340,6 +345,7 @@ export default function AdminView({
     setNewPin('');
     setEmail('');
     setPhone('');
+    setNewDepts([settings.departments[1] || settings.departments[0] || 'Service']);
   };
 
   const handleResetPin = async (u: StaffUser) => {
@@ -695,78 +701,148 @@ export default function AdminView({
               onSubmit={handleCreateStaff}
               style={{
                 padding: 'var(--space-5) var(--space-6)',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
-                gap: 12,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 14,
               }}
             >
-              <input
-                className="ui-input"
-                required
-                placeholder={lang === 'de' ? 'Vorname' : 'First name'}
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-              />
-              <input
-                className="ui-input"
-                required
-                placeholder={lang === 'de' ? 'Nachname' : 'Last name'}
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-              />
-              <input
-                className="ui-input"
-                required
-                maxLength={24}
-                placeholder={lang === 'de' ? 'Kurzer Benutzername (z.B. sophie)' : 'Short username (e.g. sophie)'}
-                value={newUsername}
-                onChange={(e) => setNewUsername(e.target.value.replace(/[^a-zA-Z0-9._-]/g, ''))}
-              />
-              <input
-                className="ui-input"
-                inputMode="numeric"
-                maxLength={12}
-                placeholder={lang === 'de' ? 'Zahlen-PIN (optional, 4-12)' : 'Numeric PIN (optional)'}
-                value={newPin}
-                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 12))}
-              />
-              <input
-                className="ui-input"
-                type="email"
-                placeholder={lang === 'de' ? 'E-Mail (optional)' : 'Email (optional)'}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-              <input
-                className="ui-input"
-                placeholder={lang === 'de' ? 'Telefon' : 'Phone'}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-              <select
-                className="ui-select"
-                style={{ width: '100%' }}
-                value={newDept}
-                onChange={(e) => setNewDept(e.target.value)}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                  gap: 12,
+                }}
               >
-                {settings.departments.map((d) => (
-                  <option key={d} value={d}>
-                    {localizeDepartment(d, lang)}
-                  </option>
+                <input
+                  className="ui-input"
+                  required
+                  placeholder={lang === 'de' ? 'Vorname' : 'First name'}
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                />
+                <input
+                  className="ui-input"
+                  required
+                  placeholder={lang === 'de' ? 'Nachname' : 'Last name'}
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                />
+                <input
+                  className="ui-input"
+                  required
+                  maxLength={24}
+                  placeholder={lang === 'de' ? 'Kurzer Benutzername (z.B. osman)' : 'Short username (e.g. osman)'}
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value.replace(/[^a-zA-Z0-9._-]/g, ''))}
+                />
+                <input
+                  className="ui-input"
+                  inputMode="numeric"
+                  maxLength={12}
+                  placeholder={lang === 'de' ? 'Zahlen-PIN (optional, 4-12)' : 'Numeric PIN (optional)'}
+                  value={newPin}
+                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                />
+                <input
+                  className="ui-input"
+                  type="email"
+                  placeholder={lang === 'de' ? 'E-Mail (optional)' : 'Email (optional)'}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+                <input
+                  className="ui-input"
+                  placeholder={lang === 'de' ? 'Telefon' : 'Phone'}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </div>
+
+              {/* Multi-Role Picker (Role 1, Role 2, Role 3...) + Account Type + Create */}
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'flex-end',
+                  gap: 12,
+                }}
+              >
+                {newDepts.map((deptVal, idx) => (
+                  <div
+                    key={idx}
+                    className="mm-auth-field"
+                    style={{ minWidth: 190, flex: '0 1 220px' }}
+                  >
+                    <label>
+                      {lang === 'de' ? `Rolle / Bereich ${idx + 1}` : `Role ${idx + 1}`}
+                    </label>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <select
+                        className="ui-select"
+                        style={{ width: '100%' }}
+                        value={deptVal}
+                        onChange={(e) =>
+                          setNewDepts((prev) =>
+                            prev.map((item, i) => (i === idx ? e.target.value : item))
+                          )
+                        }
+                      >
+                        {settings.departments.map((d) => (
+                          <option key={d} value={d}>
+                            {localizeDepartment(d, lang)}
+                          </option>
+                        ))}
+                      </select>
+                      {idx > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--sm"
+                          aria-label={lang === 'de' ? 'Rolle entfernen' : 'Remove role'}
+                          onClick={() =>
+                            setNewDepts((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 ))}
-              </select>
-              <select
-                className="ui-select"
-                style={{ width: '100%' }}
-                value={newRole}
-                onChange={(e) => setNewRole(e.target.value as 'staff' | 'admin')}
-              >
-                <option value="staff">Mitarbeiter</option>
-                <option value="admin">Administration (Büro)</option>
-              </select>
-              <button type="submit" className="btn btn--primary">
-                <Plus size={15} /> {lang === 'de' ? 'Anlegen' : 'Create'}
-              </button>
+
+                {newDepts.length < settings.departments.length && (
+                  <button
+                    type="button"
+                    className="btn btn--secondary"
+                    onClick={() => {
+                      const nextUnused =
+                        settings.departments.find((d) => !newDepts.includes(d)) ||
+                        settings.departments[0] ||
+                        'Service';
+                      setNewDepts((prev) => [...prev, nextUnused]);
+                    }}
+                  >
+                    <Plus size={14} />{' '}
+                    {lang === 'de' ? 'Weitere Rollen' : 'More role options'}
+                  </button>
+                )}
+
+                <div className="mm-auth-field" style={{ minWidth: 170, flex: '0 1 200px' }}>
+                  <label>{lang === 'de' ? 'Konto-Typ' : 'Account Type'}</label>
+                  <select
+                    className="ui-select"
+                    style={{ width: '100%' }}
+                    value={newRole}
+                    onChange={(e) => setNewRole(e.target.value as 'staff' | 'admin')}
+                  >
+                    <option value="staff">Mitarbeiter</option>
+                    <option value="admin">Administration (Büro)</option>
+                  </select>
+                </div>
+
+                <button type="submit" className="btn btn--primary" style={{ marginLeft: 'auto' }}>
+                  <Plus size={15} /> {lang === 'de' ? 'Anlegen' : 'Create'}
+                </button>
+              </div>
             </form>
           </section>
 
