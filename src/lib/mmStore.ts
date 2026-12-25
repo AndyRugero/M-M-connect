@@ -9,6 +9,7 @@ import type {
   StaffUser,
   VacationRequest,
   WeeklyAvailabilityPlan,
+  WorkerMessage,
 } from '../types/mmTypes';
 
 const STORE_KEY = 'mm_connect_workspace_v7';
@@ -21,6 +22,7 @@ export interface WorkspaceState {
   vacations: VacationRequest[];
   notices: MandatoryNotice[];
   availabilityPlans: WeeklyAvailabilityPlan[];
+  workerMessages: WorkerMessage[];
   auditLogs: AuditLogItem[];
   checkIns: QrCheckInRecord[];
   settings: CompanySettings;
@@ -279,6 +281,30 @@ const INITIAL_STATE: WorkspaceState = {
       updatedAt: '2026-12-24T11:05:00Z',
     },
   ],
+  workerMessages: [
+    {
+      id: 'wmsg-1',
+      userId: DEMO_STAFF.id,
+      staffName: 'Lukas Berger',
+      username: 'lukas',
+      category: 'shift_question',
+      subject: 'Dienst am Samstag 26.12.',
+      body: 'Hallo Büro, ich kann am Samstag auch beim Aufbau um 13:30 Uhr helfen falls noch jemand gebraucht wird.',
+      readByAdmin: false,
+      createdAt: '2026-12-25T10:15:00Z',
+    },
+    {
+      id: 'wmsg-2',
+      userId: '55555555-5555-4555-8555-555555555555',
+      staffName: 'Marko Kovac',
+      username: 'marko',
+      category: 'note',
+      subject: 'Führerschein / Fahrer',
+      body: 'Kurze Info: Ich bin nächste Woche wieder als Fahrer für Vösendorf & Wien einsatzbereit.',
+      readByAdmin: false,
+      createdAt: '2026-12-25T11:40:00Z',
+    },
+  ],
   auditLogs: [
     {
       id: 'aud-1',
@@ -330,6 +356,9 @@ export function loadWorkspace(): WorkspaceState {
         availabilityPlans: Array.isArray(parsed.availabilityPlans)
           ? parsed.availabilityPlans
           : INITIAL_STATE.availabilityPlans,
+        workerMessages: Array.isArray(parsed.workerMessages)
+          ? parsed.workerMessages
+          : INITIAL_STATE.workerMessages,
         auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : INITIAL_STATE.auditLogs,
         checkIns: Array.isArray(parsed.checkIns) ? parsed.checkIns : INITIAL_STATE.checkIns,
         settings: mergedSettings,

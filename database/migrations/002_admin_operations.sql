@@ -123,3 +123,16 @@ CREATE TABLE IF NOT EXISTS qr_checkins (
 );
 
 CREATE INDEX IF NOT EXISTS idx_qr_checkins_verified_at ON qr_checkins (verified_at DESC);
+
+CREATE TABLE IF NOT EXISTS worker_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category TEXT NOT NULL DEFAULT 'note' CHECK (category IN ('note', 'late_or_sick', 'shift_question', 'reminder')),
+  subject TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL,
+  read_by_admin BOOLEAN NOT NULL DEFAULT FALSE,
+  read_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_worker_messages_created_at ON worker_messages (created_at DESC);

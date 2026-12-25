@@ -194,6 +194,21 @@ export interface WeeklyAvailabilityPlan {
   updatedAt: string;
 }
 
+export type WorkerMessageCategory = 'note' | 'late_or_sick' | 'shift_question' | 'reminder';
+
+export interface WorkerMessage {
+  id: string;
+  userId: string;
+  staffName: string;
+  username: string;
+  category: WorkerMessageCategory;
+  subject: string;
+  body: string;
+  readByAdmin: boolean;
+  readAt?: string;
+  createdAt: string;
+}
+
 export interface AuditLogItem {
   id: string;
   userId?: string | null;

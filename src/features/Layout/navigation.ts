@@ -147,7 +147,7 @@ export function navGroupsFor({
         id: 'admin-system',
         label: t(lang, 'groupAdminSystem'),
         items: [
-          { view: 'admin-notices', label: t(lang, 'adminNotices'), icon: BellRing },
+          { view: 'admin-notices', label: t(lang, 'adminNotices'), icon: BellRing, badge: unread },
           { view: 'admin-qr', label: t(lang, 'adminQr'), icon: ScanLine },
           { view: 'settings', label: t(lang, 'settings'), icon: Settings },
           { view: 'admin-audit', label: t(lang, 'adminAudit'), icon: ScrollText },

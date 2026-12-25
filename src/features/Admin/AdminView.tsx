@@ -14,9 +14,11 @@ import {
   KeyRound,
   Lock,
   Mail,
+  MessageSquare,
   Palmtree,
   Plus,
   QrCode,
+  Reply,
   ScanLine,
   ScrollText,
   Search,
@@ -53,6 +55,7 @@ import {
   type StaffUser,
   type VacationRequest,
   type WeeklyAvailabilityPlan,
+  type WorkerMessage,
 } from '../../types/mmTypes';
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
 import { localizeDepartment, t } from '../../lib/i18n';
@@ -72,6 +75,7 @@ interface AdminViewProps {
   hours: HoursEntry[];
   vacations: VacationRequest[];
   notices: MandatoryNotice[];
+  workerMessages: WorkerMessage[];
   availabilityPlans: WeeklyAvailabilityPlan[];
   auditLogs: AuditLogItem[];
   checkIns: QrCheckInRecord[];
@@ -116,6 +120,8 @@ interface AdminViewProps {
     targetDepartments?: string[];
   }) => void;
   onDeleteNotice: (noticeId: string) => void;
+  onMarkWorkerMessageRead: (messageId: string) => void;
+  onDeleteWorkerMessage: (messageId: string) => void;
   onVerifyQrToken: (token: string) => Promise<{ valid: boolean; staff?: StaffUser; error?: string }>;
 }
 
@@ -128,6 +134,7 @@ export default function AdminView({
   hours,
   vacations,
   notices,
+  workerMessages,
   availabilityPlans,
   auditLogs,
   checkIns,
@@ -147,6 +154,8 @@ export default function AdminView({
   onDecideVacation,
   onSendNotice,
   onDeleteNotice,
+  onMarkWorkerMessageRead,
+  onDeleteWorkerMessage,
   onVerifyQrToken,
 }: AdminViewProps) {
   const planningWindow = useMemo(() => getNextWeekPlanningWindow(new Date()), []);
@@ -1532,11 +1541,193 @@ export default function AdminView({
             context={
               <span>
                 {lang === 'de'
-                  ? 'Team-Meldungen mit optionalem Pflicht-Pop-Up und genauer Lesebestätigung pro Mitarbeiter.'
-                  : 'Team announcements with optional mandatory pop-up and per-employee read receipts.'}
+                  ? 'Meldungen & Warnungen gezielt senden sowie alle Notizen deiner Mitarbeiter direkt hier lesen.'
+                  : 'Send targeted notices & warnings and read all notes sent by your workers right here.'}
               </span>
             }
+            stats={[
+              {
+                label: lang === 'de' ? 'Ungelesene Mitarbeiter-Notizen' : 'Unread Worker Notes',
+                value: workerMessages.filter((m) => !m.readByAdmin).length,
+              },
+              {
+                label: lang === 'de' ? 'Mitarbeiter-Notizen' : 'Worker Notes',
+                value: workerMessages.length,
+              },
+              {
+                label: lang === 'de' ? 'Gesendete Meldungen' : 'Sent Notices',
+                value: notices.length,
+              },
+            ]}
           />
+
+          {/* INBOX: Notes sent by My Workers (Direct Messages + Availability Notes) */}
+          <section className="card">
+            <div className="ui-card-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <MessageSquare size={18} aria-hidden="true" />
+                <div>
+                  <h2 className="ui-section-title">
+                    {lang === 'de' ? 'Notizen meiner Mitarbeiter (Posteingang)' : 'Notes from My Workers (Inbox)'}
+                  </h2>
+                  <span className="ui-caption">
+                    {lang === 'de'
+                      ? 'Alle direkten Nachrichten deiner Mitarbeiter — mit 1-Klick-Antwort als Pop-Up'
+                      : 'All direct notes sent by your workers — click Reply to respond directly'}
+                  </span>
+                </div>
+              </div>
+              <span className={`badge ${workerMessages.some((m) => !m.readByAdmin) ? 'badge--warning' : 'badge--success'}`}>
+                {workerMessages.filter((m) => !m.readByAdmin).length}{' '}
+                {lang === 'de' ? 'ungelesen' : 'unread'}
+              </span>
+            </div>
+
+            <div className="mm-list-pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {workerMessages.length === 0 ? (
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
+                  {lang === 'de'
+                    ? 'Aktuell keine direkten Notizen von Mitarbeitern.'
+                    : 'No direct notes from workers yet.'}
+                </p>
+              ) : (
+                workerMessages.map((m) => {
+                  const catLabel =
+                    m.category === 'late_or_sick'
+                      ? lang === 'de'
+                        ? 'Verspätung / Krank'
+                        : 'Late / Sick'
+                      : m.category === 'shift_question'
+                        ? lang === 'de'
+                          ? 'Dienst-Frage'
+                          : 'Shift Question'
+                        : m.category === 'reminder'
+                          ? lang === 'de'
+                            ? 'Erinnerung'
+                            : 'Reminder'
+                          : lang === 'de'
+                            ? 'Notiz'
+                            : 'Note';
+                  return (
+                    <div
+                      key={m.id}
+                      className="mm-detail-box"
+                      style={{
+                        gap: 8,
+                        padding: 'var(--space-4)',
+                        borderColor: !m.readByAdmin ? 'var(--accent-600)' : undefined,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
+                        <div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 4 }}>
+                            <strong style={{ fontSize: 14, color: 'var(--text-strong)' }}>{m.staffName}</strong>
+                            <code style={{ fontSize: 11.5, opacity: 0.75 }}>@{m.username}</code>
+                            <span className={`badge ${m.category === 'late_or_sick' ? 'badge--danger' : 'badge--neutral'}`}>
+                              {catLabel}
+                            </span>
+                            {!m.readByAdmin && (
+                              <span className="badge badge--warning">{lang === 'de' ? 'Neu' : 'New'}</span>
+                            )}
+                          </div>
+                          {m.subject && (
+                            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-strong)', marginBottom: 2 }}>
+                              {m.subject}
+                            </div>
+                          )}
+                          <div style={{ fontSize: 13, color: 'var(--text-body)', lineHeight: 1.5 }}>{m.body}</div>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                            {new Date(m.createdAt).toLocaleString(lang === 'de' ? 'de-AT' : 'en-GB')}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {!m.readByAdmin && (
+                            <button
+                              type="button"
+                              className="btn btn--primary btn--sm"
+                              onClick={() => onMarkWorkerMessageRead(m.id)}
+                            >
+                              <Check size={13} /> {lang === 'de' ? 'Gelesen' : 'Mark Read'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn--secondary btn--sm"
+                            onClick={() => {
+                              setNoticeScope('staff');
+                              setNoticeTargetUserIds([m.userId]);
+                              setNoticeType('announcement');
+                              setNoticeTitle(
+                                m.subject
+                                  ? `Re: ${m.subject}`
+                                  : lang === 'de'
+                                    ? `Antwort an ${m.staffName}`
+                                    : `Reply to ${m.staffName}`
+                              );
+                              onMarkWorkerMessageRead(m.id);
+                            }}
+                          >
+                            <Reply size={13} /> {lang === 'de' ? 'Antworten' : 'Reply'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--sm"
+                            aria-label="Delete"
+                            onClick={() => onDeleteWorkerMessage(m.id)}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+
+              {/* Also surface Availability Plan Notes from workers right here */}
+              {availabilityPlans.some((p) => p.notes.trim().length > 0) && (
+                <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <strong style={{ fontSize: 12, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    {lang === 'de' ? 'Verfügbarkeits-Notizen aus dem Kalender' : 'Calendar Availability Notes'}
+                  </strong>
+                  {availabilityPlans
+                    .filter((p) => p.notes.trim().length > 0)
+                    .map((p) => {
+                      const u = staff.find((s) => s.id === p.userId);
+                      return (
+                        <div key={p.id} className="mm-mini-row" style={{ flexWrap: 'wrap', gap: 6 }}>
+                          <div style={{ fontSize: 13 }}>
+                            <strong>{u ? fullName(u) : p.userId}</strong>{' '}
+                            <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                              ({formatShortDate(p.weekStart, lang)}):
+                            </span>{' '}
+                            {p.notes}
+                          </div>
+                          {u && (
+                            <button
+                              type="button"
+                              className="btn btn--secondary btn--sm"
+                              onClick={() => {
+                                setNoticeScope('staff');
+                                setNoticeTargetUserIds([u.id]);
+                                setNoticeTitle(
+                                  lang === 'de'
+                                    ? `Rückmeldung zu deiner Verfügbarkeit (${formatShortDate(p.weekStart, 'de')})`
+                                    : `Regarding your availability (${formatShortDate(p.weekStart, 'en')})`
+                                );
+                              }}
+                            >
+                              <Reply size={12} /> {lang === 'de' ? 'Antworten' : 'Reply'}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+          </section>
 
           <div className="mm-admin-grid-2">
             <section className="card">

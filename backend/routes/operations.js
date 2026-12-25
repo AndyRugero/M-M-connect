@@ -8,6 +8,7 @@ const {
   adminUpdateTimeEntrySchema,
   vacationRequestSchema,
   vacationDecisionSchema,
+  workerMessageSchema,
   calculateNetMinutes,
   minutesToDecimalHours,
 } = require('@mm/shared');
@@ -642,6 +643,103 @@ module.exports = (db) => {
       return sendError(res, err, 'Failed to acknowledge notice.');
     }
   });
+
+  // ==================== WORKER -> ADMIN NOTES / MESSAGES ====================
+  const mapWorkerMsg = (row) => ({
+    id: row.id,
+    userId: row.user_id,
+    staffName: row.staff_name || `${row.first_name || ''} ${row.last_name || ''}`.trim() || row.username || '',
+    username: row.username || '',
+    category: row.category || 'note',
+    subject: row.subject || '',
+    body: row.body,
+    readByAdmin: Boolean(row.read_by_admin),
+    readAt: row.read_at || undefined,
+    createdAt: row.created_at || new Date().toISOString(),
+  });
+
+  router.get('/worker-messages', authenticateToken, async (req, res) => {
+    try {
+      const uid = currentUserId(req);
+      const admin = isAdmin(req);
+      const rows = admin
+        ? await db.all(
+            `SELECT m.*, u.first_name, u.last_name, u.username
+             FROM worker_messages m
+             LEFT JOIN users u ON u.id = m.user_id
+             ORDER BY m.created_at DESC
+             LIMIT 150`
+          )
+        : await db.all(
+            `SELECT m.*, u.first_name, u.last_name, u.username
+             FROM worker_messages m
+             LEFT JOIN users u ON u.id = m.user_id
+             WHERE m.user_id = $1
+             ORDER BY m.created_at DESC
+             LIMIT 100`,
+            [uid]
+          );
+      return res.status(200).json({ messages: rows.map(mapWorkerMsg) });
+    } catch (err) {
+      return sendError(res, err, 'Failed to load worker messages.');
+    }
+  });
+
+  router.post('/worker-messages', authenticateToken, async (req, res) => {
+    const data = parseOr400(workerMessageSchema, req.body, res);
+    if (!data) return;
+    try {
+      const id = crypto.randomUUID();
+      const uid = currentUserId(req);
+      const created = await db.get(
+        `INSERT INTO worker_messages (id, user_id, category, subject, body)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING *`,
+        [id, uid, data.category, data.subject, data.body]
+      );
+      await logAuditEntry(db, uid, 'WORKER_NOTE_SENT', `Worker sent note (${data.category})`, req.ip);
+      return res.status(201).json({
+        message: mapWorkerMsg(created || { id, user_id: uid, ...data, read_by_admin: false }),
+      });
+    } catch (err) {
+      return sendError(res, err, 'Failed to send note to administration.');
+    }
+  });
+
+  router.patch(
+    '/admin/worker-messages/:id/read',
+    authenticateToken,
+    requireRole(['admin']),
+    requireUuidParam('id'),
+    async (req, res) => {
+      try {
+        const updated = await db.get(
+          `UPDATE worker_messages SET read_by_admin = TRUE, read_at = NOW() WHERE id = $1 RETURNING *`,
+          [req.params.id]
+        );
+        if (!updated) return res.status(404).json({ error: 'Worker message not found.' });
+        return res.status(200).json({ message: mapWorkerMsg(updated) });
+      } catch (err) {
+        return sendError(res, err, 'Failed to mark worker note as read.');
+      }
+    }
+  );
+
+  router.delete(
+    '/admin/worker-messages/:id',
+    authenticateToken,
+    requireRole(['admin']),
+    requireUuidParam('id'),
+    async (req, res) => {
+      try {
+        const del = await db.run('DELETE FROM worker_messages WHERE id = $1', [req.params.id]);
+        if (!del.changes) return res.status(404).json({ error: 'Worker message not found.' });
+        return res.status(200).json({ deleted: true });
+      } catch (err) {
+        return sendError(res, err, 'Failed to delete worker message.');
+      }
+    }
+  );
 
   return router;
 };

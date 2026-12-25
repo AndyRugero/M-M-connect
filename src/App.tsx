@@ -22,6 +22,8 @@ import {
   type StaffUser,
   type VacationRequest,
   type WeeklyAvailabilityPlan,
+  type WorkerMessage,
+  type WorkerMessageCategory,
 } from './types/mmTypes';
 import { getNextWeekPlanningWindow } from './features/Availability/availabilityUtils';
 import AuthView from './features/Auth/AuthView';
@@ -111,12 +113,13 @@ export default function App() {
       if (cancelled) return;
 
       if (me.role === 'admin') {
-        const [staffRes, availRes, hoursRes, vacRes, auditRes] = await Promise.all([
+        const [staffRes, availRes, hoursRes, vacRes, auditRes, msgRes] = await Promise.all([
           apiFetch<{ staff: StaffUser[] }>('/admin/staff'),
           apiFetch<{ plans: WeeklyAvailabilityPlan[] }>('/admin/availability'),
           apiFetch<{ hours: HoursEntry[] }>('/admin/hours'),
           apiFetch<{ vacations: VacationRequest[] }>('/admin/vacations'),
           apiFetch<{ logs: AuditLogItem[] }>('/admin/audit-logs'),
+          apiFetch<{ messages: WorkerMessage[] }>('/worker-messages'),
         ]);
         if (cancelled) return;
         setWorkspace((prev) => ({
@@ -129,12 +132,14 @@ export default function App() {
           hours: hoursRes.ok ? hoursRes.data.hours : prev.hours,
           vacations: vacRes.ok ? vacRes.data.vacations : prev.vacations,
           auditLogs: auditRes.ok ? auditRes.data.logs : prev.auditLogs,
+          workerMessages: msgRes.ok ? msgRes.data.messages : prev.workerMessages,
         }));
       } else {
-        const [availRes, hoursRes, vacRes] = await Promise.all([
+        const [availRes, hoursRes, vacRes, msgRes] = await Promise.all([
           apiFetch<{ plans: WeeklyAvailabilityPlan[] }>('/availability'),
           apiFetch<{ hours: HoursEntry[] }>('/hours'),
           apiFetch<{ vacations: VacationRequest[] }>('/vacations'),
+          apiFetch<{ messages: WorkerMessage[] }>('/worker-messages'),
         ]);
         if (cancelled) return;
         setWorkspace((prev) => ({
@@ -145,6 +150,7 @@ export default function App() {
           availabilityPlans: availRes.ok ? availRes.data.plans : prev.availabilityPlans,
           hours: hoursRes.ok ? hoursRes.data.hours : prev.hours,
           vacations: vacRes.ok ? vacRes.data.vacations : prev.vacations,
+          workerMessages: msgRes.ok ? msgRes.data.messages : prev.workerMessages,
         }));
       }
     };
@@ -218,6 +224,8 @@ export default function App() {
 
   const visibleNotices = workspace.notices.filter((n) => isNoticeForUser(n, me));
   const unreadNotices = visibleNotices.filter((n) => !n.acknowledgedByIds.includes(me.id));
+  const unreadWorkerNotesCount = workspace.workerMessages.filter((m) => !m.readByAdmin).length;
+  const sidebarBadgeCount = isAdmin ? unreadWorkerNotesCount : unreadNotices.length;
   const blockingNotice = !isAdmin ? (unreadNotices.find((n) => n.mandatoryPopup) ?? null) : null;
 
   // ===== STAFF + SHARED HANDLERS =====
@@ -580,6 +588,56 @@ export default function App() {
     }
   };
 
+  const handleSendWorkerMessage = (msg: {
+    category: WorkerMessageCategory;
+    subject: string;
+    body: string;
+  }) => {
+    const created: WorkerMessage = {
+      id: `wmsg-${Date.now()}`,
+      userId: me.id,
+      staffName: fullName(me),
+      username: me.username,
+      category: msg.category,
+      subject: msg.subject,
+      body: msg.body,
+      readByAdmin: false,
+      createdAt: new Date().toISOString(),
+    };
+    setWorkspace((prev) => ({ ...prev, workerMessages: [created, ...prev.workerMessages] }));
+    if (!isDemo) {
+      apiFetch<{ message: WorkerMessage }>('/worker-messages', { method: 'POST', body: msg }).then((res) => {
+        if (res.ok && res.data.message) {
+          setWorkspace((prev) => ({
+            ...prev,
+            workerMessages: prev.workerMessages.map((m) =>
+              m.id === created.id ? { ...res.data.message, staffName: fullName(me), username: me.username } : m
+            ),
+          }));
+        }
+      });
+    }
+  };
+
+  const handleMarkWorkerMessageRead = (messageId: string) => {
+    const now = new Date().toISOString();
+    setWorkspace((prev) => ({
+      ...prev,
+      workerMessages: prev.workerMessages.map((m) =>
+        m.id === messageId ? { ...m, readByAdmin: true, readAt: now } : m
+      ),
+    }));
+    if (!isDemo) apiFetch(`/admin/worker-messages/${messageId}/read`, { method: 'PATCH' });
+  };
+
+  const handleDeleteWorkerMessage = (messageId: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      workerMessages: prev.workerMessages.filter((m) => m.id !== messageId),
+    }));
+    if (!isDemo) apiFetch(`/admin/worker-messages/${messageId}`, { method: 'DELETE' });
+  };
+
   const handleDeleteNotice = (noticeId: string) => {
     setWorkspace((prev) => ({ ...prev, notices: prev.notices.filter((n) => n.id !== noticeId) }));
     appendAudit('NOTICE_DELETED', `Meldung gelöscht (${noticeId})`);
@@ -658,7 +716,7 @@ export default function App() {
         me={me}
         logoUrl={workspace.settings.logoUrl}
         companyName={workspace.settings.companyName}
-        unread={unreadNotices.length}
+        unread={sidebarBadgeCount}
         pendingVacations={pendingVacationsCount}
         missingAvailability={missingAvailCount}
         lang={lang}
@@ -676,7 +734,7 @@ export default function App() {
         <Topbar
           currentView={view}
           isAdmin={isAdmin}
-          unread={unreadNotices.length}
+          unread={sidebarBadgeCount}
           lang={lang}
           onToggleLang={toggleLang}
           theme={theme}
@@ -698,6 +756,7 @@ export default function App() {
               hours={workspace.hours}
               vacations={workspace.vacations}
               notices={workspace.notices}
+              workerMessages={workspace.workerMessages}
               availabilityPlans={workspace.availabilityPlans}
               auditLogs={workspace.auditLogs}
               checkIns={workspace.checkIns}
@@ -717,6 +776,8 @@ export default function App() {
               onDecideVacation={handleDecideVacation}
               onSendNotice={handleSendNotice}
               onDeleteNotice={handleDeleteNotice}
+              onMarkWorkerMessageRead={handleMarkWorkerMessageRead}
+              onDeleteWorkerMessage={handleDeleteWorkerMessage}
               onVerifyQrToken={handleVerifyQrToken}
             />
           )}
@@ -772,7 +833,9 @@ export default function App() {
               me={me}
               lang={lang}
               notices={visibleNotices}
+              mySentMessages={workspace.workerMessages.filter((m) => m.userId === me.id)}
               onAcknowledge={handleAcknowledgeNotice}
+              onSendMessageToAdmin={handleSendWorkerMessage}
             />
           )}
 

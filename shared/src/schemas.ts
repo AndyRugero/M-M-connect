@@ -142,6 +142,12 @@ export const vacationDecisionSchema = z.object({
   decisionNote: z.string().trim().max(500).optional().default(''),
 });
 
+export const workerMessageSchema = z.object({
+  category: z.enum(['note', 'late_or_sick', 'shift_question', 'reminder']).optional().default('note'),
+  subject: z.string().trim().max(160).optional().default(''),
+  body: z.string().trim().min(2, 'Message required').max(2000),
+});
+
 export const qrVerifySchema = z.object({
   token: z.string().trim().min(10, 'QR token required'),
   shiftId: z.string().uuid().optional(),
@@ -160,3 +166,4 @@ export type TimeEntryInput = z.infer<typeof timeEntrySchema>;
 export type AdminUpdateTimeEntryInput = z.infer<typeof adminUpdateTimeEntrySchema>;
 export type VacationRequestInput = z.infer<typeof vacationRequestSchema>;
 export type VacationDecisionInput = z.infer<typeof vacationDecisionSchema>;
+export type WorkerMessageInput = z.infer<typeof workerMessageSchema>;
