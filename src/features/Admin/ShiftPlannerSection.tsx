@@ -157,6 +157,7 @@ export default function ShiftPlannerSection({
   const [workerDefDress, setWorkerDefDress] = useState(settings.dressCodeTemplates[0] || '');
   const [workerNotify, setWorkerNotify] = useState(true);
   const [workerWarningNote, setWorkerWarningNote] = useState('');
+  const [allowUnmarkedDays, setAllowUnmarkedDays] = useState(false);
 
   const [workerDayDrafts, setWorkerDayDrafts] = useState<Record<string, WorkerDayDraft>>({});
 
@@ -198,6 +199,8 @@ export default function ShiftPlannerSection({
     availabilityPlans.find((p) => p.userId === userId && p.weekStart === weekStartIso);
 
   const selectedWorkerPlan = getWorkerWeekPlan(selectedWorker.id);
+  const workerSubmittedDatesCount = weekDates.filter((iso) => isWorkerAvailableOnDate(selectedWorker.id, iso)).length;
+  const workerHasSubmittedAvailability = workerSubmittedDatesCount > 0;
 
   // Selected day drafts for the currently displayed week
   const activeWorkerDraftList = useMemo(
@@ -691,14 +694,35 @@ export default function ShiftPlannerSection({
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
                 <strong style={{ fontSize: 13.5 }}>
-                  {lang === 'de'
-                    ? 'Tage anklicken, die du einteilen möchtest (Grün = Verfügbarkeit):'
-                    : 'Click each day you want to schedule (Green = Availability):'}
+                  {workerHasSubmittedAvailability
+                    ? lang === 'de'
+                      ? `Nur die grün markierten Tage (${workerSubmittedDatesCount}) von ${fullName(selectedWorker)} anklicken, um Einsatzort & Dienst zu wählen:`
+                      : `Click ${fullName(selectedWorker)}'s green marked availability days (${workerSubmittedDatesCount}) to choose where to assign them:`
+                    : lang === 'de'
+                      ? `${fullName(selectedWorker)} hat für diese Woche noch keine Tage gemeldet (Admin-Override aktiv):`
+                      : `${fullName(selectedWorker)} has not submitted days for this week yet (Admin override active):`}
                 </strong>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="button" className="btn btn--secondary btn--sm" onClick={selectAllAvailableDaysForWorker}>
-                    <Check size={13} /> {lang === 'de' ? 'Alle grünen Tage wählen' : 'Select all green days'}
-                  </button>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {workerHasSubmittedAvailability && (
+                    <>
+                      <button type="button" className="btn btn--secondary btn--sm" onClick={selectAllAvailableDaysForWorker}>
+                        <Check size={13} /> {lang === 'de' ? 'Alle grünen Tage wählen' : 'Select all green days'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        onClick={() => setAllowUnmarkedDays((v) => !v)}
+                      >
+                        {allowUnmarkedDays
+                          ? lang === 'de'
+                            ? 'Nur grüne Tage erlauben'
+                            : 'Restrict to green days'
+                          : lang === 'de'
+                            ? 'Admin-Override (alle Tage)'
+                            : 'Admin Override (all days)'}
+                      </button>
+                    </>
+                  )}
                   {activeWorkerDraftList.length > 0 && (
                     <button type="button" className="btn btn--ghost btn--sm" onClick={() => setWorkerDayDrafts({})}>
                       {lang === 'de' ? 'Leeren' : 'Clear'}
@@ -712,14 +736,25 @@ export default function ShiftPlannerSection({
                   const isAvail = isWorkerAvailableOnDate(selectedWorker.id, iso);
                   const isVac = isOnApprovedVacation(selectedWorker.id, iso);
                   const isSelected = Boolean(workerDayDrafts[iso]);
+                  const isSelectable = !isVac && (isAvail || !workerHasSubmittedAvailability || allowUnmarkedDays);
                   const dayLabel = (lang === 'de' ? WEEKDAY_NAMES_DE : WEEKDAY_NAMES_EN)[idx];
 
                   return (
                     <button
                       key={iso}
                       type="button"
+                      disabled={!isSelectable}
                       className={`mm-day-pick-btn ${isAvail ? 'is-avail' : ''} ${isVac ? 'is-vacation' : ''} ${isSelected ? 'is-selected' : ''}`}
-                      onClick={() => toggleWorkerDay(iso)}
+                      title={
+                        !isSelectable
+                          ? lang === 'de'
+                            ? 'Vom Mitarbeiter nicht als verfügbar markiert'
+                            : 'Not marked as available by this worker'
+                          : lang === 'de'
+                            ? 'Klicken, um Einsatzort & Dienst für diesen Tag zu wählen'
+                            : 'Click to choose where to take this worker on this day'
+                      }
+                      onClick={() => isSelectable && toggleWorkerDay(iso)}
                     >
                       <span className="mm-day-pick-num">
                         {idx + 1} · {dayLabel}
@@ -729,17 +764,17 @@ export default function ShiftPlannerSection({
                         <span className="badge badge--warning">Urlaub</span>
                       ) : isAvail ? (
                         <span className="mm-day-avail-pill">
-                          <Check size={11} /> {lang === 'de' ? 'Verfügbarkeit' : 'Available'}
+                          <Check size={11} /> {isSelected ? (lang === 'de' ? 'Gewählt' : 'Selected') : lang === 'de' ? 'Verfügbarkeit' : 'Available'}
                         </span>
                       ) : (
-                        <span style={{ fontSize: 11, opacity: 0.7 }}>
+                        <span style={{ fontSize: 11, opacity: 0.75 }}>
                           {isSelected
                             ? lang === 'de'
                               ? 'Gewählt ✓'
                               : 'Selected ✓'
                             : lang === 'de'
-                              ? 'Nicht gemeldet'
-                              : 'Not marked'}
+                              ? 'Nicht verfügbar'
+                              : 'Unavailable'}
                         </span>
                       )}
                     </button>

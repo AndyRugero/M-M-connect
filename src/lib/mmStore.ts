@@ -1,4 +1,5 @@
 import { DEFAULT_DEPARTMENTS, DEFAULT_DRESS_CODES } from '@mm/shared';
+import { getNextWeekPlanningWindow } from '../features/Availability/availabilityUtils';
 import type {
   AuditLogItem,
   CompanySettings,
@@ -57,6 +58,46 @@ export const DEMO_STAFF: StaffUser = {
   twoFactorEnabled: false,
   localPin: '123456',
 };
+
+function buildDefaultAvailabilityPlans(): WeeklyAvailabilityPlan[] {
+  const win = getNextWeekPlanningWindow(new Date());
+  const d = win.weekDates; // [Mon, Tue, Wed, Thu, Fri, Sat, Sun]
+  const nowIso = new Date().toISOString();
+  return [
+    {
+      id: `avail-seed-lukas-${win.weekStartIso}`,
+      userId: DEMO_STAFF.id,
+      weekStart: win.weekStartIso,
+      availableDates: [d[0], d[1], d[3], d[5], d[6]],
+      notes: 'Montag erst ab 15:00 Uhr verfügbar',
+      updatedAt: nowIso,
+    },
+    {
+      id: `avail-seed-sophie-${win.weekStartIso}`,
+      userId: '33333333-3333-4333-8333-333333333333',
+      weekStart: win.weekStartIso,
+      availableDates: [d[0], d[1], d[2], d[4], d[5]],
+      notes: 'Frühschicht bevorzugt (06:00)',
+      updatedAt: nowIso,
+    },
+    {
+      id: `avail-seed-elena-${win.weekStartIso}`,
+      userId: '44444444-4444-4444-8444-444444444444',
+      weekStart: win.weekStartIso,
+      availableDates: [d[2], d[3], d[4], d[5]],
+      notes: 'Abend-Events bevorzugt',
+      updatedAt: nowIso,
+    },
+    {
+      id: `avail-seed-marko-${win.weekStartIso}`,
+      userId: '55555555-5555-4555-8555-555555555555',
+      weekStart: win.weekStartIso,
+      availableDates: [d[0], d[2], d[4], d[5], d[6]],
+      notes: 'Als Fahrer & Aufbau verfügbar',
+      updatedAt: nowIso,
+    },
+  ];
+}
 
 const INITIAL_STATE: WorkspaceState = {
   staff: [
@@ -263,24 +304,7 @@ const INITIAL_STATE: WorkspaceState = {
       acknowledgedByIds: [DEMO_ADMIN.id, DEMO_STAFF.id],
     },
   ],
-  availabilityPlans: [
-    {
-      id: 'avail-seed-1',
-      userId: DEMO_STAFF.id,
-      weekStart: '2026-12-28',
-      availableDates: ['2026-12-28', '2026-12-29', '2026-12-31', '2027-01-02', '2027-01-03'],
-      notes: 'Montag erst ab 15:00 Uhr verfügbar',
-      updatedAt: '2026-12-24T10:20:00Z',
-    },
-    {
-      id: 'avail-seed-2',
-      userId: '33333333-3333-4333-8333-333333333333',
-      weekStart: '2026-12-28',
-      availableDates: ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'],
-      notes: 'Frühschicht bevorzugt (06:00)',
-      updatedAt: '2026-12-24T11:05:00Z',
-    },
-  ],
+  availabilityPlans: buildDefaultAvailabilityPlans(),
   workerMessages: [
     {
       id: 'wmsg-1',
@@ -338,6 +362,8 @@ const INITIAL_STATE: WorkspaceState = {
 };
 
 export function loadWorkspace(): WorkspaceState {
+  const defaultAvail = buildDefaultAvailabilityPlans();
+  const currentWeekStart = defaultAvail[0]?.weekStart;
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
@@ -349,13 +375,16 @@ export function loadWorkspace(): WorkspaceState {
         const nextDepts = u.departments.filter((d) => d.toLowerCase() !== 'hostess');
         return { ...u, departments: nextDepts.length ? nextDepts : ['Service'] };
       });
+      const existingPlans = Array.isArray(parsed.availabilityPlans) ? parsed.availabilityPlans : [];
+      const hasCurrentWeekPlans =
+        Boolean(currentWeekStart) && existingPlans.some((p) => p.weekStart === currentWeekStart);
+      const mergedPlans = hasCurrentWeekPlans ? existingPlans : [...defaultAvail, ...existingPlans];
+
       return {
         ...INITIAL_STATE,
         ...parsed,
         staff: cleanedStaff,
-        availabilityPlans: Array.isArray(parsed.availabilityPlans)
-          ? parsed.availabilityPlans
-          : INITIAL_STATE.availabilityPlans,
+        availabilityPlans: mergedPlans,
         workerMessages: Array.isArray(parsed.workerMessages)
           ? parsed.workerMessages
           : INITIAL_STATE.workerMessages,
@@ -368,18 +397,19 @@ export function loadWorkspace(): WorkspaceState {
     const legacyRaw = localStorage.getItem(LEGACY_STORE_KEY);
     if (legacyRaw) {
       const legacy = JSON.parse(legacyRaw) as Partial<WorkspaceState>;
+      const existingPlans = Array.isArray(legacy.availabilityPlans) ? legacy.availabilityPlans : [];
+      const hasCurrentWeekPlans =
+        Boolean(currentWeekStart) && existingPlans.some((p) => p.weekStart === currentWeekStart);
       return {
         ...INITIAL_STATE,
-        availabilityPlans: Array.isArray(legacy.availabilityPlans) && legacy.availabilityPlans.length > 0
-          ? legacy.availabilityPlans
-          : INITIAL_STATE.availabilityPlans,
+        availabilityPlans: hasCurrentWeekPlans ? existingPlans : [...defaultAvail, ...existingPlans],
         settings: { ...INITIAL_STATE.settings, ...(legacy.settings || {}) },
       };
     }
   } catch {
     // ignore corrupted local storage
   }
-  return INITIAL_STATE;
+  return { ...INITIAL_STATE, availabilityPlans: defaultAvail };
 }
 
 export function saveWorkspace(state: WorkspaceState): void {

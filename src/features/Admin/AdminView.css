@@ -186,9 +186,15 @@
   transition: transform var(--dur-fast) var(--ease-snap), border-color var(--dur-fast) ease, background var(--dur-fast) ease;
 }
 
-.mm-day-pick-btn:hover {
+.mm-day-pick-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   border-color: var(--text-strong);
+}
+
+.mm-day-pick-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: var(--surface);
 }
 
 .mm-day-pick-btn.is-avail {
