@@ -238,7 +238,10 @@ export default function AuthView({
                     required
                     autoFocus
                     autoComplete="username"
-                    placeholder="admin@m-m-co.at"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    placeholder="admin@m-m.co.at"
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
@@ -257,6 +260,9 @@ export default function AuthView({
                       type={showPassword ? 'text' : 'password'}
                       required
                       autoComplete="current-password"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       placeholder="••••••••••••"
                       value={password}
                       onChange={(e) => {
