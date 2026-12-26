@@ -1,9 +1,9 @@
+import { useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
   Bell,
   Briefcase,
-  Building2,
   CalendarCheck2,
   CalendarDays,
   Clock,
@@ -67,8 +67,11 @@ export default function DashboardView({
     .filter((s) => me.role === 'admin' || s.assignedStaffIds.includes(me.id))
     .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
 
+  const [selectedShiftId, setSelectedShiftId] = useState<string | null>(null);
   const nextShift = myShifts[0] ?? null;
+  const focusedShift = myShifts.find((s) => s.id === selectedShiftId) ?? nextShift;
   const nextParsed = nextShift ? extractShiftTaskAndWarning(nextShift) : null;
+  const focusedParsed = focusedShift ? extractShiftTaskAndWarning(focusedShift) : null;
 
   const myHours = hours.filter((h) => h.userId === me.id);
   const totalMinutes = myHours.reduce(
@@ -194,234 +197,255 @@ export default function DashboardView({
         </button>
       </div>
 
-      <div className="mm-dash-row">
-        {/* Main Next Assignment Card — single warm orange top border */}
+      <div className="mm-dash-row mm-dash-row--plan">
+        {/* BIG Primary Column: Full Dienstplan / Upcoming Shifts List */}
         <section className="card card--accent-orange">
           <div className="ui-card-head">
             <div>
-              <h2 className="ui-section-title">{t(lang, 'nextShift')}</h2>
-              <span className={nextShift ? 'mm-next-shift-client' : 'ui-caption'}>
-                {nextShift ? renderMmText(nextShift.client) : t(lang, 'noUpcomingShift')}
+              <h2 className="ui-section-title">
+                {lang === 'de' ? 'Anstehende Dienste · Dein Dienstplan' : 'Upcoming Shifts · Your Schedule'}
+              </h2>
+              <span className="ui-caption">
+                {renderMmText('M&M Unternehmensgruppe')} · {myShifts.length}{' '}
+                {lang === 'de' ? (myShifts.length === 1 ? 'Dienst' : 'Dienste') : myShifts.length === 1 ? 'shift' : 'shifts'}
               </span>
             </div>
-            {nextShift && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <CompanyBadge company={nextShift.company} />
-                <a
-                  href={buildGoogleMapsDirectionsUrl(nextShift.location)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn--secondary btn--sm"
-                  title={nextShift.location}
-                >
-                  <MapPin size={14} aria-hidden="true" /> {t(lang, 'openMaps')}{' '}
-                  <ExternalLink size={12} aria-hidden="true" />
-                </a>
-              </div>
-            )}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn--orange btn--sm"
+                disabled={myShifts.length === 0}
+                onClick={() => handleDownloadSchedule()}
+              >
+                <Download size={14} aria-hidden="true" />{' '}
+                {lang === 'de' ? 'Dienst herunterladen' : 'Download PDF'}
+              </button>
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={() => onNavigate('calendar')}
+              >
+                <CalendarDays size={14} aria-hidden="true" /> {t(lang, 'calendar')}
+              </button>
+            </div>
           </div>
 
-          {nextShift ? (
-            <div className="mm-shift-details">
-              {nextParsed?.warningNote && (
-                <div
-                  className="mm-detail-box mm-detail-box--wide"
-                  style={{
-                    borderColor: '#b8553a',
-                    background: 'rgba(252, 106, 34, 0.1)',
-                    flexDirection: 'row',
-                    alignItems: 'flex-start',
-                    gap: 10,
-                  }}
-                >
-                  <AlertTriangle size={18} color="#b8553a" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-                  <div>
-                    <strong style={{ display: 'block', fontSize: 12, color: '#9c2b23', textTransform: 'uppercase' }}>
-                      {lang === 'de' ? 'Wichtige Notiz / Warnung vom Büro' : 'Important Notice / Warning from Office'}
-                    </strong>
-                    <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-strong)' }}>
-                      {nextParsed.warningNote}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              <div className="mm-detail-box">
-                <span className="mm-detail-label">
-                  <CalendarDays size={13} aria-hidden="true" /> {t(lang, 'date')}
-                </span>
-                <span className="mm-detail-value mm-detail-value--prominent">
-                  {formatShortDate(nextShift.date, lang)}
-                </span>
+          <div className="mm-plan-list">
+            {myShifts.length === 0 ? (
+              <div style={{ padding: 28, textAlign: 'center', color: 'var(--text-muted)' }}>
+                {t(lang, 'noUpcomingShift')}
               </div>
-
-              <div className="mm-detail-box">
-                <span className="mm-detail-label">
-                  <Clock size={13} aria-hidden="true" /> {t(lang, 'time')}
-                </span>
-                <span className="mm-detail-value mm-detail-value--prominent">
-                  {nextShift.startTime}–{nextShift.endTimeApprox} Uhr
-                  {isNextDayTime(nextShift.startTime, nextShift.endTimeApprox) && (
-                    <span className="badge badge--warning" style={{ marginLeft: 8, verticalAlign: 'middle' }}>
-                      {lang === 'de' ? '+1 Tag' : '+1 day'}
-                    </span>
-                  )}
-                </span>
-              </div>
-
-              <div className="mm-detail-box mm-detail-box--wide">
-                <span className="mm-detail-label">
-                  <MapPin size={13} aria-hidden="true" /> {t(lang, 'location')}
-                </span>
-                <span className="mm-detail-value">{renderMmText(nextShift.location)}</span>
-              </div>
-
-              {/* Real interactive Google Map for the exact shift venue */}
-              <div className="mm-detail-box--wide">
-                <LocationMapEmbed location={nextShift.location} lang={lang} />
-              </div>
-
-              <div className="mm-detail-box">
-                <span className="mm-detail-label">
-                  <Building2 size={13} aria-hidden="true" /> {t(lang, 'client')}
-                </span>
-                <span className="mm-detail-value">{renderMmText(nextShift.client)}</span>
-              </div>
-
-              <div className="mm-detail-box">
-                <span className="mm-detail-label">
-                  <Briefcase size={13} aria-hidden="true" /> {t(lang, 'department')}
-                </span>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  <span className="mm-dept-pill">{localizeDepartment(nextShift.department, lang)}</span>
-                  {nextParsed?.specialTask && (
-                    <span className="badge badge--accent">{nextParsed.specialTask}</span>
-                  )}
-                </div>
-              </div>
-
-              {(nextShift.contactPerson || nextShift.contactPhone || nextShift.contactEmail) && (
-                <div className="mm-detail-box">
-                  <span className="mm-detail-label">
-                    <UserCheck size={13} aria-hidden="true" /> {t(lang, 'contactPerson')}
-                  </span>
-                  {nextShift.contactPerson && <span className="mm-detail-value">{nextShift.contactPerson}</span>}
-                  {nextShift.contactPhone && (
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <Phone size={11} aria-hidden="true" /> {nextShift.contactPhone}
-                    </span>
-                  )}
-                  {nextShift.contactEmail && (
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <Mail size={11} aria-hidden="true" /> {nextShift.contactEmail}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              <div className="mm-detail-box">
-                <span className="mm-detail-label">
-                  <Shirt size={13} aria-hidden="true" /> {t(lang, 'dressCode')}
-                </span>
-                <span className="mm-detail-value" style={{ fontSize: 13.5, fontWeight: 500 }}>
-                  {renderMmText(nextShift.dressCode)}
-                </span>
-              </div>
-
-              {nextParsed?.cleanNotes && (
-                <div className="mm-detail-box mm-detail-box--wide">
-                  <span className="mm-detail-label">{t(lang, 'notesLabel')}</span>
-                  <span style={{ fontSize: 13.5, color: 'var(--text-body)' }}>{renderMmText(nextParsed.cleanNotes)}</span>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>
-              {t(lang, 'noUpcomingShift')}
-            </div>
-          )}
-        </section>
-
-        {/* Right Panel: Upcoming Shifts (with PDF Download) & Team Notices */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
-          <section className="card">
-            <div className="ui-card-head">
-              <div>
-                <h2 className="ui-section-title">{t(lang, 'upcomingShifts')}</h2>
-                <span className="ui-caption">{renderMmText('M&M Unternehmensgruppe')}</span>
-              </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn btn--orange btn--sm"
-                  disabled={myShifts.length === 0}
-                  onClick={() => handleDownloadSchedule()}
-                >
-                  <Download size={13} aria-hidden="true" />{' '}
-                  {lang === 'de' ? 'Dienst herunterladen' : 'Download PDF'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--secondary btn--sm"
-                  onClick={() => onNavigate('calendar')}
-                >
-                  {t(lang, 'calendar')}
-                </button>
-              </div>
-            </div>
-            <div className="mm-list-pad">
-              {myShifts.length === 0 ? (
-                <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>{t(lang, 'noUpcomingShift')}</p>
-              ) : (
-                myShifts.map((s) => {
-                  const parsed = extractShiftTaskAndWarning(s);
-                  return (
-                    <div key={s.id} className="mm-mini-row">
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <CompanyBadge company={s.company} short />
-                          <span className="mm-dept-pill">{localizeDepartment(s.department, lang)}</span>
-                          {parsed.specialTask && <span className="badge badge--accent">{parsed.specialTask}</span>}
-                          {parsed.warningNote && (
-                            <span className="badge badge--danger">
-                              <AlertTriangle size={11} aria-hidden="true" />{' '}
-                              {lang === 'de' ? 'Warnung' : 'Notice'}
-                            </span>
-                          )}
-                        </div>
-                        <strong style={{ color: 'var(--text-strong)', fontSize: 14 }}>{renderMmText(s.client)}</strong>
-                        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          {formatShortDate(s.date, lang)} · {s.startTime}–{s.endTimeApprox} Uhr
-                          {isNextDayTime(s.startTime, s.endTimeApprox)
-                            ? ` (${lang === 'de' ? '+1 Tag' : '+1 day'})`
-                            : ''}
-                        </span>
-                        <span style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <MapPin size={11} aria-hidden="true" style={{ flexShrink: 0 }} />
-                          <span>{renderMmText(s.location)}</span>
-                        </span>
+            ) : (
+              myShifts.map((s, idx) => {
+                const parsed = extractShiftTaskAndWarning(s);
+                const isSelected = focusedShift?.id === s.id;
+                const isNext = idx === 0;
+                return (
+                  <div
+                    key={s.id}
+                    className={`mm-plan-item ${isSelected ? 'is-selected' : ''}`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedShiftId(s.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedShiftId(s.id);
+                      }
+                    }}
+                  >
+                    <div className="mm-plan-item-main">
+                      <div className="mm-plan-item-badges">
+                        {isNext && (
+                          <span className="mm-plan-next-pill">
+                            {lang === 'de' ? 'Nächster Dienst' : 'Next Shift'}
+                          </span>
+                        )}
+                        <CompanyBadge company={s.company} short />
+                        <span className="mm-dept-pill">{localizeDepartment(s.department, lang)}</span>
+                        {parsed.specialTask && <span className="badge badge--accent">{parsed.specialTask}</span>}
                         {parsed.warningNote && (
-                          <span style={{ fontSize: 12, fontWeight: 700, color: '#9c2b23' }}>
-                            ⚠️ {parsed.warningNote}
+                          <span className="badge badge--danger">
+                            <AlertTriangle size={11} aria-hidden="true" />{' '}
+                            {lang === 'de' ? 'Warnung' : 'Notice'}
                           </span>
                         )}
                       </div>
+
+                      <div className="mm-plan-item-title">{renderMmText(s.client)}</div>
+
+                      <div className="mm-plan-item-schedule">
+                        <span className="mm-plan-date">
+                          <CalendarDays size={14} aria-hidden="true" />
+                          {formatShortDate(s.date, lang)}
+                        </span>
+                        <span className="mm-plan-time">
+                          <Clock size={14} aria-hidden="true" />
+                          {s.startTime}–{s.endTimeApprox} Uhr
+                          {isNextDayTime(s.startTime, s.endTimeApprox) && (
+                            <span className="badge badge--warning" style={{ marginLeft: 4 }}>
+                              {lang === 'de' ? '+1 Tag' : '+1 day'}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="mm-plan-item-meta">
+                        <span className="mm-plan-meta-row">
+                          <MapPin size={13} aria-hidden="true" />
+                          <span>{renderMmText(s.location)}</span>
+                        </span>
+                        {s.dressCode && (
+                          <span className="mm-plan-meta-row">
+                            <Shirt size={13} aria-hidden="true" />
+                            <span>{renderMmText(s.dressCode)}</span>
+                          </span>
+                        )}
+                        {(s.contactPerson || s.contactPhone) && (
+                          <span className="mm-plan-meta-row">
+                            <UserCheck size={13} aria-hidden="true" />
+                            <span>
+                              {[s.contactPerson, s.contactPhone].filter(Boolean).join(' · ')}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+
+                      {parsed.warningNote && (
+                        <div className="mm-plan-warning">
+                          <AlertTriangle size={14} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
+                          <span>{parsed.warningNote}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mm-plan-item-actions">
                       <a
                         href={buildGoogleMapsSearchUrl(s.location)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn btn--secondary btn--sm"
+                        onClick={(e) => e.stopPropagation()}
                         title={`${lang === 'de' ? 'Standort in Google Maps öffnen' : 'Open location in Google Maps'}: ${s.location}`}
-                        aria-label={`${lang === 'de' ? 'Standort öffnen' : 'Open location'}: ${s.location}`}
                       >
                         <MapPin size={14} aria-hidden="true" />
+                        <span>{lang === 'de' ? 'Karte' : 'Map'}</span>
                         <ExternalLink size={12} aria-hidden="true" />
                       </a>
                     </div>
-                  );
-                })
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+
+        {/* COMPACT Right Column: Small Next Shift Card + Important Notices */}
+        <div className="mm-dash-side">
+          <section className="card mm-next-compact-card">
+            <div className="ui-card-head mm-next-compact-head">
+              <div style={{ minWidth: 0 }}>
+                <h2 className="ui-section-title" style={{ fontSize: 15.5 }}>
+                  {focusedShift?.id === nextShift?.id
+                    ? t(lang, 'nextShift')
+                    : lang === 'de'
+                      ? 'Ausgewählter Dienst'
+                      : 'Selected Shift'}
+                </h2>
+                <span className={focusedShift ? 'mm-next-compact-client' : 'ui-caption'}>
+                  {focusedShift ? renderMmText(focusedShift.client) : t(lang, 'noUpcomingShift')}
+                </span>
+              </div>
+              {focusedShift && (
+                <a
+                  href={buildGoogleMapsDirectionsUrl(focusedShift.location)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn--secondary btn--sm"
+                  title={focusedShift.location}
+                >
+                  <MapPin size={13} aria-hidden="true" /> {t(lang, 'openMaps')}{' '}
+                  <ExternalLink size={11} aria-hidden="true" />
+                </a>
               )}
             </div>
+
+            {focusedShift ? (
+              <div className="mm-next-compact-body">
+                {focusedParsed?.warningNote && (
+                  <div className="mm-plan-warning">
+                    <AlertTriangle size={14} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
+                    <span>{focusedParsed.warningNote}</span>
+                  </div>
+                )}
+
+                <div className="mm-compact-grid">
+                  <div className="mm-compact-cell">
+                    <span className="mm-compact-label">
+                      <CalendarDays size={12} aria-hidden="true" /> {t(lang, 'date')}
+                    </span>
+                    <span className="mm-compact-val">{formatShortDate(focusedShift.date, lang)}</span>
+                  </div>
+                  <div className="mm-compact-cell">
+                    <span className="mm-compact-label">
+                      <Clock size={12} aria-hidden="true" /> {t(lang, 'time')}
+                    </span>
+                    <span className="mm-compact-val">
+                      {focusedShift.startTime}–{focusedShift.endTimeApprox} Uhr
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mm-compact-meta">
+                  <div className="mm-compact-meta-line">
+                    <Briefcase size={13} aria-hidden="true" />
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center' }}>
+                      <CompanyBadge company={focusedShift.company} short />
+                      <span className="mm-dept-pill">{localizeDepartment(focusedShift.department, lang)}</span>
+                      {focusedParsed?.specialTask && (
+                        <span className="badge badge--accent">{focusedParsed.specialTask}</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mm-compact-meta-line">
+                    <Shirt size={13} aria-hidden="true" />
+                    <span>{renderMmText(focusedShift.dressCode)}</span>
+                  </div>
+
+                  {(focusedShift.contactPerson || focusedShift.contactPhone || focusedShift.contactEmail) && (
+                    <div className="mm-compact-meta-line">
+                      <UserCheck size={13} aria-hidden="true" />
+                      <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '4px 10px', alignItems: 'center' }}>
+                        {focusedShift.contactPerson && <strong>{focusedShift.contactPerson}</strong>}
+                        {focusedShift.contactPhone && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <Phone size={11} aria-hidden="true" /> {focusedShift.contactPhone}
+                          </span>
+                        )}
+                        {focusedShift.contactEmail && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <Mail size={11} aria-hidden="true" /> {focusedShift.contactEmail}
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  )}
+
+                  {focusedParsed?.cleanNotes && (
+                    <div className="mm-compact-note">{renderMmText(focusedParsed.cleanNotes)}</div>
+                  )}
+                </div>
+
+                <div className="mm-compact-map-wrap">
+                  <LocationMapEmbed location={focusedShift.location} lang={lang} compact />
+                </div>
+              </div>
+            ) : (
+              <div style={{ padding: 20, textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>
+                {t(lang, 'noUpcomingShift')}
+              </div>
+            )}
           </section>
 
           <section className="card card--notice-green-slash">
