@@ -1,10 +1,15 @@
 // Isolated 2FA TOTP + QR code security router (matches CEU Football)
 const express = require('express');
-const { generateSecret, generateURI, verify } = require('otplib');
 const qrcode = require('qrcode');
 const authenticateToken = require('../middleware/authGuard');
 const { currentUserId } = require('../utils/http');
 const { logAuditEntry } = require('../services/auditService');
+
+let otplibPromise = null;
+const loadOtplib = () => {
+  if (!otplibPromise) otplibPromise = import('otplib');
+  return otplibPromise;
+};
 
 module.exports = (db) => {
   const router = express.Router();
@@ -24,6 +29,7 @@ module.exports = (db) => {
   // POST /api/2fa/setup — generates TOTP secret & QR code Data URL
   router.post('/2fa/setup', authenticateToken, async (req, res) => {
     try {
+      const { generateSecret, generateURI } = await loadOtplib();
       const secret = generateSecret();
       const labelUser = (req.user && (req.user.username || req.user.email)) || 'Staff';
       const otpauth = generateURI({ secret, label: labelUser, issuer: 'M&M Connect' });
@@ -57,6 +63,7 @@ module.exports = (db) => {
         return res.status(400).json({ error: '2FA has not been initialized for this account.' });
       }
 
+      const { verify } = await loadOtplib();
       const { valid: isValid } = await verify({ token: code.trim(), secret: user.two_factor_secret });
       if (!isValid) {
         return res.status(400).json({ error: 'Invalid authentication code.' });

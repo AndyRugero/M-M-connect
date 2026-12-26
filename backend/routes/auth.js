@@ -1,8 +1,14 @@
 const express = require('express');
 const crypto = require('crypto');
-const { verify: verifyTotp } = require('otplib');
 const { registerSchema, loginSchema } = require('@mm/shared');
 const authenticateToken = require('../middleware/authGuard');
+
+let otplibPromise = null;
+const verifyTotp = async (opts) => {
+  if (!otplibPromise) otplibPromise = import('otplib');
+  const { verify } = await otplibPromise;
+  return verify(opts);
+};
 const { parseOr400, sendError, currentUserId, PERMANENT_ADMIN_EMAILS } = require('../utils/http');
 const { signAuthToken, hashPassword, verifyPassword, sanitizeUser } = require('../utils/authHelper');
 const {
