@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Bell, ChevronRight, Clock, Globe, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
+import { Bell, ChevronRight, Clock, Globe, Menu, Moon, Search, Sun } from 'lucide-react';
 import type { AppLanguage } from '@mm/shared';
 import { t } from '../../lib/i18n';
 import { navGroupsFor, searchNav, viewLabel, type View } from './navigation';
@@ -194,12 +194,12 @@ export default function Topbar({
           {unread > 0 && <span className="topbar-dot" aria-hidden="true" />}
         </button>
 
-        <button type="button" className="btn btn--orange topbar-cta" onClick={onPrimaryAction}>
-          {isAdmin ? <Plus size={16} aria-hidden="true" /> : <Clock size={16} aria-hidden="true" />}
-          <span className="topbar-cta-label">
-            {isAdmin ? (lang === 'de' ? 'Dienst planen' : 'Plan Shift') : t(lang, 'sendHours')}
-          </span>
-        </button>
+        {!isAdmin && (
+          <button type="button" className="btn btn--orange topbar-cta" onClick={onPrimaryAction}>
+            <Clock size={16} aria-hidden="true" />
+            <span className="topbar-cta-label">{t(lang, 'sendHours')}</span>
+          </button>
+        )}
       </div>
     </header>
   );
