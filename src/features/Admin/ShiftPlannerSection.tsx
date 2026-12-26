@@ -34,6 +34,7 @@ import {
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
 import { buildGoogleMapsSearchUrl } from '../../components/LocationMapEmbed';
 import KundenPicker from '../../components/KundenPicker';
+import StandortInput from '../../components/StandortInput';
 import TimePicker24, { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment, t } from '../../lib/i18n';
 import { openCateringDayPdf, openWorkerSchedulePdf } from '../../lib/pdfExport';
@@ -655,17 +656,28 @@ export default function ShiftPlannerSection({
                 <KundenPicker
                   value={workerDefClient}
                   onChange={setWorkerDefClient}
-                  placeholder="z.B. DON Catering"
-                  extraOptions={shifts.map((s) => s.client)}
+                  onSelectEntry={(entry) => {
+                    setWorkerDefCompany(entry.company);
+                    if (entry.address) setWorkerDefLocation(entry.address);
+                  }}
+                  placeholder="z.B. DoN · Staatsoper Wien"
+                  extraEntries={shifts.map((s) => ({ client: s.client, address: s.location, company: s.company }))}
                   lang={lang}
                 />
               </div>
               <div className="mm-auth-field">
                 <label>{lang === 'de' ? 'Standard Standort' : 'Default Location'}</label>
-                <input
-                  className="ui-input"
+                <StandortInput
                   value={workerDefLocation}
-                  onChange={(e) => setWorkerDefLocation(e.target.value)}
+                  onChange={setWorkerDefLocation}
+                  selectedClient={workerDefClient}
+                  onPickDirectoryEntry={(entry) => {
+                    if (!workerDefClient.trim()) {
+                      setWorkerDefClient(entry.client);
+                      setWorkerDefCompany(entry.company);
+                    }
+                  }}
+                  lang={lang}
                 />
               </div>
               <div className="mm-auth-field">
@@ -885,16 +897,33 @@ export default function ShiftPlannerSection({
                         <KundenPicker
                           value={d.client}
                           onChange={(next) => updateWorkerDayDraft(d.date, { client: next })}
-                          extraOptions={shifts.map((s) => s.client)}
+                          onSelectEntry={(entry) =>
+                            updateWorkerDayDraft(d.date, {
+                              client: entry.client,
+                              company: entry.company,
+                              ...(entry.address ? { location: entry.address } : {}),
+                            })
+                          }
+                          extraEntries={shifts.map((s) => ({ client: s.client, address: s.location, company: s.company }))}
                           lang={lang}
                         />
                       </div>
                       <div className="mm-auth-field">
                         <label>{t(lang, 'location')}</label>
-                        <input
-                          className="ui-input"
+                        <StandortInput
                           value={d.location}
-                          onChange={(e) => updateWorkerDayDraft(d.date, { location: e.target.value })}
+                          onChange={(next) => updateWorkerDayDraft(d.date, { location: next })}
+                          selectedClient={d.client}
+                          onPickDirectoryEntry={(entry) => {
+                            if (!d.client.trim()) {
+                              updateWorkerDayDraft(d.date, {
+                                client: entry.client,
+                                company: entry.company,
+                                location: entry.address,
+                              });
+                            }
+                          }}
+                          lang={lang}
                         />
                       </div>
                       <div className="mm-auth-field">
@@ -1066,18 +1095,29 @@ export default function ShiftPlannerSection({
                   <KundenPicker
                     value={cateringClient}
                     onChange={setCateringClient}
-                    placeholder="z.B. DON Catering Gala / DO&CO"
-                    extraOptions={shifts.map((s) => s.client)}
+                    onSelectEntry={(entry) => {
+                      setCateringCompany(entry.company);
+                      if (entry.address) setCateringLocation(entry.address);
+                    }}
+                    placeholder="z.B. DO & CO · DMG (Dampfmühlgasse)"
+                    extraEntries={shifts.map((s) => ({ client: s.client, address: s.location, company: s.company }))}
                     lang={lang}
                   />
                 </div>
                 <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
                   <label>{t(lang, 'location')}</label>
-                  <input
-                    className="ui-input"
+                  <StandortInput
                     required
                     value={cateringLocation}
-                    onChange={(e) => setCateringLocation(e.target.value)}
+                    onChange={setCateringLocation}
+                    selectedClient={cateringClient}
+                    onPickDirectoryEntry={(entry) => {
+                      if (!cateringClient.trim()) {
+                        setCateringClient(entry.client);
+                        setCateringCompany(entry.company);
+                      }
+                    }}
+                    lang={lang}
                   />
                 </div>
                 <div className="mm-auth-field">
@@ -1753,16 +1793,25 @@ export default function ShiftPlannerSection({
                 <KundenPicker
                   value={editingShift.client}
                   onChange={(next) => setEditingShift({ ...editingShift, client: next })}
-                  extraOptions={shifts.map((s) => s.client)}
+                  onSelectEntry={(entry) =>
+                    setEditingShift({
+                      ...editingShift,
+                      client: entry.client,
+                      company: entry.company,
+                      ...(entry.address ? { location: entry.address } : {}),
+                    })
+                  }
+                  extraEntries={shifts.map((s) => ({ client: s.client, address: s.location, company: s.company }))}
                   lang={lang}
                 />
               </div>
               <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
                 <label>{t(lang, 'location')}</label>
-                <input
-                  className="ui-input"
+                <StandortInput
                   value={editingShift.location}
-                  onChange={(e) => setEditingShift({ ...editingShift, location: e.target.value })}
+                  onChange={(next) => setEditingShift({ ...editingShift, location: next })}
+                  selectedClient={editingShift.client}
+                  lang={lang}
                 />
               </div>
               <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>

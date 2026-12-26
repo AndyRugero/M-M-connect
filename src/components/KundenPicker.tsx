@@ -1,16 +1,21 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Building2, Check, ChevronDown, Plus, Search, X } from 'lucide-react';
+import { Building2, Check, ChevronDown, MapPin, Plus, Search, X } from 'lucide-react';
 import type { AppLanguage } from '@mm/shared';
-import { KUNDEN_LIST } from '../data/kundenList';
+import { KUNDEN_DIRECTORY, type KundenDirectoryEntry } from '../data/kundenList';
+import { MM_COMPANIES, type MmCompanyId } from '../types/mmTypes';
 import './KundenPicker.css';
 
 interface KundenPickerProps {
   value: string;
   onChange: (next: string) => void;
+  /** Called with full directory entry (client + address + company) when choosing from list */
+  onSelectEntry?: (entry: KundenDirectoryEntry) => void;
   lang?: AppLanguage;
   placeholder?: string;
-  /** Optional additional customer names (e.g. already used in existing shifts) */
+  /** Optional extra customer entries (e.g. from existing shifts) */
+  extraEntries?: { client: string; address?: string; company?: MmCompanyId }[];
+  /** Optional legacy plain string options */
   extraOptions?: string[];
   compact?: boolean;
   disabled?: boolean;
@@ -20,8 +25,10 @@ interface KundenPickerProps {
 export default function KundenPicker({
   value,
   onChange,
+  onSelectEntry,
   lang = 'de',
   placeholder,
+  extraEntries = [],
   extraOptions = [],
   compact = false,
   disabled = false,
@@ -29,10 +36,11 @@ export default function KundenPicker({
 }: KundenPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [companyFilter, setCompanyFilter] = useState<'all' | MmCompanyId>('all');
   const [pos, setPos] = useState<{ top: number; left: number; width: number }>({
     top: 0,
     left: 0,
-    width: 300,
+    width: 340,
   });
 
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -40,38 +48,69 @@ export default function KundenPicker({
   const listRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const allCustomers = useMemo(() => {
+  const allEntries = useMemo<KundenDirectoryEntry[]>(() => {
     const seen = new Set<string>();
-    const out: string[] = [];
-    for (const raw of [...KUNDEN_LIST, ...extraOptions]) {
-      const clean = raw.trim();
+    const out: KundenDirectoryEntry[] = [];
+
+    for (const item of KUNDEN_DIRECTORY) {
+      const clean = item.client.trim();
       if (!clean) continue;
       const key = clean.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push(clean);
+      out.push(item);
     }
+
+    for (const extra of extraEntries) {
+      const clean = (extra.client || '').trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        client: clean,
+        address: (extra.address || '').trim(),
+        company: extra.company || 'catering',
+      });
+    }
+
+    for (const raw of extraOptions) {
+      const clean = (raw || '').trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ client: clean, address: '', company: 'catering' });
+    }
+
     return out;
-  }, [extraOptions]);
+  }, [extraEntries, extraOptions]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return allCustomers;
-    return allCustomers.filter((item) => item.toLowerCase().includes(q));
-  }, [allCustomers, query]);
+    return allEntries.filter((item) => {
+      if (companyFilter !== 'all' && item.company !== companyFilter) return false;
+      if (!q) return true;
+      return (
+        item.client.toLowerCase().includes(q) ||
+        item.address.toLowerCase().includes(q) ||
+        (item.parentCustomer ? item.parentCustomer.toLowerCase().includes(q) : false)
+      );
+    });
+  }, [allEntries, companyFilter, query]);
 
   const exactMatch = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return true;
-    return allCustomers.some((item) => item.toLowerCase() === q);
-  }, [allCustomers, query]);
+    return allEntries.some((item) => item.client.toLowerCase() === q);
+  }, [allEntries, query]);
 
   const updatePosition = () => {
     const el = triggerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const popW = Math.min(Math.max(rect.width, 280), Math.min(360, window.innerWidth - 16));
-    const popH = 360;
+    const popW = Math.min(Math.max(rect.width, 320), Math.min(410, window.innerWidth - 16));
+    const popH = 420;
     const spaceBelow = window.innerHeight - rect.bottom;
     const top =
       spaceBelow >= popH + 8 || spaceBelow >= rect.top
@@ -120,8 +159,15 @@ export default function KundenPicker({
     };
   }, [open]);
 
-  const choose = (nextVal: string) => {
-    onChange(nextVal);
+  const chooseEntry = (entry: KundenDirectoryEntry) => {
+    onChange(entry.client);
+    onSelectEntry?.(entry);
+    setQuery('');
+    setOpen(false);
+  };
+
+  const chooseCustom = (customClient: string) => {
+    onChange(customClient);
     setQuery('');
     setOpen(false);
   };
@@ -162,14 +208,35 @@ export default function KundenPicker({
             ref={popoverRef}
             className="mm-kp-popover"
             role="dialog"
-            aria-label={lang === 'de' ? 'Kundenliste' : 'Customer list'}
+            aria-label={lang === 'de' ? 'Kunden- und Standortliste' : 'Customer and venue list'}
             style={{ top: pos.top, left: pos.left, width: pos.width }}
           >
             <div className="mm-kp-head">
               <span className="mm-kp-head-title">
-                {lang === 'de' ? 'Kunde / Projekt wählen' : 'Select Client / Project'}
+                {lang === 'de' ? 'Kunde & Standort wählen' : 'Select Client & Location'}
               </span>
-              <span className="mm-kp-head-count">{allCustomers.length}</span>
+              <span className="mm-kp-head-count">{filtered.length}</span>
+            </div>
+
+            <div className="mm-kp-filters" role="group" aria-label={lang === 'de' ? 'Nach Firma filtern' : 'Filter by company'}>
+              {(['all', 'management', 'catering', 'foodworks'] as const).map((cid) => (
+                <button
+                  key={cid}
+                  type="button"
+                  className={`mm-kp-filter-pill ${companyFilter === cid ? 'is-active' : ''}`}
+                  onClick={() => setCompanyFilter(cid)}
+                >
+                  {cid === 'all'
+                    ? lang === 'de'
+                      ? 'Alle'
+                      : 'All'
+                    : cid === 'management'
+                      ? 'Management'
+                      : cid === 'catering'
+                        ? 'Catering'
+                        : 'Foodworks'}
+                </button>
+              ))}
             </div>
 
             <div className="mm-kp-search-wrap">
@@ -180,8 +247,8 @@ export default function KundenPicker({
                 className="mm-kp-search"
                 placeholder={
                   lang === 'de'
-                    ? 'Suchen oder neuen Kunden eintippen…'
-                    : 'Search or type a new customer…'
+                    ? 'Kunde, Standort oder Ort suchen…'
+                    : 'Search client, venue, or city…'
                 }
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -189,9 +256,9 @@ export default function KundenPicker({
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     if (filtered.length === 1) {
-                      choose(filtered[0]);
+                      chooseEntry(filtered[0]);
                     } else if (query.trim()) {
-                      choose(query.trim());
+                      chooseCustom(query.trim());
                     }
                   }
                 }}
@@ -209,18 +276,35 @@ export default function KundenPicker({
             </div>
 
             <div ref={listRef} className="mm-kp-list" role="listbox" aria-label="Kunden">
-              {filtered.map((customer) => {
-                const selected = value.trim().toLowerCase() === customer.toLowerCase();
+              {filtered.map((entry) => {
+                const selected = value.trim().toLowerCase() === entry.client.toLowerCase();
+                const dotColor = MM_COMPANIES[entry.company].color;
                 return (
                   <button
-                    key={customer}
+                    key={entry.client}
                     type="button"
                     role="option"
                     aria-selected={selected}
                     className={`mm-kp-opt ${selected ? 'is-selected' : ''}`}
-                    onClick={() => choose(customer)}
+                    onClick={() => chooseEntry(entry)}
                   >
-                    <span className="mm-kp-opt-label">{customer}</span>
+                    <span className="mm-kp-opt-body">
+                      <span className="mm-kp-opt-top">
+                        <span
+                          className="mm-kp-company-dot"
+                          style={{ background: dotColor }}
+                          aria-hidden="true"
+                        />
+                        <span className="mm-kp-opt-label">{entry.client}</span>
+                      </span>
+                      <span className="mm-kp-opt-addr">
+                        <MapPin size={11} aria-hidden="true" style={{ flexShrink: 0 }} />
+                        <span>
+                          {entry.address ||
+                            (lang === 'de' ? 'Standort offen (manuell eintragen)' : 'Location open (type manually)')}
+                        </span>
+                      </span>
+                    </span>
                     {selected && <Check size={14} aria-hidden="true" style={{ flexShrink: 0 }} />}
                   </button>
                 );
@@ -228,7 +312,7 @@ export default function KundenPicker({
 
               {filtered.length === 0 && !query.trim() && (
                 <div className="mm-kp-empty">
-                  {lang === 'de' ? 'Noch keine Kunden eingetragen.' : 'No customers listed yet.'}
+                  {lang === 'de' ? 'Keine Kunden in diesem Bereich.' : 'No customers in this filter.'}
                 </div>
               )}
 
@@ -236,7 +320,7 @@ export default function KundenPicker({
                 <button
                   type="button"
                   className="mm-kp-opt mm-kp-opt--custom"
-                  onClick={() => choose(query.trim())}
+                  onClick={() => chooseCustom(query.trim())}
                 >
                   <Plus size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
                   <span className="mm-kp-opt-label">
@@ -250,7 +334,7 @@ export default function KundenPicker({
               <button
                 type="button"
                 className="mm-kp-clear-btn"
-                onClick={() => choose('')}
+                onClick={() => chooseCustom('')}
                 disabled={!value}
               >
                 {lang === 'de' ? 'Leeren' : 'Clear'}
