@@ -16,6 +16,7 @@ const sendError = (res, err, fallback) => {
 };
 
 const PERMANENT_ADMIN_EMAILS = [
+  'admin@m-m-co.at',
   'andruge70@gmail.com',
   'andyrugero@gmail.com',
   'andrun1@yahoo.com',

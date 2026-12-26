@@ -1,6 +1,8 @@
 import type { StaffUser } from '../types/mmTypes';
 
-const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:5002';
+const API_BASE =
+  (import.meta.env.VITE_API_URL as string | undefined) ??
+  (import.meta.env.DEV ? 'http://localhost:5002' : '');
 const TOKEN_KEY = 'mm_connect_token';
 const SESSION_KEY = 'mm_connect_session_v1';
 
@@ -33,6 +35,11 @@ export function loadPersistedSession(): PersistedSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedSession>;
     if (!parsed.user || !parsed.user.id) return null;
+    // Never restore an unauthenticated/demo Admin session — Administration always requires real backend password login
+    if (parsed.user.role === 'admin' && (parsed.isDemo || !getAuthToken())) {
+      clearPersistedSession();
+      return null;
+    }
     // Migrate legacy cached demo staff session to default staff Lukas Steindl
     if (parsed.isDemo && (parsed.user.username === 'anna' || parsed.user.lastName === 'Berger')) {
       parsed.user = {

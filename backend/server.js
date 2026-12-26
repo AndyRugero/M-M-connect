@@ -6,7 +6,7 @@ const Module = require('module');
 const originalRequire = Module.prototype.require;
 Module.prototype.require = function (id) {
   if (id === '@mm/shared') {
-    return originalRequire.call(this, path.join(__dirname, '..', 'shared'));
+    return originalRequire.call(this, path.join(__dirname, '..', 'shared', 'dist', 'index.js'));
   }
   return originalRequire.call(this, id);
 };
@@ -18,6 +18,7 @@ const jwt = require('jsonwebtoken');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const db = require('./db');
 const { runMigrations, runDevSeed } = require('./utils/migrate');
+const { syncConfiguredAdminsToDb } = require('./config/adminAccounts');
 const { getJwtSecret } = require('./utils/authHelper');
 
 const PORT = process.env.PORT || 5002;
@@ -77,6 +78,8 @@ const createApp = (database) => {
   if (process.env.TRUST_PROXY) {
     const hops = Number(process.env.TRUST_PROXY);
     app.set('trust proxy', Number.isNaN(hops) ? process.env.TRUST_PROXY : hops);
+  } else if (process.env.VERCEL) {
+    app.set('trust proxy', 1);
   }
 
   // No restrictive screen-wake / session-resume rate limits (stays logged in like WhatsApp / IG)
@@ -94,7 +97,17 @@ const createApp = (database) => {
       req.path === '/health',
   });
 
+  const adminAuthLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    message: { error: 'Too many admin login attempts. Please wait a few minutes and try again.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === 'test',
+  });
+
   app.use('/api', globalLimiter);
+  app.use('/api/auth/admin/login', adminAuthLimiter);
 
   app.get('/api/health', async (_req, res) => {
     let dbStatus = 'connected';
@@ -127,6 +140,7 @@ const start = async () => {
     await db.connect();
     await runMigrations(db);
     if (process.env.NODE_ENV !== 'production') await runDevSeed(db);
+    await syncConfiguredAdminsToDb(db);
   } catch (dbErr) {
     console.warn('[PostgreSQL Startup Notice]:', dbErr.message);
   }

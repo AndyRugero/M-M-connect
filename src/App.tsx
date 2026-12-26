@@ -116,8 +116,8 @@ export default function App() {
           savePersistedSession(next);
           return next;
         });
-      } else if (!meRes.ok && meRes.status === 403) {
-        // Only force logout if Admin explicitly deactivated this account
+      } else if (!meRes.ok && (meRes.status === 401 || meRes.status === 403)) {
+        // Clear session if token is invalid/expired or account was deactivated
         clearPersistedSession();
         setSession(null);
         return;
@@ -356,7 +356,7 @@ export default function App() {
         appendAudit('STAFF_CREATED', `Konto erstellt: @${res.data.staff.username}`);
         return res.data;
       }
-      if (res.status !== 0) return { error: res.error };
+      if (res.status !== 0 && res.status < 500) return { error: res.error };
     }
 
     const exists = workspace.staff.some(
@@ -427,7 +427,7 @@ export default function App() {
         appendAudit('STAFF_PASSWORD_RESET', `Zahlen-Passwort neu gesetzt (${staffId})`);
         return { temporaryPassword: res.data.temporaryPassword };
       }
-      if (res.status !== 0) return { error: res.error };
+      if (res.status !== 0 && res.status < 500) return { error: res.error };
     }
     const nextPin = customPin || generateLocalPin(6);
     setWorkspace((prev) => ({

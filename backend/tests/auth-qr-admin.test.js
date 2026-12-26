@@ -1,5 +1,9 @@
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'test-mm-connect-secret-key';
+process.env.ADMIN_EMAIL = 'test.admin@m-m-co.at';
+process.env.ADMIN_PASSWORD = 'test-only-admin-pass-999';
+process.env.ADMIN_FIRST_NAME = 'Andy';
+process.env.ADMIN_LAST_NAME = 'Rugero';
 
 const { describe, it, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
@@ -423,5 +427,82 @@ describe('M&M Connect Backend API (Admin-Only Lock, Short Username + Numeric PIN
       .send({ token: badge.body.token });
     assert.equal(scanRevoked.status, 403);
     assert.equal(scanRevoked.body.valid, false);
+  });
+
+  it('requires exact backend admin email + password at /api/auth/admin/login and blocks self-registration', async () => {
+    // Public registration must block configured admin email
+    const regBlocked = await request(app).post('/api/auth/register').send({
+      email: 'test.admin@m-m-co.at',
+      username: 'fakeadmin',
+      password: '123456',
+      firstName: 'Fake',
+      lastName: 'Admin',
+    });
+    assert.equal(regBlocked.status, 403);
+
+    // Wrong password rejected with 401
+    const wrongPass = await request(app).post('/api/auth/admin/login').send({
+      email: 'test.admin@m-m-co.at',
+      password: 'wrongpassword',
+    });
+    assert.equal(wrongPass.status, 401);
+
+    // Wrong email rejected with 401
+    const wrongEmail = await request(app).post('/api/auth/admin/login').send({
+      email: 'someone@m-m-co.at',
+      password: 'test-only-admin-pass-999',
+    });
+    assert.equal(wrongEmail.status, 401);
+
+    // Exact configured credentials succeed and issue valid admin JWT
+    const okLogin = await request(app).post('/api/auth/admin/login').send({
+      email: 'test.admin@m-m-co.at',
+      password: 'test-only-admin-pass-999',
+    });
+    assert.equal(okLogin.status, 200);
+    assert.ok(okLogin.body.token);
+    assert.equal(okLogin.body.user.role, 'admin');
+    assert.equal(okLogin.body.user.email, 'test.admin@m-m-co.at');
+
+    const staffList = await request(app)
+      .get('/api/admin/staff')
+      .set('Authorization', `Bearer ${okLogin.body.token}`);
+    assert.equal(staffList.status, 200);
+  });
+
+  it('verifies fixed backend admin credentials even when PostgreSQL is offline', async () => {
+    const offlineDb = {
+      async get() {
+        throw new Error('Database not connected');
+      },
+      async all() {
+        throw new Error('Database not connected');
+      },
+      async run() {
+        throw new Error('Database not connected');
+      },
+    };
+    const offlineApp = createApp(offlineDb);
+
+    const bad = await request(offlineApp).post('/api/auth/admin/login').send({
+      email: 'test.admin@m-m-co.at',
+      password: 'not-the-password',
+    });
+    assert.equal(bad.status, 401);
+
+    const ok = await request(offlineApp).post('/api/auth/admin/login').send({
+      email: 'test.admin@m-m-co.at',
+      password: 'test-only-admin-pass-999',
+    });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.user.role, 'admin');
+    assert.equal(ok.body.user.email, 'test.admin@m-m-co.at');
+
+    const me = await request(offlineApp)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${ok.body.token}`);
+    assert.equal(me.status, 200);
+    assert.equal(me.body.user.role, 'admin');
+    assert.equal(me.body.user.email, 'test.admin@m-m-co.at');
   });
 });
