@@ -30,11 +30,11 @@ export interface WorkspaceState {
 
 export const DEMO_ADMIN: StaffUser = {
   id: '11111111-1111-4111-8111-111111111111',
-  email: 'andruge70@gmail.com',
-  username: 'andy',
-  firstName: 'Andy',
-  lastName: 'Rugero',
-  phone: '+43 676 9781869',
+  email: 'admin@m-m.co.at',
+  username: 'max',
+  firstName: 'Maximillian',
+  lastName: 'Assmann',
+  phone: '+43 660 5057356',
   role: 'admin',
   departments: ['Büro', 'Service', 'Logistik'],
   preferredLanguage: 'de',
@@ -159,8 +159,8 @@ const INITIAL_STATE: WorkspaceState = {
       client: 'M&M Catering GmbH',
       location: 'Marktstraße 5, 2331 Vösendorf',
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Marktstra%C3%9Fe%205%2C%202331%20V%C3%B6sendorf',
-      contactPerson: 'Andy Rugero',
-      contactPhone: '+43 676 9781869',
+      contactPerson: 'Maximillian Assmann',
+      contactPhone: '+43 660 5057356',
       contactEmail: 'office@m-m.co.at',
       dressCode: 'Schwarze Stoffhose, weißes Hemd/Bluse, schwarze Schuhe',
       department: 'Service',
@@ -194,8 +194,8 @@ const INITIAL_STATE: WorkspaceState = {
       client: "Walter's Restaurant · DON Catering",
       location: "Walter's Restaurant, Wien",
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Walters%20Restaurant%2C%20Wien',
-      contactPerson: 'Andy Rugero',
-      contactPhone: '+43 676 9781869',
+      contactPerson: 'Maximillian Assmann',
+      contactPhone: '+43 660 5057356',
       contactEmail: 'office@m-m.co.at',
       dressCode: 'Schwarze Stoffhose, weißes Hemd/Bluse, schwarze Schuhe',
       department: 'Service',
@@ -210,7 +210,7 @@ const INITIAL_STATE: WorkspaceState = {
       company: 'catering',
       companyName: 'M&M Catering GmbH',
       userId: DEMO_ADMIN.id,
-      staffName: 'Andy Rugero',
+      staffName: 'Maximillian Assmann',
       department: 'Service',
       date: '2026-12-14',
       startTime: '15:00',
@@ -292,7 +292,7 @@ const INITIAL_STATE: WorkspaceState = {
       type: 'shift_change',
       mandatoryPopup: true,
       createdAt: '2026-12-23T18:15:00Z',
-      createdBy: 'Andy Rugero',
+      createdBy: 'Maximillian Assmann',
       acknowledgedByIds: [OSMAN_ID, DEMO_ADMIN.id],
     },
     {
@@ -377,7 +377,18 @@ export function loadWorkspace(): WorkspaceState {
       if (mergedSettings.departments.length === 0) mergedSettings.departments = [...DEFAULT_DEPARTMENTS];
       const cleanedStaff = (Array.isArray(parsed.staff) ? parsed.staff : INITIAL_STATE.staff).map((u) => {
         const nextDepts = u.departments.filter((d) => d.toLowerCase() !== 'hostess');
-        return { ...u, departments: nextDepts.length ? nextDepts : ['Service'] };
+        const base =
+          u.id === DEMO_ADMIN.id && u.role === 'admin'
+            ? {
+                ...u,
+                email: DEMO_ADMIN.email,
+                username: DEMO_ADMIN.username,
+                firstName: DEMO_ADMIN.firstName,
+                lastName: DEMO_ADMIN.lastName,
+                phone: DEMO_ADMIN.phone,
+              }
+            : u;
+        return { ...base, departments: nextDepts.length ? nextDepts : ['Service'] };
       });
       const existingPlans = Array.isArray(parsed.availabilityPlans) ? parsed.availabilityPlans : [];
       const hasCurrentWeekPlans =

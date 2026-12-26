@@ -4,11 +4,11 @@
 INSERT INTO users (email, username, first_name, last_name, phone, password_hash, role, departments, preferred_language)
 VALUES
   (
-    'andruge70@gmail.com',
-    'andy',
-    'Andy',
-    'Rugero',
-    '+43 676 9781869',
+    'admin@m-m.co.at',
+    'max',
+    'Maximillian',
+    'Assmann',
+    '+43 660 5057356',
     '$2b$10$gBcxg7kK7sNCM/nHWOpOWOnHrJxcgC351n2bcHxAueSvRR0msOoo6',
     'admin',
     ARRAY['Büro', 'Service', 'Logistik'],
