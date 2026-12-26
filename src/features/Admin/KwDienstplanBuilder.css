@@ -1,0 +1,530 @@
+/* M&M Connect — KW Dienstplan Builder (KW 01..53, Venue Abteilungen, Bold Scrollable Staff) */
+.mm-kw-head {
+  align-items: center;
+  gap: 12px;
+}
+
+.mm-kw-year-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mm-kw-year-pill {
+  min-width: 64px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-kw-body {
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+@media (min-width: 768px) {
+  .mm-kw-body {
+    padding: var(--space-6);
+  }
+}
+
+.mm-kw-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mm-kw-section-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+
+/* Horizontal scrollable KW 01, KW 02, KW 03 ... strip */
+.mm-kw-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 8px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mm-kw-pill {
+  flex: 0 0 auto;
+  min-width: 108px;
+  padding: 9px 12px;
+  border-radius: var(--radius-control);
+  border: 1.5px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text-strong);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease, transform var(--dur-fast) ease;
+}
+
+.mm-kw-pill:hover {
+  border-color: var(--text-strong);
+  transform: translateY(-1px);
+}
+
+.mm-kw-pill.is-active {
+  background: #000000;
+  border-color: #000000;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+:root[data-theme='dark'] .mm-kw-pill.is-active {
+  background: #e85b2a;
+  border-color: #e85b2a;
+  color: #ffffff;
+}
+
+.mm-kw-pill-code {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.mm-kw-pill-dates {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 7 Day Cards */
+.mm-kw-days-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mm-kw-days-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 8px;
+}
+
+.mm-kw-day-card {
+  padding: 11px 10px;
+  border-radius: var(--radius-tile);
+  border: 1.5px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text-strong);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-sans);
+  transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+}
+
+.mm-kw-day-card:hover {
+  border-color: var(--text-strong);
+}
+
+.mm-kw-day-card.is-selected {
+  border-color: #166534;
+  background: rgba(22, 101, 52, 0.1);
+  box-shadow: 0 0 0 1px rgba(22, 101, 52, 0.2);
+}
+
+:root[data-theme='dark'] .mm-kw-day-card.is-selected {
+  border-color: #2ea86f;
+  background: rgba(46, 168, 111, 0.16);
+}
+
+.mm-kw-day-wd {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.mm-kw-day-date {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+
+.mm-kw-day-avail {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.mm-kw-day-avail.has-avail {
+  color: #166534;
+}
+
+:root[data-theme='dark'] .mm-kw-day-avail.has-avail {
+  color: #6ee7b7;
+}
+
+/* Step 3: Form Grid & Venue Abteilung Chips */
+.mm-kw-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.mm-kw-dept-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+}
+
+.mm-kw-dept-chips-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+.mm-kw-dept-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+.mm-kw-dept-chip:hover {
+  border-color: var(--text-strong);
+}
+
+.mm-kw-dept-chip.is-active {
+  background: #166534;
+  border-color: #166534;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .mm-kw-dept-chip.is-active {
+  background: #2ea86f;
+  border-color: #2ea86f;
+  color: #090a0d;
+}
+
+.mm-kw-extra-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+/* Step 4: Scrollable BOLD Mitarbeiter Chooser */
+.mm-kw-staff-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mm-kw-staff-quick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mm-kw-staff-box {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-tile);
+  background: var(--surface-elevated);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.mm-kw-staff-toolbar {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.mm-kw-staff-search {
+  position: relative;
+  flex: 1 1 220px;
+}
+
+.mm-kw-staff-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.mm-kw-staff-search .ui-input {
+  width: 100%;
+  padding-left: 34px;
+  height: 36px;
+}
+
+.mm-kw-staff-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.mm-kw-staff-tab {
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mm-kw-staff-tab.is-active {
+  background: #000000;
+  border-color: #000000;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .mm-kw-staff-tab.is-active {
+  background: #e85b2a;
+  border-color: #e85b2a;
+  color: #ffffff;
+}
+
+.mm-kw-staff-scroll {
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overscroll-behavior: contain;
+}
+
+.mm-kw-staff-empty {
+  padding: 28px 14px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.mm-kw-staff-row {
+  border-radius: var(--radius-control);
+  border: 1.5px solid var(--border-subtle);
+  background: var(--canvas);
+  transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+}
+
+.mm-kw-staff-row.is-selected {
+  border-color: #e85b2a;
+  background: rgba(232, 91, 42, 0.05);
+}
+
+:root[data-theme='dark'] .mm-kw-staff-row.is-selected {
+  border-color: #f06534;
+  background: rgba(240, 101, 52, 0.1);
+}
+
+.mm-kw-staff-row-main {
+  width: 100%;
+  padding: 11px 14px;
+  border: none;
+  background: transparent;
+  color: var(--text-strong);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-sans);
+}
+
+.mm-kw-checkbox {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid var(--border);
+  background: var(--canvas);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+.mm-kw-checkbox.is-checked {
+  background: #e85b2a;
+  border-color: #e85b2a;
+  color: #ffffff;
+}
+
+.mm-kw-staff-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+/* BOLD LETTERS for every Mitarbeiter name as requested */
+.mm-kw-staff-name-bold {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--text-strong);
+  line-height: 1.25;
+}
+
+.mm-kw-staff-sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mm-kw-staff-avail-badge {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.mm-kw-staff-avail-badge.is-full {
+  background: rgba(22, 101, 52, 0.14);
+  color: #166534;
+}
+
+.mm-kw-staff-avail-badge.is-partial {
+  background: rgba(234, 179, 8, 0.18);
+  color: #92400e;
+}
+
+.mm-kw-staff-avail-badge.is-none {
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+:root[data-theme='dark'] .mm-kw-staff-avail-badge.is-full {
+  background: rgba(46, 168, 111, 0.2);
+  color: #6ee7b7;
+}
+
+:root[data-theme='dark'] .mm-kw-staff-avail-badge.is-partial {
+  background: rgba(234, 179, 8, 0.2);
+  color: #fde68a;
+}
+
+/* Per-worker inline Abteilung & Time Override */
+.mm-kw-staff-override {
+  padding: 8px 14px 12px 48px;
+  border-top: 1px dashed var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.mm-kw-override-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 1 210px;
+  min-width: 0;
+}
+
+.mm-kw-override-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.mm-kw-override-times {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mm-kw-override-times .mm-tp-trigger--compact {
+  width: 118px;
+}
+
+/* Step 5: Submit Bar */
+.mm-kw-submit-bar {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.mm-kw-popup-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.mm-kw-send-btn {
+  min-width: 260px;
+}
+
+@media (max-width: 639px) {
+  .mm-kw-staff-override {
+    padding-left: 14px;
+  }
+
+  .mm-kw-send-btn {
+    width: 100%;
+  }
+}

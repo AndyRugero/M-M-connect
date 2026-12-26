@@ -40,8 +40,9 @@ import { localizeDepartment, t } from '../../lib/i18n';
 import { openCateringDayPdf, openWorkerSchedulePdf } from '../../lib/pdfExport';
 import { getNextWeekPlanningWindow } from '../Availability/availabilityUtils';
 import PageHero from '../Layout/PageHero';
+import KwDienstplanBuilder from './KwDienstplanBuilder';
 
-type PlannerMode = 'single_worker' | 'catering_day';
+type PlannerMode = 'kw_plan' | 'single_worker' | 'catering_day';
 
 const SPECIAL_TASK_PRESETS = [
   'Fahrer',
@@ -131,7 +132,7 @@ export default function ShiftPlannerSection({
   const activeStaff = useMemo(() => staff.filter((u) => u.isActive), [staff]);
   const baseWindow = useMemo(() => getNextWeekPlanningWindow(new Date()), []);
 
-  const [mode, setMode] = useState<PlannerMode>('single_worker');
+  const [mode, setMode] = useState<PlannerMode>('kw_plan');
   const [toast, setToast] = useState<string | null>(null);
 
   // ==================== MODE 1: SINGLE WORKER BY CALENDAR DAYS ====================
@@ -507,8 +508,8 @@ export default function ShiftPlannerSection({
         context={
           <span>
             {lang === 'de'
-              ? 'Plane Dienste flexibel: entweder pro Mitarbeiter über seine grünen Verfügbarkeits-Tage oder komplett für einen Catering-Tag.'
-              : 'Plan shifts two ways: per single worker from their green availability days, or build a full Catering Day roster.'}
+              ? 'Plane Dienste flexibel: per Kalenderwoche (KW 01, KW 02, KW 03…) mit Abteilung & Mitarbeiter-Auswahl, pro Mitarbeiter über grüne Verfügbarkeits-Tage oder als Catering-Tag.'
+              : 'Plan shifts three ways: by calendar week (KW 01, KW 02, KW 03…) with department & multi-staff dispatch, per single worker from green availability days, or as a Catering Day.'}
           </span>
         }
         stats={[
@@ -523,8 +524,30 @@ export default function ShiftPlannerSection({
         </div>
       )}
 
-      {/* 2-WAY MODE SWITCHER */}
+      {/* 3-WAY MODE SWITCHER */}
       <div className="mm-shift-mode-grid" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'kw_plan'}
+          className={`mm-shift-mode-btn ${mode === 'kw_plan' ? 'is-active' : ''}`}
+          onClick={() => setMode('kw_plan')}
+        >
+          <span className="mm-shift-mode-icon">
+            <CalendarCheck2 size={20} />
+          </span>
+          <div>
+            <strong style={{ display: 'block', fontSize: 15, fontWeight: 800 }}>
+              {lang === 'de' ? '1. KW Dienstplan (KW 01, KW 02, KW 03…)' : '1. Weekly KW Planner (KW 01, KW 02…)'}
+            </strong>
+            <span style={{ fontSize: 12.5, opacity: 0.85, lineHeight: 1.45 }}>
+              {lang === 'de'
+                ? 'Kalenderwoche, Firma, Standort & Abteilung (z.B. Warme Küche, Halal, Patisserie, Pre-Cut) wählen, Mitarbeiter scrollen & automatisch schicken.'
+                : 'Pick KW, client, venue & department, scroll bold staff list & send each worker their schedule automatically.'}
+            </span>
+          </div>
+        </button>
+
         <button
           type="button"
           role="tab"
@@ -537,7 +560,7 @@ export default function ShiftPlannerSection({
           </span>
           <div>
             <strong style={{ display: 'block', fontSize: 15, fontWeight: 800 }}>
-              {lang === 'de' ? '1. Einzelner Mitarbeiter (Kalender-Tage)' : '1. Single Worker (Calendar Days)'}
+              {lang === 'de' ? '2. Einzelner Mitarbeiter (Kalender-Tage)' : '2. Single Worker (Calendar Days)'}
             </strong>
             <span style={{ fontSize: 12.5, opacity: 0.85, lineHeight: 1.45 }}>
               {lang === 'de'
@@ -559,7 +582,7 @@ export default function ShiftPlannerSection({
           </span>
           <div>
             <strong style={{ display: 'block', fontSize: 15, fontWeight: 800 }}>
-              {lang === 'de' ? '2. Catering-Tag / Event-Plan' : '2. Catering Day / Event Roster'}
+              {lang === 'de' ? '3. Catering-Tag / Event-Plan' : '3. Catering Day / Event Roster'}
             </strong>
             <span style={{ fontSize: 12.5, opacity: 0.85, lineHeight: 1.45 }}>
               {lang === 'de'
@@ -569,6 +592,20 @@ export default function ShiftPlannerSection({
           </div>
         </button>
       </div>
+
+      {/* ==================== MODE 1: KW DIENSTPLAN (KW 01..53 · ABTEILUNG · BOLD STAFF SCROLL) ==================== */}
+      {mode === 'kw_plan' && (
+        <KwDienstplanBuilder
+          me={me}
+          lang={lang}
+          activeStaff={activeStaff}
+          shifts={shifts}
+          availabilityPlans={availabilityPlans}
+          settings={settings}
+          onCreateShift={onCreateShift}
+          onSendNotice={onSendNotice}
+        />
+      )}
 
       {/* ==================== MODE 1: SINGLE WORKER CALENDAR DAYS ==================== */}
       {mode === 'single_worker' && (

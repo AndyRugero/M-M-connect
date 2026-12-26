@@ -221,6 +221,15 @@
   overscroll-behavior: contain;
 }
 
+.mm-kp-group-label {
+  padding: 6px 8px 3px;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
 .mm-kp-opt {
   width: 100%;
   padding: 8px 10px;
