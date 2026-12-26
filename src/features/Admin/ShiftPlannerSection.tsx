@@ -33,6 +33,7 @@ import {
 } from '../../types/mmTypes';
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
 import { buildGoogleMapsSearchUrl } from '../../components/LocationMapEmbed';
+import KundenPicker from '../../components/KundenPicker';
 import TimePicker24, { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment, t } from '../../lib/i18n';
 import { openCateringDayPdf, openWorkerSchedulePdf } from '../../lib/pdfExport';
@@ -651,11 +652,12 @@ export default function ShiftPlannerSection({
               </div>
               <div className="mm-auth-field">
                 <label>{lang === 'de' ? 'Standard Kunde / Projekt' : 'Default Client'}</label>
-                <input
-                  className="ui-input"
-                  placeholder="z.B. DON Catering"
+                <KundenPicker
                   value={workerDefClient}
-                  onChange={(e) => setWorkerDefClient(e.target.value)}
+                  onChange={setWorkerDefClient}
+                  placeholder="z.B. DON Catering"
+                  extraOptions={shifts.map((s) => s.client)}
+                  lang={lang}
                 />
               </div>
               <div className="mm-auth-field">
@@ -880,10 +882,11 @@ export default function ShiftPlannerSection({
                       </div>
                       <div className="mm-auth-field">
                         <label>{t(lang, 'client')}</label>
-                        <input
-                          className="ui-input"
+                        <KundenPicker
                           value={d.client}
-                          onChange={(e) => updateWorkerDayDraft(d.date, { client: e.target.value })}
+                          onChange={(next) => updateWorkerDayDraft(d.date, { client: next })}
+                          extraOptions={shifts.map((s) => s.client)}
+                          lang={lang}
                         />
                       </div>
                       <div className="mm-auth-field">
@@ -1060,12 +1063,12 @@ export default function ShiftPlannerSection({
                 </div>
                 <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
                   <label>{t(lang, 'client')}</label>
-                  <input
-                    className="ui-input"
-                    required
-                    placeholder="z.B. DON Catering Gala / DO&CO"
+                  <KundenPicker
                     value={cateringClient}
-                    onChange={(e) => setCateringClient(e.target.value)}
+                    onChange={setCateringClient}
+                    placeholder="z.B. DON Catering Gala / DO&CO"
+                    extraOptions={shifts.map((s) => s.client)}
+                    lang={lang}
                   />
                 </div>
                 <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
@@ -1747,10 +1750,11 @@ export default function ShiftPlannerSection({
               </div>
               <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
                 <label>{t(lang, 'client')}</label>
-                <input
-                  className="ui-input"
+                <KundenPicker
                   value={editingShift.client}
-                  onChange={(e) => setEditingShift({ ...editingShift, client: e.target.value })}
+                  onChange={(next) => setEditingShift({ ...editingShift, client: next })}
+                  extraOptions={shifts.map((s) => s.client)}
+                  lang={lang}
                 />
               </div>
               <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
