@@ -17,7 +17,7 @@ import { apiFetch, setAuthToken } from '../../lib/api';
 import { DEMO_STAFF } from '../../lib/mmStore';
 import { t } from '../../lib/i18n';
 import { CompanyBadge, MmFourColorBar, renderMmText } from '../../components/MmBrand';
-import type { StaffUser } from '../../types/mmTypes';
+import { fullName, type StaffUser } from '../../types/mmTypes';
 import './AuthView.css';
 
 interface AuthViewProps {
@@ -51,10 +51,19 @@ export default function AuthView({
 
   const logoSrc = theme === 'dark' ? '/brand/MM_Connect_Logo_weiss.svg' : '/brand/MM_Connect_Logo.svg';
 
-  // Staff trial entry remains direct while worker authentication is prepared next
+  const activeStaffOptions = localStaff.filter((u) => u.role === 'staff' && u.isActive);
+  const defaultLukas =
+    activeStaffOptions.find((u) => u.id === DEMO_STAFF.id) ??
+    activeStaffOptions.find((u) => u.username.toLowerCase() === 'lukas') ??
+    activeStaffOptions[0] ??
+    DEMO_STAFF;
+  const [selectedStaffId, setSelectedStaffId] = useState<string>(defaultLukas.id);
+  const chosenStaff =
+    activeStaffOptions.find((u) => u.id === selectedStaffId) ?? defaultLukas;
+
+  // Staff entry defaults directly to Lukas Steindl (or whichever worker is picked below for testing)
   const enterStaff = () => {
-    const staffUser = localStaff.find((u) => u.role === 'staff' && u.isActive) ?? DEMO_STAFF;
-    onAuthenticated(staffUser, true);
+    onAuthenticated(chosenStaff, true);
   };
 
   // Administration strictly requires real backend-verified email + password (no registration, no bypass)
@@ -173,14 +182,35 @@ export default function AuthView({
                   <span className="mm-portal-text">
                     <span className="mm-portal-title">{t(lang, 'staffPortal')}</span>
                     <span className="mm-portal-desc">
+                      {fullName(chosenStaff)} ·{' '}
                       {lang === 'de'
-                        ? 'Dienste, Verfügbarkeit, Stunden & Urlaub'
-                        : 'Shifts, availability, hours & vacation'}
+                        ? 'Mein Dienstplan, Verfügbarkeit & Stunden'
+                        : 'My Schedule, availability & hours'}
                     </span>
                   </span>
                 </span>
                 <ArrowRight size={20} className="mm-portal-arrow" aria-hidden="true" />
               </button>
+
+              {activeStaffOptions.length > 1 && (
+                <div className="mm-auth-staff-switch">
+                  <label htmlFor="mm-staff-picker" className="mm-auth-staff-switch-label">
+                    {lang === 'de' ? 'Als Mitarbeiter öffnen:' : 'Open as worker:'}
+                  </label>
+                  <select
+                    id="mm-staff-picker"
+                    className="ui-select mm-auth-staff-select"
+                    value={chosenStaff.id}
+                    onChange={(e) => setSelectedStaffId(e.target.value)}
+                  >
+                    {activeStaffOptions.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {fullName(u)} (@{u.username})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <button type="button" className="mm-portal-btn" onClick={openAdminLogin}>
                 <span className="mm-portal-btn-left">

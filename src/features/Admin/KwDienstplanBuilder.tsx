@@ -6,6 +6,8 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  LayoutGrid,
+  List,
   Search,
   Send,
   Users,
@@ -28,12 +30,22 @@ import {
   buildKwWeek,
   formatKwRangeCompact,
   getIsoWeek,
+  getIsoWeekFromIso,
+  groupCellsIntoKwRows,
   listKwWeeksForYear,
 } from '../../lib/kwUtils';
+import {
+  buildMonthGrid,
+  formatMonthTitle,
+  getTodayIso,
+  getWeekdayLabels,
+  groupShiftsByDate,
+} from '../Calendar/calendarUtils';
 import KundenPicker from '../../components/KundenPicker';
 import StandortInput from '../../components/StandortInput';
 import AbteilungPicker from '../../components/AbteilungPicker';
 import TimePicker24 from '../../components/TimePicker24';
+import '../Calendar/CalendarView.css';
 import './KwDienstplanBuilder.css';
 
 interface WorkerOverride {
@@ -83,6 +95,7 @@ export default function KwDienstplanBuilder({
 
   const [kwYear, setKwYear] = useState<number>(initialKw.year);
   const [selectedKw, setSelectedKw] = useState<number>(initialKw.kw);
+  const [dateViewMode, setDateViewMode] = useState<'week' | 'calendar'>('week');
   const kwStripRef = useRef<HTMLDivElement>(null);
 
   const yearWeeks = useMemo(() => listKwWeeksForYear(kwYear), [kwYear]);
@@ -92,13 +105,23 @@ export default function KwDienstplanBuilder({
     return buildKwWeek(kwYear, safeKw);
   }, [kwYear, selectedKw, yearWeeks.length]);
 
-  // Selected days inside the chosen KW (default: Monday selected)
+  const todayIso = useMemo(() => getTodayIso(), []);
+  const [calYear, setCalYear] = useState<number>(() => Number(activeWeek.dates[3].slice(0, 4)));
+  const [calMonth, setCalMonth] = useState<number>(() => Number(activeWeek.dates[3].slice(5, 7)) - 1);
+
+  // Selected days inside the chosen KW / green M&M Kalender (default: Monday selected)
   const [selectedDates, setSelectedDates] = useState<string[]>(() => [activeWeek.dates[0]]);
 
-  // When KW changes, reset selected dates to Monday of that KW
-  useEffect(() => {
-    setSelectedDates([activeWeek.dates[0]]);
-  }, [activeWeek.startIso]);
+  const selectKwWeek = (nextYear: number, nextKw: number, selectAllWeek = false) => {
+    const clampedKw = Math.min(Math.max(1, nextKw), listKwWeeksForYear(nextYear).length);
+    const wk = buildKwWeek(nextYear, clampedKw);
+    setKwYear(nextYear);
+    setSelectedKw(clampedKw);
+    // Align month calendar to that KW's Thursday month
+    setCalYear(Number(wk.dates[3].slice(0, 4)));
+    setCalMonth(Number(wk.dates[3].slice(5, 7)) - 1);
+    setSelectedDates(selectAllWeek ? [...wk.dates] : [wk.dates[0]]);
+  };
 
   // Smoothly center the active KW button in the horizontal KW strip
   useEffect(() => {
@@ -126,7 +149,7 @@ export default function KwDienstplanBuilder({
   const [staffFilter, setStaffFilter] = useState<'all' | 'available' | 'selected'>('all');
   const [dispatchSummary, setDispatchSummary] = useState<{
     kwLabel: string;
-    workerNames: string[];
+    workerLines: string[];
     shiftCount: number;
   } | null>(null);
 
@@ -135,7 +158,20 @@ export default function KwDienstplanBuilder({
     [client, settings.departments]
   );
 
-  // Availability lookup for the chosen KW
+  // Availability lookup across ALL weeks so both Week view and Month Kalender view show live availability
+  const availDatesByUser = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const p of availabilityPlans) {
+      let set = map.get(p.userId);
+      if (!set) {
+        set = new Set<string>();
+        map.set(p.userId, set);
+      }
+      for (const d of p.availableDates) set.add(d);
+    }
+    return map;
+  }, [availabilityPlans]);
+
   const availByUser = useMemo(() => {
     const map = new Map<string, WeeklyAvailabilityPlan>();
     for (const p of availabilityPlans) {
@@ -147,8 +183,59 @@ export default function KwDienstplanBuilder({
   }, [availabilityPlans, activeWeek.startIso]);
 
   const isStaffAvailableOnDate = (userId: string, iso: string): boolean => {
-    const plan = availByUser.get(userId);
-    return Boolean(plan && plan.availableDates.includes(iso));
+    const set = availDatesByUser.get(userId);
+    return Boolean(set && set.has(iso));
+  };
+
+  // Monthly green M&M Kalender rows grouped by ISO KW (KW 01, KW 02, KW 53 ...)
+  const shiftsByDate = useMemo(() => groupShiftsByDate(shifts), [shifts]);
+  const monthWeekRows = useMemo(
+    () => groupCellsIntoKwRows(buildMonthGrid(calYear, calMonth, todayIso)),
+    [calYear, calMonth, todayIso]
+  );
+  const monthTitle = useMemo(() => formatMonthTitle(calYear, calMonth, lang), [calYear, calMonth, lang]);
+  const weekdays = useMemo(() => getWeekdayLabels(lang), [lang]);
+  const monthPrefix = `${String(calYear).padStart(4, '0')}-${String(calMonth + 1).padStart(2, '0')}`;
+  const monthShiftCount = useMemo(
+    () => shifts.filter((s) => s.date.startsWith(monthPrefix)).length,
+    [shifts, monthPrefix]
+  );
+
+  const goPrevMonth = () => {
+    if (calMonth === 0) {
+      setCalYear((y) => y - 1);
+      setCalMonth(11);
+    } else {
+      setCalMonth((m) => m - 1);
+    }
+  };
+
+  const goNextMonth = () => {
+    if (calMonth === 11) {
+      setCalYear((y) => y + 1);
+      setCalMonth(0);
+    } else {
+      setCalMonth((m) => m + 1);
+    }
+  };
+
+  const goTodayMonth = () => {
+    const [y, m] = todayIso.split('-').map(Number);
+    setCalYear(y);
+    setCalMonth(m - 1);
+  };
+
+  const toggleWholeKwRow = (rowYear: number, rowKw: number, rowIsos: string[]) => {
+    setKwYear(rowYear);
+    setSelectedKw(rowKw);
+    setSelectedDates((prev) => {
+      const allPresent = rowIsos.every((iso) => prev.includes(iso));
+      if (allPresent) {
+        return prev.filter((iso) => !rowIsos.includes(iso));
+      }
+      const next = new Set([...prev, ...rowIsos]);
+      return Array.from(next).sort();
+    });
   };
 
   const availableMatchCount = (userId: string): number => {
@@ -205,11 +292,11 @@ export default function KwDienstplanBuilder({
         if (aAvail !== bAvail) return aAvail - bAvail;
         return fullName(a).localeCompare(fullName(b), 'de');
       });
-  }, [activeStaff, staffSearch, staffFilter, selectedStaffIds, selectedDates, availByUser]);
+  }, [activeStaff, staffSearch, staffFilter, selectedStaffIds, selectedDates, availDatesByUser]);
 
   const availableStaffCount = useMemo(
     () => activeStaff.filter((u) => availableMatchCount(u.id) > 0).length,
-    [activeStaff, selectedDates, availByUser]
+    [activeStaff, selectedDates, availDatesByUser]
   );
 
   const handleApplyMainAbteilungToAll = (nextDept: string) => {
@@ -266,6 +353,7 @@ export default function KwDienstplanBuilder({
 
     let createdShiftCount = 0;
     for (const grp of groupMap.values()) {
+      const grpKw = getIsoWeekFromIso(grp.date);
       onCreateShift(
         {
           company,
@@ -282,8 +370,8 @@ export default function KwDienstplanBuilder({
           department: grp.department,
           assignedStaffIds: grp.staffIds,
           notes: notes.trim()
-            ? `${activeWeek.label} · ${notes.trim()}`
-            : `${activeWeek.label} · ${grp.department}`,
+            ? `${grpKw.label} · ${notes.trim()}`
+            : `${grpKw.label} · ${grp.department}`,
         },
         false
       );
@@ -291,8 +379,11 @@ export default function KwDienstplanBuilder({
     }
 
     // 2. Automatically deliver EACH chosen Mitarbeiter their own personal Dienstplan notification
-    const daySummaryDe = selectedDates.map((d) => formatShortDate(d, 'de')).join(', ');
-    const daySummaryEn = selectedDates.map((d) => formatShortDate(d, 'en')).join(', ');
+    const sortedDates = [...selectedDates].sort();
+    const uniqueKwLabels = Array.from(new Set(sortedDates.map((d) => getIsoWeekFromIso(d).label)));
+    const kwSummary = uniqueKwLabels.join(', ');
+    const daySummaryDe = sortedDates.map((d) => formatShortDate(d, 'de')).join(', ');
+    const daySummaryEn = sortedDates.map((d) => formatShortDate(d, 'en')).join(', ');
 
     for (const worker of chosenWorkers) {
       const cfg = getWorkerConfig(worker.id);
@@ -301,12 +392,12 @@ export default function KwDienstplanBuilder({
         company,
         title:
           lang === 'de'
-            ? `Dein Dienstplan ${activeWeek.label}: ${cleanClient} (${dept})`
-            : `Your Schedule ${activeWeek.label}: ${cleanClient} (${dept})`,
+            ? `Dein Dienstplan ${kwSummary}: ${cleanClient} (${dept})`
+            : `Your Schedule ${kwSummary}: ${cleanClient} (${dept})`,
         body:
           lang === 'de'
-            ? `Hallo ${worker.firstName}, dein Dienstplan für ${activeWeek.label} wurde eingeteilt: ${daySummaryDe} · ${cfg.startTime}–${cfg.endTimeApprox} Uhr · Abteilung: ${dept} · Ort: ${cleanLocation}.${notes.trim() ? ` Hinweis: ${notes.trim()}` : ''}`
-            : `Hello ${worker.firstName}, your schedule for ${activeWeek.label} is ready: ${daySummaryEn} · ${cfg.startTime}–${cfg.endTimeApprox} · Department: ${dept} · Location: ${cleanLocation}.${notes.trim() ? ` Note: ${notes.trim()}` : ''}`,
+            ? `Hallo ${worker.firstName}, dein Dienstplan für ${kwSummary} wurde eingeteilt: ${daySummaryDe} · ${cfg.startTime}–${cfg.endTimeApprox} Uhr · Abteilung: ${dept} · Ort: ${cleanLocation}.${notes.trim() ? ` Hinweis: ${notes.trim()}` : ''}`
+            : `Hello ${worker.firstName}, your schedule for ${kwSummary} is ready: ${daySummaryEn} · ${cfg.startTime}–${cfg.endTimeApprox} · Department: ${dept} · Location: ${cleanLocation}.${notes.trim() ? ` Note: ${notes.trim()}` : ''}`,
         type: 'shift_change',
         mandatoryPopup: sendPopup,
         targetScope: 'staff',
@@ -315,8 +406,12 @@ export default function KwDienstplanBuilder({
     }
 
     setDispatchSummary({
-      kwLabel: `${activeWeek.label} (${activeWeek.year})`,
-      workerNames: chosenWorkers.map((w) => fullName(w)),
+      kwLabel: kwSummary,
+      workerLines: chosenWorkers.map((w) => {
+        const cfg = getWorkerConfig(w.id);
+        const dept = cfg.department.trim() || abteilung || 'Service';
+        return `${fullName(w)} (${dept} · ${cfg.startTime}–${cfg.endTimeApprox})`;
+      }),
       shiftCount: createdShiftCount,
     });
     setSelectedStaffIds([]);
@@ -345,7 +440,7 @@ export default function KwDienstplanBuilder({
           <button
             type="button"
             className="btn btn--secondary btn--sm"
-            onClick={() => setKwYear((y) => y - 1)}
+            onClick={() => selectKwWeek(kwYear - 1, selectedKw)}
             aria-label={lang === 'de' ? 'Vorheriges Jahr' : 'Previous year'}
           >
             <ChevronLeft size={14} />
@@ -354,7 +449,7 @@ export default function KwDienstplanBuilder({
           <button
             type="button"
             className="btn btn--secondary btn--sm"
-            onClick={() => setKwYear((y) => y + 1)}
+            onClick={() => selectKwWeek(kwYear + 1, selectedKw)}
             aria-label={lang === 'de' ? 'Nächstes Jahr' : 'Next year'}
           >
             <ChevronRight size={14} />
@@ -369,11 +464,11 @@ export default function KwDienstplanBuilder({
             <div>
               <strong>
                 {lang === 'de'
-                  ? `Dienstplan ${dispatchSummary.kwLabel} automatisch an ${dispatchSummary.workerNames.length} Mitarbeiter geschickt!`
-                  : `Schedule ${dispatchSummary.kwLabel} automatically sent to ${dispatchSummary.workerNames.length} workers!`}
+                  ? `Dienstplan ${dispatchSummary.kwLabel} automatisch an ${dispatchSummary.workerLines.length} Mitarbeiter geschickt!`
+                  : `Schedule ${dispatchSummary.kwLabel} automatically sent to ${dispatchSummary.workerLines.length} workers!`}
               </strong>
               <div style={{ fontSize: 12.5, marginTop: 3, fontWeight: 500 }}>
-                {dispatchSummary.workerNames.join(' · ')}
+                {dispatchSummary.workerLines.join(' · ')}
               </div>
             </div>
           </div>
@@ -399,7 +494,7 @@ export default function KwDienstplanBuilder({
                   role="option"
                   aria-selected={active}
                   className={`mm-kw-pill ${active ? 'is-active' : ''}`}
-                  onClick={() => setSelectedKw(wk.kw)}
+                  onClick={() => selectKwWeek(wk.year, wk.kw)}
                 >
                   <strong className="mm-kw-pill-code">{wk.label}</strong>
                   <span className="mm-kw-pill-dates">
@@ -411,7 +506,7 @@ export default function KwDienstplanBuilder({
           </div>
         </div>
 
-        {/* Clickable 7 Calendar Days of the Selected KW */}
+        {/* Step 2: Week Days OR Green M&M Kalender (Monat + KW 01, KW 02, ...) */}
         <div className="mm-kw-section">
           <div className="mm-kw-days-top">
             <span className="mm-kw-section-label">
@@ -419,7 +514,33 @@ export default function KwDienstplanBuilder({
                 ? `2. Tage in ${activeWeek.label} auswählen (${selectedDates.length} gewählt)`
                 : `2. Pick Days in ${activeWeek.label} (${selectedDates.length} selected)`}
             </span>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                type="button"
+                className={`mm-kw-cal-toggle-btn ${dateViewMode === 'calendar' ? 'is-active' : ''}`}
+                aria-pressed={dateViewMode === 'calendar'}
+                onClick={() => {
+                  if (dateViewMode === 'week') {
+                    setCalYear(Number(activeWeek.dates[3].slice(0, 4)));
+                    setCalMonth(Number(activeWeek.dates[3].slice(5, 7)) - 1);
+                    setDateViewMode('calendar');
+                  } else {
+                    setDateViewMode('week');
+                  }
+                }}
+              >
+                {dateViewMode === 'calendar' ? (
+                  <>
+                    <List size={14} aria-hidden="true" />
+                    {lang === 'de' ? 'Wochen-Ansicht' : 'Week View'}
+                  </>
+                ) : (
+                  <>
+                    <LayoutGrid size={14} aria-hidden="true" />
+                    {lang === 'de' ? 'M&M Kalender (KW)' : 'M&M Calendar (KW)'}
+                  </>
+                )}
+              </button>
               <button
                 type="button"
                 className="btn btn--secondary btn--sm"
@@ -444,32 +565,194 @@ export default function KwDienstplanBuilder({
             </div>
           </div>
 
-          <div className="mm-kw-days-grid">
-            {activeWeek.dates.map((iso, idx) => {
-              const checked = selectedDates.includes(iso);
-              const availCount = activeStaff.filter((u) => isStaffAvailableOnDate(u.id, iso)).length;
-              const weekday = lang === 'de' ? WEEKDAY_LABELS_DE[idx] : WEEKDAY_LABELS_EN[idx];
-              return (
-                <button
-                  key={iso}
-                  type="button"
-                  className={`mm-kw-day-card ${checked ? 'is-selected' : ''}`}
-                  aria-pressed={checked}
-                  onClick={() => toggleDate(iso)}
-                >
-                  <span className="mm-kw-day-wd">{weekday}</span>
-                  <strong className="mm-kw-day-date">{formatShortDate(iso, lang).replace(/^[A-Za-z]+\.,?\s*/, '')}</strong>
-                  <span className={`mm-kw-day-avail ${availCount > 0 ? 'has-avail' : ''}`}>
-                    {availCount > 0
-                      ? `${availCount} ${lang === 'de' ? 'verfügbar' : 'avail.'}`
-                      : lang === 'de'
-                        ? 'offen'
-                        : 'open'}
+          {dateViewMode === 'week' ? (
+            <div className="mm-kw-days-grid">
+              {activeWeek.dates.map((iso, idx) => {
+                const checked = selectedDates.includes(iso);
+                const availCount = activeStaff.filter((u) => isStaffAvailableOnDate(u.id, iso)).length;
+                const weekday = lang === 'de' ? WEEKDAY_LABELS_DE[idx] : WEEKDAY_LABELS_EN[idx];
+                const dayShifts = shiftsByDate[iso] ?? [];
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    className={`mm-kw-day-card ${checked ? 'is-selected' : ''}`}
+                    aria-pressed={checked}
+                    onClick={() => toggleDate(iso)}
+                  >
+                    <span className="mm-kw-day-wd">{weekday}</span>
+                    <strong className="mm-kw-day-date">
+                      {formatShortDate(iso, lang).replace(/^[A-Za-z]+\.,?\s*/, '')}
+                    </strong>
+                    <span className={`mm-kw-day-avail ${availCount > 0 ? 'has-avail' : ''}`}>
+                      {availCount > 0
+                        ? `${availCount} ${lang === 'de' ? 'verfügbar' : 'avail.'}`
+                        : lang === 'de'
+                          ? 'offen'
+                          : 'open'}
+                      {dayShifts.length > 0 ? ` · ${dayShifts.length} ${lang === 'de' ? 'geplant' : 'plan.'}` : ''}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mm-cal-card mm-kw-month-cal" aria-label="M&M Kalender">
+              <div className="mm-cal-head">
+                <div className="mm-cal-title-wrap">
+                  <span className="mm-cal-icon-box" aria-hidden="true">
+                    <CalendarDays size={17} />
                   </span>
-                </button>
-              );
-            })}
-          </div>
+                  <div>
+                    <h3 className="mm-cal-title">M&amp;M Kalender</h3>
+                    <span className="mm-cal-subtitle">
+                      {monthShiftCount}{' '}
+                      {lang === 'de' ? 'Dienste im Monat · Tage oder KW anklicken' : 'shifts this month · click days or KW'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mm-cal-controls">
+                  <button
+                    type="button"
+                    className="mm-cal-nav-btn"
+                    onClick={goPrevMonth}
+                    aria-label={lang === 'de' ? 'Vorheriger Monat' : 'Previous month'}
+                  >
+                    <ChevronLeft size={15} aria-hidden="true" />
+                  </button>
+                  <span className="mm-cal-month-label">{monthTitle}</span>
+                  <button
+                    type="button"
+                    className="mm-cal-nav-btn"
+                    onClick={goNextMonth}
+                    aria-label={lang === 'de' ? 'Nächster Monat' : 'Next month'}
+                  >
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </button>
+                  <button type="button" className="mm-cal-nav-btn" onClick={goTodayMonth}>
+                    {lang === 'de' ? 'Heute' : 'Today'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="mm-cal-weekdays mm-cal-weekdays--kw" role="row">
+                <div className="mm-cal-weekday mm-cal-weekday--kw" role="columnheader">
+                  KW
+                </div>
+                {weekdays.map((day) => (
+                  <div key={day} className="mm-cal-weekday" role="columnheader">
+                    {day}
+                  </div>
+                ))}
+              </div>
+
+              <div className="mm-cal-grid mm-cal-grid--kw" role="grid" aria-label={monthTitle}>
+                {monthWeekRows.map((row) => {
+                  const rowIsos = row.days.map((d) => d.isoDate);
+                  const isActiveRow = row.year === activeWeek.year && row.kw === activeWeek.kw;
+                  const allRowSelected = rowIsos.every((iso) => selectedDates.includes(iso));
+                  return (
+                    <div key={`${row.year}-${row.kw}`} className="mm-cal-kw-row-fragment">
+                      <button
+                        type="button"
+                        className={`mm-cal-kw-badge ${isActiveRow ? 'is-active' : ''} ${allRowSelected ? 'is-selected' : ''}`}
+                        title={
+                          lang === 'de'
+                            ? `${row.label} (${row.year}) komplett auswählen / abwählen`
+                            : `Toggle all 7 days of ${row.label} (${row.year})`
+                        }
+                        onClick={() => toggleWholeKwRow(row.year, row.kw, rowIsos)}
+                      >
+                        <span>{row.label}</span>
+                      </button>
+
+                      {row.days.map((cell) => {
+                        const checked = selectedDates.includes(cell.isoDate);
+                        const dayShifts = shiftsByDate[cell.isoDate] ?? [];
+                        const availCount = activeStaff.filter((u) => isStaffAvailableOnDate(u.id, cell.isoDate)).length;
+                        const classes = [
+                          'mm-cal-cell',
+                          'mm-kw-cal-cell',
+                          !cell.inCurrentMonth ? 'is-outside' : '',
+                          cell.isToday ? 'is-today' : '',
+                          checked ? 'is-picked' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ');
+
+                        return (
+                          <button
+                            key={cell.isoDate}
+                            type="button"
+                            className={classes}
+                            aria-pressed={checked}
+                            onClick={() => {
+                              const cellKw = getIsoWeekFromIso(cell.isoDate);
+                              setKwYear(cellKw.year);
+                              setSelectedKw(cellKw.kw);
+                              toggleDate(cell.isoDate);
+                            }}
+                          >
+                            <div className="mm-cal-cell-top">
+                              <span className="mm-cal-day-num">{cell.dayNumber}</span>
+                              {checked ? (
+                                <span className="mm-kw-cal-check" aria-hidden="true">
+                                  <Check size={10} strokeWidth={3} />
+                                </span>
+                              ) : availCount > 0 ? (
+                                <span className="mm-kw-cal-avail-dot" title={`${availCount} verfügbar`}>
+                                  {availCount}
+                                </span>
+                              ) : null}
+                            </div>
+
+                            {dayShifts.length > 0 && (
+                              <div className="mm-cal-shifts">
+                                {dayShifts.slice(0, 2).map((s) => (
+                                  <div
+                                    key={s.id}
+                                    className={`mm-cal-shift-pill mm-cal-shift-pill--${s.company ?? 'catering'} is-mine`}
+                                    title={`${s.startTime}–${s.endTimeApprox} · ${s.client} (${s.department})`}
+                                  >
+                                    <span className="mm-cal-shift-time">{s.startTime}</span>
+                                    <span className="mm-cal-shift-client">
+                                      {s.client} · {s.department}
+                                    </span>
+                                  </div>
+                                ))}
+                                {dayShifts.length > 2 && (
+                                  <span className="mm-kw-cal-more">+{dayShifts.length - 2}</span>
+                                )}
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mm-cal-footer">
+                <div className="mm-cal-legend">
+                  <span className="mm-cal-legend-item">
+                    <span className="mm-cal-legend-swatch" style={{ background: '#166534' }} />
+                    {lang === 'de' ? 'Gewählter Tag / Geplanter Dienst' : 'Selected Day / Scheduled Shift'}
+                  </span>
+                  <span className="mm-cal-legend-item">
+                    <span className="mm-cal-legend-swatch" style={{ background: '#22c55e' }} />
+                    {lang === 'de' ? 'Zahl = Verfügbare Mitarbeiter' : 'Number = Available Staff'}
+                  </span>
+                </div>
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: '#166534' }}>
+                  {lang === 'de'
+                    ? `${selectedDates.length} ${selectedDates.length === 1 ? 'Tag' : 'Tage'} ausgewählt`
+                    : `${selectedDates.length} ${selectedDates.length === 1 ? 'day' : 'days'} selected`}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ==================== STEP 3: FIRMA, KUNDE, ADRESSE & ABTEILUNG ==================== */}

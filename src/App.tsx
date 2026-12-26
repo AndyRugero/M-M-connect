@@ -181,7 +181,7 @@ export default function App() {
 
   const appendAudit = (action: string, details: string) => {
     const entry: AuditLogItem = {
-      id: `aud-${Date.now()}`,
+      id: createClientId('aud'),
       userId: me?.id ?? null,
       action,
       details,
@@ -583,7 +583,7 @@ export default function App() {
   }) => {
     const scope = notice.targetScope || 'all';
     const created: MandatoryNotice = {
-      id: `not-${Date.now()}`,
+      id: createClientId('not'),
       ...notice,
       targetScope: scope,
       targetUserIds: scope === 'staff' ? notice.targetUserIds || [] : [],

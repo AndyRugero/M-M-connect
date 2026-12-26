@@ -37,6 +37,7 @@ import LocationMapEmbed, {
 } from '../../components/LocationMapEmbed';
 import { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment, t } from '../../lib/i18n';
+import { getIsoWeekFromIso } from '../../lib/kwUtils';
 import { extractShiftTaskAndWarning, openPersonalShiftsPdf } from '../../lib/pdfExport';
 import PageHero from '../Layout/PageHero';
 import type { View } from '../Layout/navigation';
@@ -261,6 +262,7 @@ export default function DashboardView({
                             {lang === 'de' ? 'Nächster Dienst' : 'Next Shift'}
                           </span>
                         )}
+                        <span className="badge badge--neutral">{getIsoWeekFromIso(s.date).label}</span>
                         <CompanyBadge company={s.company} short />
                         <span className="mm-dept-pill">{localizeDepartment(s.department, lang)}</span>
                         {parsed.specialTask && <span className="badge badge--accent">{parsed.specialTask}</span>}
@@ -384,7 +386,9 @@ export default function DashboardView({
                     <span className="mm-compact-label">
                       <CalendarDays size={12} aria-hidden="true" /> {t(lang, 'date')}
                     </span>
-                    <span className="mm-compact-val">{formatShortDate(focusedShift.date, lang)}</span>
+                    <span className="mm-compact-val">
+                      {getIsoWeekFromIso(focusedShift.date).label} · {formatShortDate(focusedShift.date, lang)}
+                    </span>
                   </div>
                   <div className="mm-compact-cell">
                     <span className="mm-compact-label">

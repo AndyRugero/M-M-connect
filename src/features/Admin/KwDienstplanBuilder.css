@@ -119,6 +119,122 @@
   gap: 8px;
 }
 
+/* Green M&M Kalender Toggle Button */
+.mm-kw-cal-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  border: 1.5px solid #166534;
+  background: #166534;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, transform var(--dur-fast) ease;
+}
+
+.mm-kw-cal-toggle-btn:hover {
+  background: #14532d;
+  border-color: #14532d;
+}
+
+.mm-kw-cal-toggle-btn.is-active {
+  background: #0d3b20;
+  border-color: #0d3b20;
+  box-shadow: 0 3px 10px rgba(22, 101, 52, 0.28);
+}
+
+:root[data-theme='dark'] .mm-kw-cal-toggle-btn {
+  background: #1d7a46;
+  border-color: #2ea86f;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .mm-kw-cal-toggle-btn:hover,
+:root[data-theme='dark'] .mm-kw-cal-toggle-btn.is-active {
+  background: #229254;
+  border-color: #34d399;
+}
+
+.mm-kw-month-cal {
+  max-width: 100%;
+  margin: 2px 0 0;
+}
+
+.mm-kw-cal-cell.is-outside {
+  opacity: 0.48;
+}
+
+.mm-kw-cal-cell.is-picked {
+  border: 2px solid #166534;
+  background: #dcfce7;
+  box-shadow: 0 0 0 2px rgba(22, 101, 52, 0.18);
+}
+
+.mm-kw-cal-cell.is-picked .mm-cal-day-num {
+  color: #14532d;
+}
+
+:root[data-theme='dark'] .mm-kw-cal-cell.is-picked {
+  border-color: #34d399;
+  background: rgba(22, 101, 52, 0.42);
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.22);
+}
+
+:root[data-theme='dark'] .mm-kw-cal-cell.is-picked .mm-cal-day-num {
+  color: #ffffff;
+}
+
+.mm-kw-cal-check {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: #166534;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+:root[data-theme='dark'] .mm-kw-cal-check {
+  background: #2ea86f;
+  color: #07130d;
+}
+
+.mm-kw-cal-avail-dot {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(22, 101, 52, 0.14);
+  color: #166534;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:root[data-theme='dark'] .mm-kw-cal-avail-dot {
+  background: rgba(46, 168, 111, 0.24);
+  color: #6ee7b7;
+}
+
+.mm-kw-cal-more {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #166534;
+}
+
+:root[data-theme='dark'] .mm-kw-cal-more {
+  color: #6ee7b7;
+}
+
 .mm-kw-days-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));

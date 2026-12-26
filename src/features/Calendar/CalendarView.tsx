@@ -20,6 +20,7 @@ import LocationMapEmbed, {
   buildGoogleMapsSearchUrl,
 } from '../../components/LocationMapEmbed';
 import { localizeDepartment, t } from '../../lib/i18n';
+import { getIsoWeekFromIso, groupCellsIntoKwRows } from '../../lib/kwUtils';
 import PageHero from '../Layout/PageHero';
 import {
   buildMonthGrid,
@@ -38,26 +39,35 @@ interface CalendarViewProps {
 }
 
 export default function CalendarView({ me, lang, shifts }: CalendarViewProps) {
-  const [filterMine, setFilterMine] = useState(false);
+  const isStaff = me.role !== 'admin';
+  const [filterMine, setFilterMine] = useState(isStaff);
   const [companyFilter, setCompanyFilter] = useState<'all' | MmCompanyId>('all');
 
   const todayIso = useMemo(() => getTodayIso(), []);
-  const initialMonth = useMemo(() => pickInitialMonth(shifts, todayIso), [shifts, todayIso]);
+
+  // For Mitarbeiter (staff), ALWAYS scope strictly to that worker's own assigned Dienstplan
+  const roleScopedShifts = useMemo(
+    () => (isStaff ? shifts.filter((s) => s.assignedStaffIds.includes(me.id)) : shifts),
+    [shifts, isStaff, me.id]
+  );
+
+  const initialMonth = useMemo(() => pickInitialMonth(roleScopedShifts, todayIso), [roleScopedShifts, todayIso]);
   const [viewYear, setViewYear] = useState(initialMonth.year);
   const [viewMonth, setViewMonth] = useState(initialMonth.month);
   const [selectedIso, setSelectedIso] = useState<string | null>(null);
 
   const visible = useMemo(
     () =>
-      shifts
+      roleScopedShifts
         .filter((s) => !filterMine || s.assignedStaffIds.includes(me.id))
         .filter((s) => companyFilter === 'all' || (s.company ?? 'catering') === companyFilter)
         .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`)),
-    [shifts, filterMine, me.id, companyFilter]
+    [roleScopedShifts, filterMine, me.id, companyFilter]
   );
 
   const shiftsByDate = useMemo(() => groupShiftsByDate(visible), [visible]);
   const monthCells = useMemo(() => buildMonthGrid(viewYear, viewMonth, todayIso), [viewYear, viewMonth, todayIso]);
+  const monthWeekRows = useMemo(() => groupCellsIntoKwRows(monthCells), [monthCells]);
   const weekdays = useMemo(() => getWeekdayLabels(lang), [lang]);
   const monthTitle = useMemo(() => formatMonthTitle(viewYear, viewMonth, lang), [viewYear, viewMonth, lang]);
 
@@ -120,20 +130,26 @@ export default function CalendarView({ me, lang, shifts }: CalendarViewProps) {
         title={t(lang, 'calendar')}
         context={
           <span>
-            {lang === 'de'
-              ? 'Alle anstehenden Dienste unserer Firmen und deine persönlichen Termine auf einen Blick.'
-              : 'All upcoming assignments across our group companies and your personal schedule at a glance.'}
+            {isStaff
+              ? lang === 'de'
+                ? `Dein persönlicher Dienstplan (${me.firstName} ${me.lastName}) mit Kalenderwochen (KW) auf einen Blick.`
+                : `Your personal schedule (${me.firstName} ${me.lastName}) with calendar weeks (KW) at a glance.`
+              : lang === 'de'
+                ? 'Alle anstehenden Dienste unserer Firmen und deine persönlichen Termine auf einen Blick.'
+                : 'All upcoming assignments across our group companies and your personal schedule at a glance.'}
           </span>
         }
         actions={
-          <div className="segmented" role="tablist">
-            <button type="button" role="tab" aria-selected={!filterMine} onClick={() => setFilterMine(false)}>
-              {lang === 'de' ? 'Alle Dienste' : 'All Shifts'}
-            </button>
-            <button type="button" role="tab" aria-selected={filterMine} onClick={() => setFilterMine(true)}>
-              {lang === 'de' ? 'Meine Dienste' : 'My Shifts'}
-            </button>
-          </div>
+          !isStaff ? (
+            <div className="segmented" role="tablist">
+              <button type="button" role="tab" aria-selected={!filterMine} onClick={() => setFilterMine(false)}>
+                {lang === 'de' ? 'Alle Dienste' : 'All Shifts'}
+              </button>
+              <button type="button" role="tab" aria-selected={filterMine} onClick={() => setFilterMine(true)}>
+                {lang === 'de' ? 'Meine Dienste' : 'My Shifts'}
+              </button>
+            </div>
+          ) : undefined
         }
       />
 
@@ -209,7 +225,10 @@ export default function CalendarView({ me, lang, shifts }: CalendarViewProps) {
           </div>
         </div>
 
-        <div className="mm-cal-weekdays" role="row">
+        <div className="mm-cal-weekdays mm-cal-weekdays--kw" role="row">
+          <div className="mm-cal-weekday mm-cal-weekday--kw" role="columnheader">
+            KW
+          </div>
           {weekdays.map((day) => (
             <div key={day} className="mm-cal-weekday" role="columnheader">
               {day}
@@ -217,59 +236,72 @@ export default function CalendarView({ me, lang, shifts }: CalendarViewProps) {
           ))}
         </div>
 
-        <div className="mm-cal-grid" role="grid" aria-label={monthTitle}>
-          {monthCells.map((cell) => {
-            if (!cell.inCurrentMonth) {
-              return <div key={cell.isoDate} className="mm-cal-spacer" aria-hidden="true" />;
-            }
-
-            const dayShifts = shiftsByDate[cell.isoDate] ?? [];
-            const isSelected = selectedIso === cell.isoDate;
-            const isPast = cell.isoDate < todayIso;
-            const classes = [
-              'mm-cal-cell',
-              isPast ? 'is-past' : '',
-              cell.isToday ? 'is-today' : '',
-              isSelected ? 'is-selected' : '',
-            ]
-              .filter(Boolean)
-              .join(' ');
-
+        <div className="mm-cal-grid mm-cal-grid--kw" role="grid" aria-label={monthTitle}>
+          {monthWeekRows.map((row) => {
+            const rowHasToday = row.days.some((d) => d.isToday);
             return (
-              <button
-                key={cell.isoDate}
-                type="button"
-                className={classes}
-                aria-pressed={isSelected}
-                aria-label={`${formatShortDate(cell.isoDate, lang)}${
-                  dayShifts.length ? `, ${dayShifts.length} ${lang === 'de' ? 'Dienste' : 'shifts'}` : ''
-                }`}
-                onClick={() => setSelectedIso((prev) => (prev === cell.isoDate ? null : cell.isoDate))}
-              >
-                <div className="mm-cal-cell-top">
-                  <span className="mm-cal-day-num">{cell.dayNumber}</span>
-                  {dayShifts.length > 0 && <span className="mm-cal-day-dot" aria-hidden="true" />}
+              <div key={`${row.year}-${row.kw}`} className="mm-cal-kw-row-fragment">
+                <div className={`mm-cal-kw-badge ${rowHasToday ? 'is-active' : ''}`} aria-label={`${row.label} ${row.year}`}>
+                  <span>{row.label}</span>
                 </div>
 
-                {dayShifts.length > 0 && (
-                  <div className="mm-cal-shifts">
-                    {dayShifts.map((s) => {
-                      const isMine = s.assignedStaffIds.includes(me.id);
-                      const companyKey = s.company ?? 'catering';
-                      return (
-                        <div
-                          key={s.id}
-                          className={`mm-cal-shift-pill mm-cal-shift-pill--${companyKey} ${isMine ? 'is-mine' : ''}`}
-                          title={`${s.startTime}–${s.endTimeApprox} · ${s.client} (${s.department})`}
-                        >
-                          <span className="mm-cal-shift-time">{s.startTime}</span>
-                          <span className="mm-cal-shift-client">{s.client}</span>
+                {row.days.map((cell) => {
+                  if (!cell.inCurrentMonth) {
+                    return <div key={cell.isoDate} className="mm-cal-spacer" aria-hidden="true" />;
+                  }
+
+                  const dayShifts = shiftsByDate[cell.isoDate] ?? [];
+                  const isSelected = selectedIso === cell.isoDate;
+                  const isPast = cell.isoDate < todayIso;
+                  const classes = [
+                    'mm-cal-cell',
+                    isPast ? 'is-past' : '',
+                    cell.isToday ? 'is-today' : '',
+                    isSelected ? 'is-selected' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
+
+                  return (
+                    <button
+                      key={cell.isoDate}
+                      type="button"
+                      className={classes}
+                      aria-pressed={isSelected}
+                      aria-label={`${row.label} · ${formatShortDate(cell.isoDate, lang)}${
+                        dayShifts.length ? `, ${dayShifts.length} ${lang === 'de' ? 'Dienste' : 'shifts'}` : ''
+                      }`}
+                      onClick={() => setSelectedIso((prev) => (prev === cell.isoDate ? null : cell.isoDate))}
+                    >
+                      <div className="mm-cal-cell-top">
+                        <span className="mm-cal-day-num">{cell.dayNumber}</span>
+                        {dayShifts.length > 0 && <span className="mm-cal-day-dot" aria-hidden="true" />}
+                      </div>
+
+                      {dayShifts.length > 0 && (
+                        <div className="mm-cal-shifts">
+                          {dayShifts.map((s) => {
+                            const isMine = s.assignedStaffIds.includes(me.id);
+                            const companyKey = s.company ?? 'catering';
+                            return (
+                              <div
+                                key={s.id}
+                                className={`mm-cal-shift-pill mm-cal-shift-pill--${companyKey} ${isMine ? 'is-mine' : ''}`}
+                                title={`${row.label} · ${s.startTime}–${s.endTimeApprox} · ${s.client} (${s.department})`}
+                              >
+                                <span className="mm-cal-shift-time">{s.startTime}</span>
+                                <span className="mm-cal-shift-client">
+                                  {s.client} · {localizeDepartment(s.department, lang)}
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </button>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             );
           })}
         </div>
@@ -321,7 +353,7 @@ export default function CalendarView({ me, lang, shifts }: CalendarViewProps) {
           <div className="mm-cal-selected-panel">
             <div className="mm-cal-selected-head">
               <h3 className="mm-cal-selected-title">
-                {t(lang, 'selectedDay')}: {formatShortDate(selectedIso, lang)}
+                {getIsoWeekFromIso(selectedIso).label} · {t(lang, 'selectedDay')}: {formatShortDate(selectedIso, lang)}
               </h3>
               <button
                 type="button"
@@ -415,7 +447,7 @@ export default function CalendarView({ me, lang, shifts }: CalendarViewProps) {
                   <h3 className="ui-section-title">{renderMmText(s.client)}</h3>
                   <span className="ui-caption">
                     <CalendarDays size={12} style={{ verticalAlign: 'middle', marginRight: 5 }} />
-                    {formatShortDate(s.date, lang)}
+                    {getIsoWeekFromIso(s.date).label} · {formatShortDate(s.date, lang)}
                   </span>
                 </div>
               </div>

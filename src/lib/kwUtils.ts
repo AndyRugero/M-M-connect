@@ -34,6 +34,37 @@ export function getIsoWeek(date: Date): { year: number; kw: number } {
   return { year: utc.getUTCFullYear(), kw };
 }
 
+/** Get ISO week year, week number, and formatted label ("KW 01") from an ISO YYYY-MM-DD string. */
+export function getIsoWeekFromIso(isoDate: string): { year: number; kw: number; label: string } {
+  const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
+  if (Number.isNaN(y) || Number.isNaN(m) || Number.isNaN(d)) {
+    const fallback = getIsoWeek(new Date());
+    return { ...fallback, label: `KW ${pad2(fallback.kw)}` };
+  }
+  const utc = new Date(Date.UTC(y, m - 1, d));
+  const dayNum = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  const kw = Math.ceil(((utc.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return { year: utc.getUTCFullYear(), kw, label: `KW ${pad2(kw)}` };
+}
+
+/** Group a Monday-first flat calendar grid (35 or 42 cells) into week rows tagged with ISO KW. */
+export function groupCellsIntoKwRows<T extends { isoDate: string }>(
+  cells: T[]
+): Array<{ year: number; kw: number; label: string; days: T[] }> {
+  const rows: Array<{ year: number; kw: number; label: string; days: T[] }> = [];
+  for (let i = 0; i < cells.length; i += 7) {
+    const days = cells.slice(i, i + 7);
+    if (days.length === 0) continue;
+    // Thursday (index 3) defines the canonical ISO-8601 week for a Monday-Sunday row
+    const anchor = days[3] ?? days[0];
+    const info = getIsoWeekFromIso(anchor.isoDate);
+    rows.push({ ...info, days });
+  }
+  return rows;
+}
+
 /** Number of ISO weeks in a given ISO week year (52 or 53). */
 export function getIsoWeeksInYear(year: number): number {
   const dec28 = new Date(Date.UTC(year, 11, 28));

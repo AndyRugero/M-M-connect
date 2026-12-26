@@ -147,6 +147,31 @@
   flex-shrink: 0;
 }
 
+.mm-auth-staff-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.mm-auth-staff-switch-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.mm-auth-staff-select {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  font-weight: 700;
+}
+
 .mm-auth-portal-bar {
   display: flex;
   align-items: center;
