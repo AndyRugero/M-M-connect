@@ -163,6 +163,567 @@
   color: #ffffff;
 }
 
+/* ==================== COMPACT DIENSTPLANUNG TOP BAR & BIG REALITY TABLE ==================== */
+.mm-dp-stack {
+  gap: 16px;
+}
+
+.mm-dp-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 12px 18px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  box-shadow: var(--shadow-card);
+}
+
+.mm-dp-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mm-dp-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: var(--ls-display);
+  color: var(--text-strong);
+  line-height: 1.15;
+}
+
+.mm-dp-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-dp-stat-pill--green {
+  border-color: rgba(22, 101, 52, 0.25);
+  background: rgba(22, 101, 52, 0.08);
+  color: #166534;
+}
+
+:root[data-theme='dark'] .mm-dp-stat-pill--green {
+  border-color: rgba(46, 168, 111, 0.35);
+  background: rgba(46, 168, 111, 0.16);
+  color: #6ee7b7;
+}
+
+.mm-dp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mm-dp-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-control);
+  border: 1.5px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.mm-dp-tab:hover {
+  border-color: var(--text-strong);
+}
+
+.mm-dp-tab.is-active {
+  background: #000000;
+  border-color: #000000;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .mm-dp-tab.is-active {
+  background: #e85b2a;
+  border-color: #e85b2a;
+  color: #ffffff;
+}
+
+/* Big Reality Einteilung Table */
+.mm-roster-card {
+  overflow: hidden;
+}
+
+.mm-roster-head {
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mm-roster-head-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mm-roster-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mm-roster-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mm-roster-search {
+  position: relative;
+  flex: 1 1 240px;
+  min-width: 190px;
+}
+
+.mm-roster-search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.mm-roster-search .ui-input {
+  width: 100%;
+  height: 36px;
+  padding-left: 33px;
+  font-size: 13px;
+}
+
+.mm-roster-select {
+  height: 36px;
+  min-width: 145px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.mm-roster-company-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.mm-roster-co-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.mm-roster-co-pill:hover {
+  border-color: var(--text-strong);
+  color: var(--text-strong);
+}
+
+.mm-roster-co-pill.is-active {
+  background: var(--text-strong);
+  border-color: var(--text-strong);
+  color: var(--canvas);
+}
+
+.mm-roster-co-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.mm-roster-table-wrap {
+  overflow-x: auto;
+}
+
+.mm-roster-empty {
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+
+.mm-roster-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.mm-roster-table thead th {
+  padding: 11px 16px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.mm-roster-row {
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background-color var(--dur-fast) ease;
+}
+
+.mm-roster-row:nth-child(even) {
+  background: rgba(0, 0, 0, 0.015);
+}
+
+:root[data-theme='dark'] .mm-roster-row:nth-child(even) {
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.mm-roster-row:hover {
+  background: rgba(232, 91, 42, 0.04);
+}
+
+.mm-roster-row.is-today {
+  background: rgba(22, 101, 52, 0.055);
+}
+
+:root[data-theme='dark'] .mm-roster-row.is-today {
+  background: rgba(46, 168, 111, 0.1);
+}
+
+.mm-roster-row.is-past {
+  opacity: 0.68;
+}
+
+.mm-roster-row td {
+  padding: 14px 16px;
+  vertical-align: top;
+}
+
+/* Subtle 3px left company color bar for clean visual differentiation */
+.mm-roster-row--management td:first-child {
+  box-shadow: inset 4px 0 0 #2f5d6b;
+}
+
+.mm-roster-row--catering td:first-child {
+  box-shadow: inset 4px 0 0 #b8553a;
+}
+
+.mm-roster-row--foodworks td:first-child {
+  box-shadow: inset 4px 0 0 #e85b2a;
+}
+
+.mm-roster-col-when {
+  min-width: 170px;
+  white-space: nowrap;
+}
+
+.mm-roster-when-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.mm-roster-kw {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-roster-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.mm-roster-status--today {
+  background: #166534;
+  color: #ffffff;
+}
+
+.mm-roster-status--past {
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.mm-roster-date {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-strong);
+  line-height: 1.25;
+}
+
+.mm-roster-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-roster-col-where {
+  min-width: 240px;
+}
+
+.mm-roster-where-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+}
+
+.mm-roster-client {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text-strong);
+  line-height: 1.25;
+}
+
+.mm-roster-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.mm-roster-col-dept {
+  min-width: 135px;
+  white-space: nowrap;
+}
+
+/* Subtle color-differentiated department pills */
+.mm-roster-dept {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.mm-roster-dept--kitchen {
+  background: rgba(234, 88, 12, 0.1);
+  border-color: rgba(234, 88, 12, 0.22);
+  color: #9a3412;
+}
+
+.mm-roster-dept--specialty {
+  background: rgba(22, 101, 52, 0.1);
+  border-color: rgba(22, 101, 52, 0.24);
+  color: #166534;
+}
+
+.mm-roster-dept--service {
+  background: rgba(47, 93, 107, 0.11);
+  border-color: rgba(47, 93, 107, 0.24);
+  color: #214652;
+}
+
+.mm-roster-dept--logistics {
+  background: rgba(100, 116, 139, 0.12);
+  border-color: rgba(100, 116, 139, 0.24);
+  color: #334155;
+}
+
+.mm-roster-dept--neutral {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text-strong);
+}
+
+:root[data-theme='dark'] .mm-roster-dept--kitchen {
+  background: rgba(249, 115, 22, 0.16);
+  border-color: rgba(249, 115, 22, 0.32);
+  color: #fdba74;
+}
+
+:root[data-theme='dark'] .mm-roster-dept--specialty {
+  background: rgba(46, 168, 111, 0.16);
+  border-color: rgba(46, 168, 111, 0.34);
+  color: #6ee7b7;
+}
+
+:root[data-theme='dark'] .mm-roster-dept--service {
+  background: rgba(94, 163, 184, 0.16);
+  border-color: rgba(94, 163, 184, 0.34);
+  color: #bae6fd;
+}
+
+:root[data-theme='dark'] .mm-roster-dept--logistics {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #cbd5e1;
+}
+
+.mm-roster-col-who {
+  min-width: 240px;
+}
+
+.mm-roster-workers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mm-roster-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--text-strong);
+  color: var(--canvas);
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-roster-worker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-strong);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mm-roster-worker-chip.is-highlighted {
+  border-color: #e85b2a;
+  background: rgba(232, 91, 42, 0.12);
+}
+
+.mm-roster-avail-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #16a34a;
+  flex-shrink: 0;
+}
+
+.mm-roster-unassigned {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(234, 179, 8, 0.15);
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+:root[data-theme='dark'] .mm-roster-unassigned {
+  background: rgba(234, 179, 8, 0.2);
+  color: #fde68a;
+}
+
+.mm-roster-col-actions {
+  white-space: nowrap;
+}
+
+.mm-roster-actions {
+  display: flex;
+  gap: 5px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .mm-dp-bar {
+    padding: 12px 14px;
+  }
+
+  .mm-roster-head {
+    padding: 14px;
+  }
+
+  .mm-roster-table thead {
+    display: none;
+  }
+
+  .mm-roster-row,
+  .mm-roster-row td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .mm-roster-row {
+    padding: 10px 0;
+  }
+
+  .mm-roster-row td {
+    padding: 5px 14px;
+  }
+
+  .mm-roster-actions {
+    justify-content: flex-start;
+    padding-top: 4px;
+  }
+}
+
 /* Single Worker 7-Day Availability Calendar Buttons */
 .mm-worker-days-grid {
   display: grid;

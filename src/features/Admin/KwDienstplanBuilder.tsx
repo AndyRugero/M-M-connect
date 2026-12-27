@@ -424,15 +424,10 @@ export default function KwDienstplanBuilder({
       <div className="ui-card-head mm-kw-head">
         <div>
           <h2 className="ui-section-title">
-            {lang === 'de'
-              ? `KW Dienstplan · ${activeWeek.label} (${activeWeek.year})`
-              : `Weekly Schedule · ${activeWeek.label} (${activeWeek.year})`}
+            {`KW Dienstplan · ${activeWeek.label} (${activeWeek.year})`}
           </h2>
           <span className="ui-caption">
-            {formatShortDate(activeWeek.startIso, lang)} – {formatShortDate(activeWeek.endIso, lang)} ·{' '}
-            {lang === 'de'
-              ? 'KW wählen, Firma & Abteilung festlegen, Mitarbeiter scrollen & Dienstplan schicken'
-              : 'Pick week, client & department, scroll staff & send schedule automatically'}
+            {formatShortDate(activeWeek.startIso, lang)} – {formatShortDate(activeWeek.endIso, lang)}
           </span>
         </div>
 
@@ -478,11 +473,7 @@ export default function KwDienstplanBuilder({
         <div className="mm-kw-section">
           <div className="mm-kw-section-label">
             <CalendarDays size={15} aria-hidden="true" />
-            <span>
-              {lang === 'de'
-                ? '1. Kalenderwoche wählen (KW 01 – KW 52/53)'
-                : '1. Select Calendar Week (KW 01 – KW 52/53)'}
-            </span>
+            <span>{lang === 'de' ? '1. Kalenderwoche' : '1. Calendar Week'}</span>
           </div>
           <div ref={kwStripRef} className="mm-kw-strip" role="listbox" aria-label="Kalenderwochen">
             {yearWeeks.map((wk) => {
@@ -511,8 +502,8 @@ export default function KwDienstplanBuilder({
           <div className="mm-kw-days-top">
             <span className="mm-kw-section-label">
               {lang === 'de'
-                ? `2. Tage in ${activeWeek.label} auswählen (${selectedDates.length} gewählt)`
-                : `2. Pick Days in ${activeWeek.label} (${selectedDates.length} selected)`}
+                ? `2. Tage · ${activeWeek.label} (${selectedDates.length})`
+                : `2. Days · ${activeWeek.label} (${selectedDates.length})`}
             </span>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <button
@@ -760,8 +751,8 @@ export default function KwDienstplanBuilder({
           <div className="mm-kw-section-label">
             <span>
               {lang === 'de'
-                ? '3. Kunde, Standort, Abteilung & Uhrzeit festlegen'
-                : '3. Choose Client, Location, Department & Time'}
+                ? '3. Kunde, Ort, Abteilung & Zeit'
+                : '3. Client, Location, Dept & Time'}
             </span>
           </div>
 
@@ -905,8 +896,8 @@ export default function KwDienstplanBuilder({
               <Users size={15} aria-hidden="true" />
               <span>
                 {lang === 'de'
-                  ? `4. Mitarbeiter durch Scrollen auswählen (${selectedStaffIds.length} gewählt)`
-                  : `4. Scroll & Select Workers (${selectedStaffIds.length} selected)`}
+                  ? `4. Mitarbeiter (${selectedStaffIds.length})`
+                  : `4. Staff (${selectedStaffIds.length})`}
               </span>
             </div>
 
@@ -1094,8 +1085,8 @@ export default function KwDienstplanBuilder({
             <BellRing size={15} aria-hidden="true" />
             <span>
               {lang === 'de'
-                ? 'Jeder gewählte Mitarbeiter erhält seinen persönlichen Dienstplan automatisch als Pflicht-Pop-Up'
-                : 'Every selected worker automatically receives their personal schedule as a mandatory pop-up'}
+                ? 'Pflicht-Pop-Up an Mitarbeiter senden'
+                : 'Send mandatory pop-up to staff'}
             </span>
           </label>
 
