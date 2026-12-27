@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Download, History, MapPin } from 'lucide-react';
 import type { AppLanguage } from '@mm/shared';
 import type { MmCompanyId, ShiftItem } from '../../types/mmTypes';
@@ -203,9 +203,66 @@ export default function PersonalKwScheduleTable({
 
   const wdLabels = lang === 'de' ? WEEKDAY_SHORT_DE : WEEKDAY_SHORT_EN;
 
+  // Synced top + bottom horizontal scrollbars so users can scroll side-by-side from above or below
+  const topScrollRef = useRef<HTMLDivElement>(null);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
+  const syncingScrollRef = useRef(false);
+  const [scrollContentWidth, setScrollContentWidth] = useState(0);
+  const [hasHorizontalOverflow, setHasHorizontalOverflow] = useState(false);
+
+  useEffect(() => {
+    const el = tableScrollRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      setScrollContentWidth(el.scrollWidth);
+      setHasHorizontalOverflow(el.scrollWidth > el.clientWidth + 2);
+    };
+
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      if (el.firstElementChild) ro.observe(el.firstElementChild);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [venueRows.length, activeWeek.label]);
+
+  const handleTopScroll = () => {
+    if (syncingScrollRef.current) return;
+    const top = topScrollRef.current;
+    const bottom = tableScrollRef.current;
+    if (!top || !bottom) return;
+    syncingScrollRef.current = true;
+    bottom.scrollLeft = top.scrollLeft;
+    requestAnimationFrame(() => {
+      syncingScrollRef.current = false;
+    });
+  };
+
+  const handleTableScroll = () => {
+    if (syncingScrollRef.current) return;
+    const top = topScrollRef.current;
+    const bottom = tableScrollRef.current;
+    if (!top || !bottom) return;
+    syncingScrollRef.current = true;
+    top.scrollLeft = bottom.scrollLeft;
+    requestAnimationFrame(() => {
+      syncingScrollRef.current = false;
+    });
+  };
+
+  const scrollMatrixBy = (delta: number) => {
+    const bottom = tableScrollRef.current;
+    if (!bottom) return;
+    bottom.scrollBy({ left: delta, behavior: 'smooth' });
+  };
+
   return (
     <section className="card mm-pkw-card" aria-label={lang === 'de' ? 'Mein Dienstplan' : 'My Dienstplan'}>
-      {/* ULTRA-COMPACT SINGLE-ROW HEADER — minimal vertical height so the calendar dominates */}
+      {/* ULTRA-COMPACT SINGLE-ROW HEADER — weekdays & calendar dominate immediately */}
       <div className="mm-pkw-head">
         <div className="mm-pkw-head-inline">
           <div className="mm-pkw-left-group">
@@ -263,21 +320,6 @@ export default function PersonalKwScheduleTable({
           <div className="mm-pkw-head-actions">
             <button
               type="button"
-              className="mm-pkw-pdf-btn"
-              disabled={shifts.length === 0}
-              title={lang === 'de' ? 'Dienstplan als PDF herunterladen' : 'Download schedule as PDF'}
-              onClick={() =>
-                onDownloadPdf(
-                  weekShifts.length > 0 ? weekShifts : shifts,
-                  `${activeWeek.label} (${formatDayShort(activeWeek.startIso)}–${formatDayShort(activeWeek.endIso)})`
-                )
-              }
-            >
-              <Download size={12} aria-hidden="true" />
-              <span>PDF</span>
-            </button>
-            <button
-              type="button"
               className="mm-pkw-cal-btn"
               onClick={onOpenFullCalendar}
             >
@@ -288,148 +330,42 @@ export default function PersonalKwScheduleTable({
         </div>
       </div>
 
-      {/* PHONE FULL 7-DAY CALENDAR GRID (<= 719px — ALL 7 DAYS & ALL SHIFTS VISIBLE AT ONCE!) */}
-      <div className="mm-pkw-mobile">
-        <div className="mm-pkw-mob-thead">
-          <div className="mm-pkw-mob-th-day">
-            <span className="mm-pkw-th-kw">{activeWeek.label}</span>
+      {/* TOP SIDE-BY-SIDE SCROLLBAR + QUICK LEFT/RIGHT ARROWS (shown whenever table scrolls horizontally) */}
+      {venueRows.length > 0 && hasHorizontalOverflow && (
+        <div className="mm-pkw-scroll-bar-top">
+          <button
+            type="button"
+            className="mm-pkw-pan-btn"
+            onClick={() => scrollMatrixBy(-180)}
+            aria-label={lang === 'de' ? 'Nach links scrollen' : 'Scroll left'}
+          >
+            <ChevronLeft size={12} />
+          </button>
+          <div
+            ref={topScrollRef}
+            className="mm-pkw-top-scroll"
+            onScroll={handleTopScroll}
+            aria-label={lang === 'de' ? 'Kalender seitlich scrollen' : 'Scroll calendar horizontally'}
+          >
+            <div className="mm-pkw-top-scroll-inner" style={{ width: scrollContentWidth }} />
           </div>
-          <div className="mm-pkw-mob-th-main">
-            <span>{lang === 'de' ? 'Dienste · Ort & Zeit' : 'Shifts · Place & Time'}</span>
-            <span className="mm-pkw-mob-th-count">
-              {weekShifts.length}{' '}
-              {lang === 'de'
-                ? weekShifts.length === 1
-                  ? 'Dienst'
-                  : 'Dienste'
-                : weekShifts.length === 1
-                  ? 'Shift'
-                  : 'Shifts'}
-            </span>
-          </div>
+          <button
+            type="button"
+            className="mm-pkw-pan-btn"
+            onClick={() => scrollMatrixBy(180)}
+            aria-label={lang === 'de' ? 'Nach rechts scrollen' : 'Scroll right'}
+          >
+            <ChevronRight size={12} />
+          </button>
         </div>
+      )}
 
-        {weekShifts.length === 0 ? (
-          <div className="mm-pkw-empty">
-            <span>
-              {lang === 'de'
-                ? `Keine Dienste in ${activeWeek.label} (${formatDayShort(activeWeek.startIso)}–${formatDayShort(activeWeek.endIso)}).`
-                : `No shifts in ${activeWeek.label} (${formatDayShort(activeWeek.startIso)}–${formatDayShort(activeWeek.endIso)}).`}
-            </span>
-            {kwSummaryList.length > 0 && (
-              <div className="mm-pkw-empty-jumps">
-                {kwSummaryList.map((k) => (
-                  <button
-                    key={`${k.year}-${k.kw}`}
-                    type="button"
-                    className="mm-pkw-kw-chip"
-                    onClick={() => {
-                      setSelectedKwYear(k.year);
-                      setSelectedKwNum(k.kw);
-                    }}
-                  >
-                    {k.label} ({k.count})
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="mm-pkw-mob-grid" role="grid" aria-label={activeWeek.label}>
-            {activeWeek.dates.map((iso, idx) => {
-              const dayShifts = weekShifts.filter((s) => s.date === iso);
-              const isToday = iso === todayIso;
-              const hasShifts = dayShifts.length > 0;
-
-              return (
-                <div
-                  key={iso}
-                  role="row"
-                  className={`mm-pkw-mob-row ${hasShifts ? 'has-shift' : 'is-free'} ${isToday ? 'is-today' : ''}`}
-                >
-                  <div className="mm-pkw-mob-daycol" role="rowheader">
-                    <span className="mm-pkw-mob-day-wd">{wdLabels[idx]}</span>
-                    <span className="mm-pkw-mob-day-dt">{formatDayShort(iso)}</span>
-                  </div>
-
-                  <div className="mm-pkw-mob-shiftcol" role="gridcell">
-                    {!hasShifts ? (
-                      <span className="mm-pkw-dash" aria-hidden="true" />
-                    ) : (
-                      <div className="mm-pkw-mob-slots">
-                        {dayShifts.map((s) => {
-                          const comp: MmCompanyId = s.company || 'catering';
-                          const tone = getDepartmentTone(s.department);
-                          const isSelected = selectedShiftId === s.id;
-                          const isConfirmed = Boolean(confirmedShiftIds?.has(s.id));
-
-                          return (
-                            <div
-                              key={s.id}
-                              role="button"
-                              tabIndex={0}
-                              className={`mm-pkw-mob-slot mm-pkw-mob-slot--${comp} mm-pkw-slot--${tone} ${isSelected ? 'is-selected' : ''}`}
-                              onClick={() => onSelectShiftForMap(s, false)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  onSelectShiftForMap(s, false);
-                                }
-                              }}
-                            >
-                              <div className="mm-pkw-mob-slot-top">
-                                <div className="mm-pkw-mob-slot-when">
-                                  <span className="mm-pkw-mob-hours">
-                                    {s.startTime}–{s.endTimeApprox}
-                                    {isNextDayTime(s.startTime, s.endTimeApprox) ? ' +1' : ''}
-                                  </span>
-                                  <span className="mm-pkw-mob-dept">
-                                    {localizeDepartment(s.department, lang)}
-                                  </span>
-                                  {isConfirmed && (
-                                    <span
-                                      className="mm-pkw-done-dot"
-                                      title={lang === 'de' ? 'Bestätigt' : 'Confirmed'}
-                                    >
-                                      <Check size={9} strokeWidth={3} aria-hidden="true" />
-                                    </span>
-                                  )}
-                                </div>
-
-                                <button
-                                  type="button"
-                                  className={`mm-pkw-map-btn ${isSelected ? 'is-active' : ''}`}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onSelectShiftForMap(s, true);
-                                  }}
-                                >
-                                  <MapPin size={10} aria-hidden="true" />
-                                  <span>{lang === 'de' ? 'Karte' : 'Map'}</span>
-                                </button>
-                              </div>
-
-                              <div className="mm-pkw-mob-slot-place">
-                                <span className={`mm-pkw-co-tag mm-pkw-co-tag--${comp}`}>
-                                  {comp === 'management' ? 'Mgmt' : comp === 'foodworks' ? 'Food' : 'Catering'}
-                                </span>
-                                <strong className="mm-pkw-mob-client">{renderMmText(s.client)}</strong>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* DESKTOP / TABLET FULL-WIDTH 7-DAY KW MATRIX (>= 720px) */}
-      <div className="mm-pkw-scroll mm-pkw-desktop">
+      {/* SAME HORIZONTAL WEEKDAYS-ABOVE / DIENSTE-UNDER MATRIX ON BOTH PHONE & DESKTOP — grows taller automatically */}
+      <div
+        ref={tableScrollRef}
+        className="mm-pkw-scroll"
+        onScroll={handleTableScroll}
+      >
         {venueRows.length === 0 ? (
           <div className="mm-pkw-empty">
             <span>
@@ -569,6 +505,57 @@ export default function PersonalKwScheduleTable({
             </tbody>
           </table>
         )}
+      </div>
+
+      {/* BOTTOM FOOTER BAR WITH OPTIONAL SIDE-BY-SIDE PAN ARROWS & DIENST HERUNTERLADEN BUTTON */}
+      <div className="mm-pkw-foot">
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <span className="mm-pkw-foot-info">
+            <strong>{activeWeek.label}</strong> · {weekShifts.length}{' '}
+            {lang === 'de'
+              ? weekShifts.length === 1
+                ? 'Dienst'
+                : 'Dienste'
+              : weekShifts.length === 1
+                ? 'Shift'
+                : 'Shifts'}
+          </span>
+          {venueRows.length > 0 && hasHorizontalOverflow && (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <button
+                type="button"
+                className="mm-pkw-pan-btn"
+                onClick={() => scrollMatrixBy(-180)}
+                aria-label={lang === 'de' ? 'Nach links scrollen' : 'Scroll left'}
+              >
+                <ChevronLeft size={12} />
+              </button>
+              <button
+                type="button"
+                className="mm-pkw-pan-btn"
+                onClick={() => scrollMatrixBy(180)}
+                aria-label={lang === 'de' ? 'Nach rechts scrollen' : 'Scroll right'}
+              >
+                <ChevronRight size={12} />
+              </button>
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="mm-pkw-download-btn"
+          disabled={shifts.length === 0}
+          onClick={() =>
+            onDownloadPdf(
+              weekShifts.length > 0 ? weekShifts : shifts,
+              `${activeWeek.label} (${formatDayShort(activeWeek.startIso)}–${formatDayShort(activeWeek.endIso)})`
+            )
+          }
+        >
+          <Download size={14} aria-hidden="true" />
+          <span>{lang === 'de' ? 'Dienst herunterladen' : 'Download Dienstplan'}</span>
+        </button>
       </div>
     </section>
   );
