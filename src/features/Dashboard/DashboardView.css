@@ -4,33 +4,30 @@
 .mm-dash {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
 }
 
-/* Compact Top Bar — crisp & small upper text so My Dienstplan dominates */
+/* Ultra-Slim Single-Line Top Bar — minimal height so My Dienstplan dominates immediately */
 .mm-dash-bar {
-  border-radius: var(--radius-card);
-  border: 1.5px solid rgba(47, 93, 107, 0.3);
-  border-top: 3.5px solid #2f5d6b;
+  border-radius: var(--radius-tile);
+  border: 1px solid rgba(47, 93, 107, 0.25);
+  border-top: 3px solid #2f5d6b;
   background: var(--canvas);
-  box-shadow: var(--shadow-card);
-  padding: 9px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+  box-shadow: var(--shadow-xs);
+  padding: 6px 10px;
 }
 
 :root[data-theme='dark'] .mm-dash-bar {
-  border-color: rgba(94, 163, 184, 0.34);
+  border-color: rgba(94, 163, 184, 0.3);
   border-top-color: #5ea3b8;
 }
 
-.mm-dash-bar-top {
+.mm-dash-bar-inline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: 6px 10px;
 }
 
 .mm-dash-bar-left {
@@ -41,103 +38,46 @@
   min-width: 0;
 }
 
-.mm-dash-greeting {
-  font-size: 10px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-}
-
 .mm-dash-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: 14.5px;
   font-weight: 800;
   letter-spacing: var(--ls-display);
   color: var(--text-strong);
-  line-height: 1.15;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
-.mm-dash-next-pill {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  font-size: 10.5px;
-  color: var(--text-muted);
-}
-
-.mm-dash-next-pill strong {
-  color: var(--text-strong);
-  font-weight: 800;
-}
-
-.mm-dash-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.mm-dash-actions .btn--sm {
-  height: 28px;
+.mm-dash-avail-btn {
+  height: 26px;
   padding: 0 9px;
-  font-size: 11px;
-}
-
-.mm-dash-plan-btn {
-  display: inline-flex;
-  align-items: center;
+  font-size: 10.5px;
   gap: 5px;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: var(--radius-control);
-  border: 1.5px solid #166534;
-  background: #166534;
-  color: #ffffff;
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) ease;
+  border-radius: 6px;
+  white-space: nowrap;
 }
 
-.mm-dash-plan-btn:hover {
-  background: #14532d;
-}
-
-:root[data-theme='dark'] .mm-dash-plan-btn {
-  background: #1d7a46;
-  border-color: #2ea86f;
-}
-
-/* Extra-Small Subtle Micro KPI Strip */
+/* Inline Ultra-Small Micro KPI Strip */
 .mm-dash-micro-strip {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
-  padding-top: 6px;
-  border-top: 1px solid var(--border-subtle);
+  gap: 4px;
 }
 
 .mm-dash-micro-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 8px;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-muted);
   font-family: var(--font-sans);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 600;
   cursor: pointer;
   transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
@@ -145,7 +85,7 @@
 
 .mm-dash-micro-chip strong {
   font-family: var(--font-display);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
   color: var(--text-strong);
   font-variant-numeric: tabular-nums;
@@ -162,6 +102,25 @@
 
 .mm-dash-micro-chip--green {
   border-color: rgba(22, 101, 52, 0.35);
+}
+
+@media (max-width: 520px) {
+  .mm-dash {
+    gap: 8px;
+  }
+
+  .mm-dash-bar {
+    padding: 5px 8px;
+  }
+
+  .mm-micro-label {
+    display: none;
+  }
+
+  .mm-dash-avail-btn {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 @media (max-width: 639px) {

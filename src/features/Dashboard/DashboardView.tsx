@@ -9,9 +9,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  Download,
   ExternalLink,
-  History,
   LogIn,
   LogOut,
   Mail,
@@ -167,75 +165,42 @@ export default function DashboardView({
 
   return (
     <div className="mm-dash">
-      {/* COMPACT TOP BAR — Small & Clean (no Send Hours button, no duplicate giant stat rows) */}
+      {/* ULTRA-SLIM SINGLE-LINE TOP STRIP — zero duplicate buttons so the KW Calendar dominates the screen */}
       <header className="mm-dash-bar">
-        <div className="mm-dash-bar-top">
+        <div className="mm-dash-bar-inline">
           <div className="mm-dash-bar-left">
-            <span className="mm-dash-greeting">
-              {lang === 'de' ? 'Servus' : 'Hello'}, {me.firstName}
-            </span>
             <h1 className="mm-dash-title">{lang === 'de' ? 'Mein Dienst' : 'My Dienst'}</h1>
-            {nextShift && (
-              <span className="mm-dash-next-pill">
-                <CompanyBadge company={nextShift.company} short />
-                <strong>{renderMmText(nextShift.client)}</strong>
-                <span>
-                  {formatShortDate(nextShift.date, lang)} · {nextShift.startTime}–{nextShift.endTimeApprox}
-                </span>
-              </span>
-            )}
+            <div className="mm-dash-micro-strip">
+              <button type="button" className="mm-dash-micro-chip mm-dash-micro-chip--orange" onClick={() => onNavigate('hours')}>
+                <Clock size={10} aria-hidden="true" />
+                <strong>{formatWorkedHours(totalMinutes)}</strong>
+                <span className="mm-micro-label">{lang === 'de' ? 'Std.' : 'Hours'}</span>
+              </button>
+              <button type="button" className="mm-dash-micro-chip mm-dash-micro-chip--green" onClick={() => onNavigate('calendar')}>
+                <CalendarDays size={10} aria-hidden="true" />
+                <strong>{myShifts.length}</strong>
+                <span className="mm-micro-label">{lang === 'de' ? 'Dienste' : 'Shifts'}</span>
+              </button>
+              <button type="button" className="mm-dash-micro-chip" onClick={() => onNavigate('vacation')}>
+                <Palmtree size={10} aria-hidden="true" />
+                <strong>{myPendingVacations}</strong>
+                <span className="mm-micro-label">{t(lang, 'vacation')}</span>
+              </button>
+              <button type="button" className="mm-dash-micro-chip" onClick={() => onNavigate('notifications')}>
+                <Bell size={10} aria-hidden="true" />
+                <strong>{unreadNotices > 0 ? unreadNotices : notices.length}</strong>
+                <span className="mm-micro-label">{lang === 'de' ? 'Info' : 'Notices'}</span>
+              </button>
+            </div>
           </div>
 
-          <div className="mm-dash-actions">
-            <button
-              type="button"
-              className="btn btn--ink btn--sm"
-              onClick={() => onNavigate('availability')}
-            >
-              <CalendarCheck2 size={14} aria-hidden="true" />
-              <span>{t(lang, 'nextWeekAvailabilityBtn')}</span>
-            </button>
-            <button
-              type="button"
-              className="mm-dash-plan-btn"
-              onClick={() => onNavigate('calendar')}
-            >
-              <History size={14} aria-hidden="true" />
-              <span>{t(lang, 'calendar')}</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn--secondary btn--sm"
-              disabled={myShifts.length === 0}
-              onClick={() => handleDownloadSchedule()}
-            >
-              <Download size={12} aria-hidden="true" />
-              <span>{lang === 'de' ? 'Dienst herunterladen' : 'Download Schedule'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Single Slim Compact KPI Strip — extra small & subtle */}
-        <div className="mm-dash-micro-strip">
-          <button type="button" className="mm-dash-micro-chip mm-dash-micro-chip--orange" onClick={() => onNavigate('hours')}>
-            <Clock size={10} aria-hidden="true" />
-            <strong>{formatWorkedHours(totalMinutes)}</strong>
-            <span>{t(lang, 'hours')}</span>
-          </button>
-          <button type="button" className="mm-dash-micro-chip mm-dash-micro-chip--green" onClick={() => onNavigate('calendar')}>
-            <CalendarDays size={10} aria-hidden="true" />
-            <strong>{myShifts.length}</strong>
-            <span>{lang === 'de' ? 'Dienste' : 'Shifts'}</span>
-          </button>
-          <button type="button" className="mm-dash-micro-chip" onClick={() => onNavigate('vacation')}>
-            <Palmtree size={10} aria-hidden="true" />
-            <strong>{myPendingVacations}</strong>
-            <span>{t(lang, 'vacation')}</span>
-          </button>
-          <button type="button" className="mm-dash-micro-chip" onClick={() => onNavigate('notifications')}>
-            <Bell size={10} aria-hidden="true" />
-            <strong>{unreadNotices > 0 ? unreadNotices : notices.length}</strong>
-            <span>{t(lang, 'notifications')}</span>
+          <button
+            type="button"
+            className="btn btn--ink mm-dash-avail-btn"
+            onClick={() => onNavigate('availability')}
+          >
+            <CalendarCheck2 size={12} aria-hidden="true" />
+            <span>{t(lang, 'nextWeekAvailabilityBtn')}</span>
           </button>
         </div>
       </header>

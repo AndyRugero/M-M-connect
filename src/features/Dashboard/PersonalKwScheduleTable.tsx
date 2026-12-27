@@ -113,10 +113,15 @@ export default function PersonalKwScheduleTable({
 
   const [selectedKwYear, setSelectedKwYear] = useState<number>(initialKw.year);
   const [selectedKwNum, setSelectedKwNum] = useState<number>(initialKw.kw);
+  const [mobileDayFilter, setMobileDayFilter] = useState<string | null>(null);
 
   const activeWeek = useMemo(() => {
     const maxKw = listKwWeeksForYear(selectedKwYear).length;
     return buildKwWeek(selectedKwYear, Math.min(Math.max(1, selectedKwNum), maxKw));
+  }, [selectedKwYear, selectedKwNum]);
+
+  useEffect(() => {
+    setMobileDayFilter(null);
   }, [selectedKwYear, selectedKwNum]);
 
   // If shifts load later, snap once to the first upcoming KW
@@ -203,24 +208,74 @@ export default function PersonalKwScheduleTable({
 
   const wdLabels = lang === 'de' ? WEEKDAY_SHORT_DE : WEEKDAY_SHORT_EN;
 
+  const mobileVisibleShifts = useMemo(() => {
+    if (!mobileDayFilter) return weekShifts;
+    return weekShifts.filter((s) => s.date === mobileDayFilter);
+  }, [weekShifts, mobileDayFilter]);
+
   return (
     <section className="card mm-pkw-card" aria-label={lang === 'de' ? 'Mein Dienstplan' : 'My Dienstplan'}>
+      {/* ULTRA-COMPACT SINGLE-ROW HEADER — minimal vertical height so the calendar dominates */}
       <div className="mm-pkw-head">
-        <div className="mm-pkw-head-top">
-          <div className="mm-pkw-title-wrap">
+        <div className="mm-pkw-head-inline">
+          <div className="mm-pkw-left-group">
             <h2 className="mm-pkw-title">
               {lang === 'de' ? 'Mein Dienstplan' : 'My Dienstplan'}
             </h2>
-            <span className="mm-pkw-pill mm-pkw-pill--green">
-              {shifts.length} {lang === 'de' ? (shifts.length === 1 ? 'Dienst' : 'Dienste') : shifts.length === 1 ? 'Shift' : 'Shifts'}
-            </span>
+
+            <div className="mm-pkw-kw-nav">
+              <button
+                type="button"
+                className="mm-pkw-kw-arrow"
+                onClick={() => stepKw(-1)}
+                aria-label={lang === 'de' ? 'Vorherige KW' : 'Previous week'}
+              >
+                <ChevronLeft size={13} />
+              </button>
+              <span className="mm-pkw-kw-current">
+                <strong>{activeWeek.label}</strong>
+                <span>
+                  {formatDayShort(activeWeek.startIso)}–{formatDayShort(activeWeek.endIso)}
+                </span>
+              </span>
+              <button
+                type="button"
+                className="mm-pkw-kw-arrow"
+                onClick={() => stepKw(1)}
+                aria-label={lang === 'de' ? 'Nächste KW' : 'Next week'}
+              >
+                <ChevronRight size={13} />
+              </button>
+            </div>
+
+            {kwSummaryList.length > 0 && (
+              <div className="mm-pkw-kw-chips">
+                {kwSummaryList.map((k) => {
+                  const isCur = k.year === selectedKwYear && k.kw === selectedKwNum;
+                  return (
+                    <button
+                      key={`${k.year}-${k.kw}`}
+                      type="button"
+                      className={`mm-pkw-kw-chip ${isCur ? 'is-active' : ''}`}
+                      onClick={() => {
+                        setSelectedKwYear(k.year);
+                        setSelectedKwNum(k.kw);
+                      }}
+                    >
+                      {k.label} <em>({k.count})</em>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="mm-pkw-head-actions">
             <button
               type="button"
-              className="btn btn--secondary btn--sm"
+              className="mm-pkw-pdf-btn"
               disabled={shifts.length === 0}
+              title={lang === 'de' ? 'Dienstplan als PDF herunterladen' : 'Download schedule as PDF'}
               onClick={() =>
                 onDownloadPdf(
                   weekShifts.length > 0 ? weekShifts : shifts,
@@ -228,71 +283,175 @@ export default function PersonalKwScheduleTable({
                 )
               }
             >
-              <Download size={13} aria-hidden="true" />
-              <span>{lang === 'de' ? 'Dienst herunterladen' : 'Download PDF'}</span>
+              <Download size={12} aria-hidden="true" />
+              <span>{lang === 'de' ? 'PDF' : 'PDF'}</span>
             </button>
             <button
               type="button"
               className="mm-pkw-cal-btn"
               onClick={onOpenFullCalendar}
             >
-              <History size={13} aria-hidden="true" />
-              <span>{lang === 'de' ? 'Dienst-Verlauf' : 'Dienst History'}</span>
+              <History size={12} aria-hidden="true" />
+              <span>{lang === 'de' ? 'Verlauf' : 'History'}</span>
             </button>
           </div>
         </div>
+      </div>
 
-        <div className="mm-pkw-nav-row">
-          <div className="mm-pkw-kw-nav">
-            <button
-              type="button"
-              className="mm-pkw-kw-arrow"
-              onClick={() => stepKw(-1)}
-              aria-label={lang === 'de' ? 'Vorherige KW' : 'Previous week'}
-            >
-              <ChevronLeft size={14} />
-            </button>
-            <span className="mm-pkw-kw-current">
-              <strong>{activeWeek.label}</strong>
-              <span>
-                {formatDayShort(activeWeek.startIso)}–{formatDayShort(activeWeek.endIso)}
-              </span>
+      {/* PHONE FULL-FIT 7-DAY KW CALENDAR (<= 719px — ALL 7 DAYS FIT 100% WIDTH, ZERO CUTOFF) */}
+      <div className="mm-pkw-mobile">
+        <div className="mm-pkw-mob-strip" role="tablist" aria-label={activeWeek.label}>
+          {activeWeek.dates.map((iso, idx) => {
+            const dayShifts = weekShifts.filter((s) => s.date === iso);
+            const isToday = iso === todayIso;
+            const isActiveDay = mobileDayFilter === iso;
+            const hasShifts = dayShifts.length > 0;
+            const allDone =
+              hasShifts && dayShifts.every((s) => Boolean(confirmedShiftIds?.has(s.id)));
+            return (
+              <button
+                key={iso}
+                type="button"
+                role="tab"
+                aria-selected={isActiveDay}
+                className={`mm-pkw-mob-day ${hasShifts ? 'has-shift' : ''} ${isToday ? 'is-today' : ''} ${isActiveDay ? 'is-active' : ''} ${allDone ? 'is-done' : ''}`}
+                onClick={() => {
+                  const nextFilter = isActiveDay ? null : iso;
+                  setMobileDayFilter(nextFilter);
+                  if (nextFilter && dayShifts[0]) {
+                    onSelectShiftForMap(dayShifts[0], false);
+                  }
+                }}
+              >
+                <span className="mm-pkw-mob-wd">{wdLabels[idx]}</span>
+                <span className="mm-pkw-mob-num">{iso.slice(8, 10)}</span>
+                {hasShifts ? (
+                  <span className="mm-pkw-mob-time">{dayShifts[0].startTime}</span>
+                ) : (
+                  <span className="mm-pkw-mob-empty-dot" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {mobileDayFilter && (
+          <div className="mm-pkw-mob-filter-bar">
+            <span>
+              {activeWeek.label} · {formatDayShort(mobileDayFilter)}
             </span>
             <button
               type="button"
-              className="mm-pkw-kw-arrow"
-              onClick={() => stepKw(1)}
-              aria-label={lang === 'de' ? 'Nächste KW' : 'Next week'}
+              className="mm-pkw-mob-reset"
+              onClick={() => setMobileDayFilter(null)}
             >
-              <ChevronRight size={14} />
+              {lang === 'de' ? 'Ganze Woche' : 'Full Week'}
             </button>
           </div>
+        )}
 
-          {kwSummaryList.length > 0 && (
-            <div className="mm-pkw-kw-chips">
-              {kwSummaryList.map((k) => {
-                const isCur = k.year === selectedKwYear && k.kw === selectedKwNum;
-                return (
+        {mobileVisibleShifts.length === 0 ? (
+          <div className="mm-pkw-empty">
+            <span>
+              {mobileDayFilter
+                ? lang === 'de'
+                  ? `Kein Dienst am ${formatDayShort(mobileDayFilter)}.`
+                  : `No shift on ${formatDayShort(mobileDayFilter)}.`
+                : lang === 'de'
+                  ? `Keine Dienste in ${activeWeek.label}.`
+                  : `No shifts in ${activeWeek.label}.`}
+            </span>
+            {!mobileDayFilter && kwSummaryList.length > 0 && (
+              <div className="mm-pkw-empty-jumps">
+                {kwSummaryList.map((k) => (
                   <button
                     key={`${k.year}-${k.kw}`}
                     type="button"
-                    className={`mm-pkw-kw-chip ${isCur ? 'is-active' : ''}`}
+                    className="mm-pkw-kw-chip"
                     onClick={() => {
                       setSelectedKwYear(k.year);
                       setSelectedKwNum(k.kw);
                     }}
                   >
-                    {k.label} <em>({k.count})</em>
+                    {k.label} ({k.count})
                   </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="mm-pkw-mob-list">
+            {mobileVisibleShifts.map((s) => {
+              const comp: MmCompanyId = s.company || 'catering';
+              const tone = getDepartmentTone(s.department);
+              const isSelected = selectedShiftId === s.id;
+              const isConfirmed = Boolean(confirmedShiftIds?.has(s.id));
+              const dayIdx = activeWeek.dates.indexOf(s.date);
+              const dayLabel = dayIdx >= 0 ? `${wdLabels[dayIdx]} ${formatDayShort(s.date)}` : formatDayShort(s.date);
+
+              return (
+                <div
+                  key={s.id}
+                  role="button"
+                  tabIndex={0}
+                  className={`mm-pkw-mob-card mm-pkw-mob-card--${comp} mm-pkw-slot--${tone} ${isSelected ? 'is-selected' : ''}`}
+                  onClick={() => onSelectShiftForMap(s, false)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectShiftForMap(s, false);
+                    }
+                  }}
+                >
+                  <div className="mm-pkw-mob-card-top">
+                    <div className="mm-pkw-mob-card-when">
+                      <span className="mm-pkw-mob-day-badge">{dayLabel}</span>
+                      <span className="mm-pkw-mob-hours">
+                        {s.startTime}–{s.endTimeApprox}
+                        {isNextDayTime(s.startTime, s.endTimeApprox) ? ' +1' : ''}
+                      </span>
+                      {isConfirmed && (
+                        <span
+                          className="mm-pkw-done-dot"
+                          title={lang === 'de' ? 'Bestätigt' : 'Confirmed'}
+                        >
+                          <Check size={9} strokeWidth={3} aria-hidden="true" />
+                        </span>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      className={`mm-pkw-map-btn ${isSelected ? 'is-active' : ''}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectShiftForMap(s, true);
+                      }}
+                    >
+                      <MapPin size={10} aria-hidden="true" />
+                      <span>{lang === 'de' ? 'Karte' : 'Map'}</span>
+                    </button>
+                  </div>
+
+                  <div className="mm-pkw-mob-card-main">
+                    <strong className="mm-pkw-mob-client">{renderMmText(s.client)}</strong>
+                    <div className="mm-pkw-mob-meta">
+                      <span className={`mm-pkw-co-tag mm-pkw-co-tag--${comp}`}>
+                        {comp === 'management' ? 'Mgmt' : comp === 'foodworks' ? 'Foodworks' : 'Catering'}
+                      </span>
+                      <span className="mm-pkw-mob-dept">{localizeDepartment(s.department, lang)}</span>
+                      <span className="mm-pkw-mob-loc">{s.location}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* PERSONAL 7-DAY KW MATRIX (EXACT ADMIN STYLE, ONLY FOR THIS WORKER, WITH MAP BUTTON ON EVERY BOX) */}
-      <div className="mm-pkw-scroll">
+      {/* DESKTOP / TABLET FULL-WIDTH 7-DAY KW MATRIX (>= 720px) */}
+      <div className="mm-pkw-scroll mm-pkw-desktop">
         {venueRows.length === 0 ? (
           <div className="mm-pkw-empty">
             <span>

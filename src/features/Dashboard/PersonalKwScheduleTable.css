@@ -12,13 +12,11 @@
   border-top-color: #2ea86f !important;
 }
 
+/* Ultra-compact single-row header — cuts height by >50% so the calendar dominates immediately */
 .mm-pkw-head {
-  padding: 12px 16px;
-  border-bottom: 1.5px solid rgba(22, 101, 52, 0.2);
-  background: linear-gradient(90deg, rgba(22, 101, 52, 0.06) 0%, rgba(47, 93, 107, 0.03) 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(22, 101, 52, 0.2);
+  background: linear-gradient(90deg, rgba(22, 101, 52, 0.055) 0%, rgba(47, 93, 107, 0.025) 100%);
 }
 
 :root[data-theme='dark'] .mm-pkw-head {
@@ -26,72 +24,82 @@
   background: linear-gradient(90deg, rgba(22, 101, 52, 0.16) 0%, rgba(47, 93, 107, 0.08) 100%);
 }
 
-.mm-pkw-head-top {
+.mm-pkw-head-inline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
 }
 
-.mm-pkw-title-wrap {
+.mm-pkw-left-group {
   display: flex;
-  align-items: center;
-  gap: 8px;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 7px;
+  min-width: 0;
 }
 
 .mm-pkw-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 16.5px;
+  font-size: 13.5px;
   font-weight: 800;
   color: var(--text-strong);
-  line-height: 1.2;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
-.mm-pkw-pill {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.mm-pkw-pill--green {
-  border: 1px solid rgba(22, 101, 52, 0.28);
-  background: rgba(22, 101, 52, 0.11);
-  color: #166534;
-}
-
-:root[data-theme='dark'] .mm-pkw-pill--green {
-  border-color: rgba(46, 168, 111, 0.36);
-  background: rgba(46, 168, 111, 0.2);
-  color: #6ee7b7;
+@media (max-width: 520px) {
+  .mm-pkw-title {
+    display: none;
+  }
 }
 
 .mm-pkw-head-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.mm-pkw-pdf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mm-pkw-pdf-btn:hover:not(:disabled) {
+  border-color: var(--text-strong);
+}
+
+.mm-pkw-pdf-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .mm-pkw-cal-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 11px;
-  border-radius: var(--radius-control);
-  border: 1.5px solid #166534;
+  gap: 4px;
+  height: 25px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid #166534;
   background: #166534;
   color: #ffffff;
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 10.5px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -105,19 +113,12 @@
   border-color: #2ea86f;
 }
 
-.mm-pkw-nav-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
 .mm-pkw-kw-nav {
   display: inline-flex;
   align-items: center;
-  height: 30px;
-  border-radius: 7px;
-  border: 1.5px solid #166534;
+  height: 25px;
+  border-radius: 6px;
+  border: 1px solid #166534;
   background: #eff7f2;
   overflow: hidden;
 }
@@ -128,7 +129,7 @@
 }
 
 .mm-pkw-kw-arrow {
-  width: 26px;
+  width: 22px;
   height: 100%;
   border: none;
   background: transparent;
@@ -150,9 +151,9 @@
 .mm-pkw-kw-current {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 0 8px;
-  font-size: 12px;
+  gap: 4px;
+  padding: 0 6px;
+  font-size: 11px;
   color: #14532d;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -170,19 +171,19 @@
 .mm-pkw-kw-chips {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-wrap: wrap;
 }
 
 .mm-pkw-kw-chip {
-  height: 27px;
-  padding: 0 9px;
-  border-radius: 6px;
+  height: 23px;
+  padding: 0 7px;
+  border-radius: 5px;
   border: 1px solid var(--border);
   background: var(--canvas);
   color: var(--text-strong);
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -207,6 +208,254 @@
   background: #1d7a46;
   border-color: #2ea86f;
   color: #ffffff;
+}
+
+/* ==================== FULL-FIT PHONE KW CALENDAR (<= 719px) ==================== */
+.mm-pkw-mobile {
+  display: block;
+}
+
+.mm-pkw-desktop {
+  display: none;
+}
+
+@media (min-width: 720px) {
+  .mm-pkw-mobile {
+    display: none;
+  }
+
+  .mm-pkw-desktop {
+    display: block;
+  }
+}
+
+.mm-pkw-mob-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: #166534;
+  gap: 1px;
+  border-bottom: 1px solid rgba(22, 101, 52, 0.25);
+}
+
+:root[data-theme='dark'] .mm-pkw-mob-strip {
+  background: #143625;
+}
+
+.mm-pkw-mob-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  min-width: 0;
+  border: none;
+  background: #166534;
+  color: rgba(255, 255, 255, 0.82);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+:root[data-theme='dark'] .mm-pkw-mob-day {
+  background: #143625;
+}
+
+.mm-pkw-mob-day.is-today {
+  background: #0d3b20;
+  color: #ffffff;
+}
+
+.mm-pkw-mob-day.has-shift {
+  background: #1d7a46;
+  color: #ffffff;
+}
+
+.mm-pkw-mob-day.is-active {
+  background: #e85b2a !important;
+  color: #ffffff;
+}
+
+.mm-pkw-mob-wd {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  opacity: 0.88;
+}
+
+.mm-pkw-mob-num {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-pkw-mob-time {
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mm-pkw-mob-day.is-done .mm-pkw-mob-time {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.mm-pkw-mob-empty-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  margin: 4px 0 3px;
+}
+
+.mm-pkw-mob-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  background: rgba(22, 101, 52, 0.07);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.mm-pkw-mob-reset {
+  border: 1px solid rgba(22, 101, 52, 0.35);
+  background: var(--canvas);
+  color: #166534;
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+:root[data-theme='dark'] .mm-pkw-mob-reset {
+  color: #86efac;
+  border-color: rgba(46, 168, 111, 0.45);
+}
+
+.mm-pkw-mob-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+
+.mm-pkw-mob-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px 8px 13px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.mm-pkw-mob-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+}
+
+.mm-pkw-mob-card--management::before { background: #2f5d6b; }
+.mm-pkw-mob-card--catering::before { background: #b8553a; }
+.mm-pkw-mob-card--foodworks::before { background: #e85b2a; }
+
+.mm-pkw-mob-card.is-selected {
+  outline: 2px solid #e85b2a;
+  outline-offset: 1px;
+}
+
+.mm-pkw-mob-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mm-pkw-mob-card-when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.mm-pkw-mob-day-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #166534;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+:root[data-theme='dark'] .mm-pkw-mob-day-badge {
+  background: #1d7a46;
+}
+
+.mm-pkw-mob-hours {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mm-pkw-mob-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mm-pkw-mob-client {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-strong);
+  line-height: 1.25;
+}
+
+.mm-pkw-mob-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.mm-pkw-mob-dept {
+  font-weight: 800;
+  color: var(--text-strong);
+}
+
+.mm-pkw-mob-loc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
 }
 
 .mm-pkw-scroll {
