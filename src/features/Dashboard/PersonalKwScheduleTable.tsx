@@ -14,7 +14,7 @@ interface PersonalKwScheduleTableProps {
   shifts: ShiftItem[];
   selectedShiftId: string | null;
   confirmedShiftIds?: Set<string>;
-  onSelectShiftForMap: (shift: ShiftItem) => void;
+  onSelectShiftForMap: (shift: ShiftItem, scrollToMap?: boolean) => void;
   onOpenFullCalendar: () => void;
   onDownloadPdf: (subset?: ShiftItem[], label?: string) => void;
 }
@@ -229,7 +229,7 @@ export default function PersonalKwScheduleTable({
               }
             >
               <Download size={13} aria-hidden="true" />
-              <span>PDF</span>
+              <span>{lang === 'de' ? 'Dienst herunterladen' : 'Download PDF'}</span>
             </button>
             <button
               type="button"
@@ -377,49 +377,49 @@ export default function PersonalKwScheduleTable({
                               const isSelected = selectedShiftId === s.id;
                               const isConfirmed = Boolean(confirmedShiftIds?.has(s.id));
                               return (
-                                <div
-                                  key={s.id}
-                                  role="button"
-                                  tabIndex={0}
-                                  className={`mm-pkw-slot mm-pkw-slot--${tone} ${isSelected ? 'is-selected' : ''} ${isConfirmed ? 'is-confirmed' : ''}`}
-                                  onClick={() => onSelectShiftForMap(s)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                      e.preventDefault();
-                                      onSelectShiftForMap(s);
-                                    }
-                                  }}
-                                >
-                                  <div className="mm-pkw-slot-time-row">
-                                    <span className="mm-pkw-slot-time">
-                                      {s.startTime}–{s.endTimeApprox}
-                                      {isNextDayTime(s.startTime, s.endTimeApprox) ? ' +1' : ''}
-                                    </span>
-                                    {isConfirmed && (
-                                      <span
-                                        className="mm-pkw-done-dot"
-                                        title={lang === 'de' ? 'Check-In/Out bestätigt' : 'Check-In/Out confirmed'}
-                                      >
-                                        <Check size={9} strokeWidth={3} aria-hidden="true" />
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="mm-pkw-slot-dept">
-                                    {localizeDepartment(s.department, lang)}
-                                  </div>
-                                  <button
-                                    type="button"
-                                    className={`mm-pkw-map-btn ${isSelected ? 'is-active' : ''}`}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onSelectShiftForMap(s);
+                                  <div
+                                    key={s.id}
+                                    role="button"
+                                    tabIndex={0}
+                                    className={`mm-pkw-slot mm-pkw-slot--${tone} ${isSelected ? 'is-selected' : ''} ${isConfirmed ? 'is-confirmed' : ''}`}
+                                    onClick={() => onSelectShiftForMap(s, false)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        onSelectShiftForMap(s, false);
+                                      }
                                     }}
-                                    title={`${lang === 'de' ? 'Standort & Route anzeigen' : 'Show location & directions'}: ${s.location}`}
                                   >
-                                    <MapPin size={10} aria-hidden="true" />
-                                    <span>{lang === 'de' ? 'Karte' : 'Map'}</span>
-                                  </button>
-                                </div>
+                                    <div className="mm-pkw-slot-time-row">
+                                      <span className="mm-pkw-slot-time">
+                                        {s.startTime}–{s.endTimeApprox}
+                                        {isNextDayTime(s.startTime, s.endTimeApprox) ? ' +1' : ''}
+                                      </span>
+                                      {isConfirmed && (
+                                        <span
+                                          className="mm-pkw-done-dot"
+                                          title={lang === 'de' ? 'Check-In/Out bestätigt' : 'Check-In/Out confirmed'}
+                                        >
+                                          <Check size={9} strokeWidth={3} aria-hidden="true" />
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="mm-pkw-slot-dept">
+                                      {localizeDepartment(s.department, lang)}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      className={`mm-pkw-map-btn ${isSelected ? 'is-active' : ''}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onSelectShiftForMap(s, true);
+                                      }}
+                                      title={`${lang === 'de' ? 'Standort & Route anzeigen' : 'Show location & directions'}: ${s.location}`}
+                                    >
+                                      <MapPin size={10} aria-hidden="true" />
+                                      <span>{lang === 'de' ? 'Karte' : 'Map'}</span>
+                                    </button>
+                                  </div>
                               );
                             })}
                           </div>

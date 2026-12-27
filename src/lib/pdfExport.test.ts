@@ -88,6 +88,71 @@ describe('pdfExport (real jsPDF downloads)', () => {
     expect(header).toBe('%PDF-');
   });
 
+  it('generates landscape green KW calendar matrix PDF across multiple KWs and venues', () => {
+    const multiKwShifts: ShiftItem[] = [
+      {
+        id: 'sh-kw53-1',
+        company: 'catering',
+        date: '2026-12-31',
+        startTime: '06:00',
+        endTimeApprox: '16:00',
+        client: 'DO & CO · DMG (Dampfmühlgasse)',
+        location: 'Dampfmühlgasse 5, 1110 Wien',
+        mapsUrl: 'https://www.google.com/maps',
+        contactPerson: 'Maximillian Assmann',
+        contactPhone: '+43 676 9781869',
+        dressCode: 'Schwarze Hose, Kochjacke',
+        department: 'Warme Küche',
+        assignedStaffIds: [TEST_WORKER.id],
+        updatedAt: '2026-12-27T18:00:00Z',
+      },
+      {
+        id: 'sh-kw53-2',
+        company: 'management',
+        date: '2026-12-29',
+        startTime: '17:00',
+        endTimeApprox: '21:00',
+        client: 'Rainer Hotel Management GmbH · RHM 1170',
+        location: 'RHM 1170, Wien 1170',
+        mapsUrl: 'https://www.google.com/maps',
+        contactPerson: 'BACKOFFICE M&M',
+        contactPhone: '+43 664 461 3282',
+        dressCode: 'Schwarze Stoffhose, weißes Hemd',
+        department: 'Service',
+        assignedStaffIds: [TEST_WORKER.id],
+        updatedAt: '2026-12-27T18:00:00Z',
+      },
+      {
+        id: 'sh-kw01-1',
+        company: 'foodworks',
+        date: '2027-01-08',
+        startTime: '10:00',
+        endTimeApprox: '00:00',
+        client: "Walter's Restaurant · DON Catering",
+        location: "Walter's Restaurant, Wien",
+        mapsUrl: 'https://www.google.com/maps',
+        contactPerson: 'BACKOFFICE M&M',
+        contactPhone: '+43 664 461 3282',
+        dressCode: 'Schwarze Stoffhose, weißes Hemd',
+        department: 'Service',
+        assignedStaffIds: [TEST_WORKER.id],
+        updatedAt: '2026-12-27T18:00:00Z',
+      },
+    ];
+
+    const bytes = openPersonalShiftsPdf({
+      worker: TEST_WORKER,
+      shifts: multiKwShifts,
+      settings: TEST_SETTINGS,
+      lang: 'de',
+      periodLabel: 'KW 53 – KW 01',
+    });
+
+    expect(bytes.length).toBeGreaterThan(3000);
+    const header = new TextDecoder().decode(bytes.slice(0, 5));
+    expect(header).toBe('%PDF-');
+  });
+
   it('generates valid real PDF bytes for a Catering Day roster with special tasks and warning box', () => {
     const bytes = openCateringDayPdf({
       date: '2027-01-02',

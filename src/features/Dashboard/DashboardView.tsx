@@ -158,10 +158,10 @@ export default function DashboardView({
     });
   };
 
-  const handleSelectShiftForMap = (shift: ShiftItem) => {
+  const handleSelectShift = (shift: ShiftItem, scrollToMap = false) => {
     setSelectedShiftId(shift.id);
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      nextDienstCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (scrollToMap) {
+      nextDienstCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   };
 
@@ -209,155 +209,153 @@ export default function DashboardView({
               disabled={myShifts.length === 0}
               onClick={() => handleDownloadSchedule()}
             >
-              <Download size={14} aria-hidden="true" />
-              <span>PDF</span>
+              <Download size={12} aria-hidden="true" />
+              <span>{lang === 'de' ? 'Dienst herunterladen' : 'Download Schedule'}</span>
             </button>
           </div>
         </div>
 
-        {/* Single Slim Compact KPI Strip */}
+        {/* Single Slim Compact KPI Strip — extra small & subtle */}
         <div className="mm-dash-micro-strip">
           <button type="button" className="mm-dash-micro-chip mm-dash-micro-chip--orange" onClick={() => onNavigate('hours')}>
-            <Clock size={13} aria-hidden="true" />
+            <Clock size={10} aria-hidden="true" />
             <strong>{formatWorkedHours(totalMinutes)}</strong>
             <span>{t(lang, 'hours')}</span>
           </button>
           <button type="button" className="mm-dash-micro-chip mm-dash-micro-chip--green" onClick={() => onNavigate('calendar')}>
-            <CalendarDays size={13} aria-hidden="true" />
+            <CalendarDays size={10} aria-hidden="true" />
             <strong>{myShifts.length}</strong>
             <span>{lang === 'de' ? 'Dienste' : 'Shifts'}</span>
           </button>
           <button type="button" className="mm-dash-micro-chip" onClick={() => onNavigate('vacation')}>
-            <Palmtree size={13} aria-hidden="true" />
+            <Palmtree size={10} aria-hidden="true" />
             <strong>{myPendingVacations}</strong>
             <span>{t(lang, 'vacation')}</span>
           </button>
           <button type="button" className="mm-dash-micro-chip" onClick={() => onNavigate('notifications')}>
-            <Bell size={13} aria-hidden="true" />
+            <Bell size={10} aria-hidden="true" />
             <strong>{unreadNotices > 0 ? unreadNotices : notices.length}</strong>
             <span>{t(lang, 'notifications')}</span>
           </button>
         </div>
       </header>
 
-      {/* MAIN CHARACTER WORKSPACE: Personal KW Calendar + Check-In/Out Card (left) & Next Dienst Map Card (right) */}
-      <div className="mm-dash-row mm-dash-row--calendar-main">
-        <div className="mm-dash-main-col">
-          <PersonalKwScheduleTable
-            lang={lang}
-            shifts={myShifts}
-            selectedShiftId={focusedShift?.id ?? null}
-            confirmedShiftIds={confirmedShiftIds}
-            onSelectShiftForMap={handleSelectShiftForMap}
-            onOpenFullCalendar={() => onNavigate('calendar')}
-            onDownloadPdf={handleDownloadSchedule}
-          />
+      {/* FULL-WIDTH MAIN CHARACTER: Personal KW Calendar matching Admin Current Schedule width */}
+      <PersonalKwScheduleTable
+        lang={lang}
+        shifts={myShifts}
+        selectedShiftId={focusedShift?.id ?? null}
+        confirmedShiftIds={confirmedShiftIds}
+        onSelectShiftForMap={handleSelectShift}
+        onOpenFullCalendar={() => onNavigate('calendar')}
+        onDownloadPdf={handleDownloadSchedule}
+      />
 
-          {/* EASY CHECK-IN & CHECK-OUT CARD FOR CLICKED / NEXT DIENST */}
-          {focusedShift && (
-            <section className={`card mm-cio-card ${isFocusedConfirmed ? 'is-confirmed' : ''}`}>
-              <div className="mm-cio-head">
-                <div className="mm-cio-shift-pill">
-                  <CompanyBadge company={focusedShift.company} short />
-                  <strong className="mm-cio-client">{renderMmText(focusedShift.client)}</strong>
-                  <span className="mm-cio-meta">
-                    {getIsoWeekFromIso(focusedShift.date).label} · {formatShortDate(focusedShift.date, lang)} ·{' '}
-                    {localizeDepartment(focusedShift.department, lang)}
-                  </span>
-                </div>
-                <span className={`mm-cio-dur ${isFocusedConfirmed ? 'is-confirmed' : ''}`}>
-                  {isFocusedConfirmed && <Check size={12} strokeWidth={3} aria-hidden="true" />}
-                  {formatWorkedHours(draftDurationMinutes)}
-                </span>
-              </div>
+      {/* EASY CHECK-IN & CHECK-OUT CARD directly below My Dienstplan */}
+      {focusedShift && (
+        <section className={`card mm-cio-card ${isFocusedConfirmed ? 'is-confirmed' : ''}`}>
+          <div className="mm-cio-head">
+            <div className="mm-cio-shift-pill">
+              <CompanyBadge company={focusedShift.company} short />
+              <strong className="mm-cio-client">{renderMmText(focusedShift.client)}</strong>
+              <span className="mm-cio-meta">
+                {getIsoWeekFromIso(focusedShift.date).label} · {formatShortDate(focusedShift.date, lang)} ·{' '}
+                {localizeDepartment(focusedShift.department, lang)}
+              </span>
+            </div>
+            <span className={`mm-cio-dur ${isFocusedConfirmed ? 'is-confirmed' : ''}`}>
+              {isFocusedConfirmed && <Check size={12} strokeWidth={3} aria-hidden="true" />}
+              {formatWorkedHours(draftDurationMinutes)}
+            </span>
+          </div>
 
-              <div className="mm-cio-grid">
-                <div className="mm-cio-field">
-                  <label className="mm-cio-label">
-                    <LogIn size={14} aria-hidden="true" />
-                    <span>Check-In</span>
-                  </label>
-                  <TimePicker24
-                    value={checkInTime}
-                    onChange={(val) => {
-                      setCheckInTime(val);
-                      setIsDirtySinceSave(true);
-                    }}
-                    lang={lang}
-                  />
-                </div>
-
-                <div className="mm-cio-field">
-                  <label className="mm-cio-label">
-                    <LogOut size={14} aria-hidden="true" />
-                    <span>Check-Out</span>
-                  </label>
-                  <TimePicker24
-                    value={checkOutTime}
-                    onChange={(val) => {
-                      setCheckOutTime(val);
-                      setIsDirtySinceSave(true);
-                    }}
-                    compareStartTime={checkInTime}
-                    lang={lang}
-                  />
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className={`mm-cio-submit-btn ${isFocusedConfirmed ? 'is-confirmed' : ''}`}
-                onClick={handleConfirmCheckInOut}
-              >
-                <CheckCircle2 size={18} aria-hidden="true" />
-                <span>
-                  {isFocusedConfirmed
-                    ? lang === 'de'
-                      ? 'Bestätigt & Gespeichert'
-                      : 'Confirmed & Saved'
-                    : lang === 'de'
-                      ? 'Bestätigen & Speichern'
-                      : 'Confirm & Save'}
-                </span>
-              </button>
-            </section>
-          )}
-        </div>
-
-        {/* Nearby Side Card: Next Dienst + Directions & Google Maps + Compact Notices */}
-        <div className="mm-dash-side">
-          <section ref={nextDienstCardRef} className="card mm-next-compact-card">
-            <div className="ui-card-head mm-next-compact-head">
-              <div style={{ minWidth: 0 }}>
-                <h2 className="ui-section-title" style={{ fontSize: 15.5 }}>
-                  {focusedShift?.id === nextShift?.id
-                    ? lang === 'de'
-                      ? 'Nächster Dienst'
-                      : 'Next Dienst'
-                    : lang === 'de'
-                      ? 'Ausgewählter Dienst'
-                      : 'Selected Dienst'}
-                </h2>
-                <span className={focusedShift ? 'mm-next-compact-client' : 'ui-caption'}>
-                  {focusedShift ? renderMmText(focusedShift.client) : t(lang, 'noUpcomingShift')}
-                </span>
-              </div>
-              {focusedShift && (
-                <a
-                  href={buildGoogleMapsDirectionsUrl(focusedShift.location)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn--secondary btn--sm"
-                  title={focusedShift.location}
-                >
-                  <MapPin size={13} aria-hidden="true" /> {t(lang, 'openMaps')}{' '}
-                  <ExternalLink size={11} aria-hidden="true" />
-                </a>
-              )}
+          <div className="mm-cio-grid">
+            <div className="mm-cio-field">
+              <label className="mm-cio-label">
+                <LogIn size={14} aria-hidden="true" />
+                <span>Check-In</span>
+              </label>
+              <TimePicker24
+                value={checkInTime}
+                onChange={(val) => {
+                  setCheckInTime(val);
+                  setIsDirtySinceSave(true);
+                }}
+                lang={lang}
+              />
             </div>
 
-            {focusedShift ? (
-              <div className="mm-next-compact-body">
+            <div className="mm-cio-field">
+              <label className="mm-cio-label">
+                <LogOut size={14} aria-hidden="true" />
+                <span>Check-Out</span>
+              </label>
+              <TimePicker24
+                value={checkOutTime}
+                onChange={(val) => {
+                  setCheckOutTime(val);
+                  setIsDirtySinceSave(true);
+                }}
+                compareStartTime={checkInTime}
+                lang={lang}
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className={`mm-cio-submit-btn ${isFocusedConfirmed ? 'is-confirmed' : ''}`}
+            onClick={handleConfirmCheckInOut}
+          >
+            <CheckCircle2 size={18} aria-hidden="true" />
+            <span>
+              {isFocusedConfirmed
+                ? lang === 'de'
+                  ? 'Bestätigt & Gespeichert'
+                  : 'Confirmed & Saved'
+                : lang === 'de'
+                  ? 'Bestätigen & Speichern'
+                  : 'Confirm & Save'}
+            </span>
+          </button>
+        </section>
+      )}
+
+      {/* NEXT DIENST directly UNDER Check-In/Out Box + Important Notices */}
+      <div className="mm-dash-bottom-row">
+        <section ref={nextDienstCardRef} className="card mm-next-compact-card">
+          <div className="ui-card-head mm-next-compact-head">
+            <div style={{ minWidth: 0 }}>
+              <h2 className="ui-section-title" style={{ fontSize: 15.5 }}>
+                {focusedShift?.id === nextShift?.id
+                  ? lang === 'de'
+                    ? 'Nächster Dienst'
+                    : 'Next Dienst'
+                  : lang === 'de'
+                    ? 'Ausgewählter Dienst'
+                    : 'Selected Dienst'}
+              </h2>
+              <span className={focusedShift ? 'mm-next-compact-client' : 'ui-caption'}>
+                {focusedShift ? renderMmText(focusedShift.client) : t(lang, 'noUpcomingShift')}
+              </span>
+            </div>
+            {focusedShift && (
+              <a
+                href={buildGoogleMapsDirectionsUrl(focusedShift.location)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn--secondary btn--sm"
+                title={focusedShift.location}
+              >
+                <MapPin size={13} aria-hidden="true" /> {t(lang, 'openMaps')}{' '}
+                <ExternalLink size={11} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+
+          {focusedShift ? (
+            <div className="mm-next-compact-body mm-next-compact-body--wide">
+              <div className="mm-next-info-col">
                 {focusedParsed?.warningNote && (
                   <div className="mm-plan-warning">
                     <AlertTriangle size={14} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
@@ -425,46 +423,46 @@ export default function DashboardView({
                     <div className="mm-compact-note">{renderMmText(focusedParsed.cleanNotes)}</div>
                   )}
                 </div>
+              </div>
 
-                <div className="mm-compact-map-wrap">
-                  <LocationMapEmbed location={focusedShift.location} lang={lang} compact />
-                </div>
+              <div className="mm-compact-map-wrap">
+                <LocationMapEmbed location={focusedShift.location} lang={lang} compact />
               </div>
-            ) : (
-              <div style={{ padding: 20, textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>
-                {t(lang, 'noUpcomingShift')}
-              </div>
-            )}
-          </section>
+            </div>
+          ) : (
+            <div style={{ padding: 20, textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>
+              {t(lang, 'noUpcomingShift')}
+            </div>
+          )}
+        </section>
 
-          <section className="card card--notice-green-slash">
-            <div className="ui-card-head" style={{ padding: '12px 16px' }}>
-              <div>
-                <h2 className="ui-section-title" style={{ fontSize: 14.5 }}>
-                  {lang === 'de' ? 'Wichtige Mitteilungen' : 'Important Notices'}
-                </h2>
-              </div>
-              <button
-                type="button"
-                className="btn btn--orange btn--sm"
-                onClick={() => onNavigate('notifications')}
-              >
-                {lang === 'de' ? 'Alle' : 'All'} <ArrowRight size={13} aria-hidden="true" />
-              </button>
+        <section className="card card--notice-green-slash">
+          <div className="ui-card-head" style={{ padding: '12px 16px' }}>
+            <div>
+              <h2 className="ui-section-title" style={{ fontSize: 14.5 }}>
+                {lang === 'de' ? 'Wichtige Mitteilungen' : 'Important Notices'}
+              </h2>
             </div>
-            <div className="mm-list-pad" style={{ padding: '10px 14px 12px', gap: 8 }}>
-              {notices.slice(0, 2).map((n) => (
-                <div key={n.id} className="mm-mini-row" style={{ alignItems: 'flex-start', padding: '8px 10px' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <strong style={{ fontSize: 12.5, color: 'var(--text-strong)' }}>{renderMmText(n.title)}</strong>
-                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{renderMmText(n.createdBy)}</span>
-                  </div>
-                  {n.company && <CompanyBadge company={n.company} short />}
+            <button
+              type="button"
+              className="btn btn--orange btn--sm"
+              onClick={() => onNavigate('notifications')}
+            >
+              {lang === 'de' ? 'Alle' : 'All'} <ArrowRight size={13} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="mm-list-pad" style={{ padding: '10px 14px 12px', gap: 8 }}>
+            {notices.slice(0, 2).map((n) => (
+              <div key={n.id} className="mm-mini-row" style={{ alignItems: 'flex-start', padding: '8px 10px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <strong style={{ fontSize: 12.5, color: 'var(--text-strong)' }}>{renderMmText(n.title)}</strong>
+                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{renderMmText(n.createdBy)}</span>
                 </div>
-              ))}
-            </div>
-          </section>
-        </div>
+                {n.company && <CompanyBadge company={n.company} short />}
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );
