@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Search, Users, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Search, Users, X } from 'lucide-react';
 import type { AppLanguage } from '@mm/shared';
 import { fullName, type StaffUser } from '../types/mmTypes';
 import './KundenPicker.css';
@@ -12,6 +12,8 @@ interface MitarbeiterPickerProps {
   onSelectIds: (ids: string[]) => void;
   /** Optional function returning how many of the selected dates a worker is free on */
   getAvailableMatchCount?: (userId: string) => number;
+  /** Optional function returning a short time-overlap conflict label if worker is already booked at the same hours */
+  getConflictLabel?: (userId: string) => string | null;
   selectedDateCount?: number;
   lang?: AppLanguage;
   placeholder?: string;
@@ -23,6 +25,7 @@ export default function MitarbeiterPicker({
   onToggle,
   onSelectIds,
   getAvailableMatchCount,
+  getConflictLabel,
   selectedDateCount = 0,
   lang = 'de',
   placeholder,
@@ -267,6 +270,7 @@ export default function MitarbeiterPicker({
                 filtered.map((worker) => {
                   const checked = selectedIds.includes(worker.id);
                   const match = getAvailableMatchCount ? getAvailableMatchCount(worker.id) : 0;
+                  const conflictLabel = getConflictLabel ? getConflictLabel(worker.id) : null;
                   return (
                     <button
                       key={worker.id}
@@ -275,7 +279,13 @@ export default function MitarbeiterPicker({
                       aria-selected={checked}
                       className={`mm-kp-opt ${checked ? 'is-selected' : ''}`}
                       onClick={() => onToggle(worker.id)}
-                      style={{ alignItems: 'center', gap: 10 }}
+                      style={{
+                        alignItems: 'center',
+                        gap: 10,
+                        ...(conflictLabel && !checked
+                          ? { background: 'rgba(220, 38, 38, 0.06)', borderColor: 'rgba(220, 38, 38, 0.25)' }
+                          : {}),
+                      }}
                     >
                       <span
                         aria-hidden="true"
@@ -317,10 +327,28 @@ export default function MitarbeiterPicker({
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {worker.departments.join(' · ')}
+                          {conflictLabel ? `⚠ ${conflictLabel}` : worker.departments.join(' · ')}
                         </span>
                       </span>
-                      {selectedDateCount > 0 && match > 0 && (
+                      {conflictLabel ? (
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 3,
+                            fontSize: 10,
+                            fontWeight: 800,
+                            padding: '2px 6px',
+                            borderRadius: 999,
+                            background: checked ? 'rgba(255,255,255,0.2)' : 'rgba(220, 38, 38, 0.14)',
+                            color: checked ? '#ffffff' : '#b91c1c',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <AlertTriangle size={10} />
+                          {lang === 'de' ? 'Belegt' : 'Busy'}
+                        </span>
+                      ) : selectedDateCount > 0 && match > 0 ? (
                         <span
                           style={{
                             fontSize: 10.5,
@@ -334,7 +362,7 @@ export default function MitarbeiterPicker({
                         >
                           {match}/{selectedDateCount} {lang === 'de' ? 'frei' : 'free'}
                         </span>
-                      )}
+                      ) : null}
                     </button>
                   );
                 })

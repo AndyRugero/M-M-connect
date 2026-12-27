@@ -576,6 +576,87 @@
   line-height: 1.15;
 }
 
+.mm-et-slot-time-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* Crisp Morning / Midday / Evening / Night visual accent on stacked venue shift boxes */
+.mm-et-slot-tod--morning {
+  border-left: 3px solid #d97706 !important;
+}
+
+.mm-et-slot-tod--midday {
+  border-left: 3px solid #0d9488 !important;
+}
+
+.mm-et-slot-tod--evening {
+  border-left: 3px solid #4f46e5 !important;
+}
+
+.mm-et-slot-tod--night {
+  border-left: 3px solid #475569 !important;
+}
+
+.mm-et-slot.has-conflict {
+  border-color: #dc2626 !important;
+  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.3);
+}
+
+.mm-et-tod-dot {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 8px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.mm-et-tod-dot--morning {
+  background: rgba(217, 119, 6, 0.18);
+  color: #92400e;
+}
+
+.mm-et-tod-dot--midday {
+  background: rgba(13, 148, 136, 0.16);
+  color: #115e59;
+}
+
+.mm-et-tod-dot--evening {
+  background: rgba(79, 70, 229, 0.16);
+  color: #3730a3;
+}
+
+.mm-et-tod-dot--night {
+  background: rgba(71, 85, 105, 0.2);
+  color: #1e293b;
+}
+
+:root[data-theme='dark'] .mm-et-tod-dot--morning {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fde68a;
+}
+
+:root[data-theme='dark'] .mm-et-tod-dot--midday {
+  background: rgba(20, 184, 166, 0.24);
+  color: #99f6e4;
+}
+
+:root[data-theme='dark'] .mm-et-tod-dot--evening {
+  background: rgba(99, 102, 241, 0.26);
+  color: #c7d2fe;
+}
+
+:root[data-theme='dark'] .mm-et-tod-dot--night {
+  background: rgba(148, 163, 184, 0.24);
+  color: #e2e8f0;
+}
+
 .mm-et-slot-time {
   font-size: 9.5px;
   font-weight: 800;
@@ -640,6 +721,18 @@
 .mm-et-person.is-hit {
   outline: 2px solid #e85b2a;
   outline-offset: 0;
+}
+
+.mm-et-person.is-conflict {
+  background: #fee2e2 !important;
+  color: #991b1b !important;
+  border-color: #ef4444 !important;
+}
+
+:root[data-theme='dark'] .mm-et-person.is-conflict {
+  background: rgba(239, 68, 68, 0.28) !important;
+  color: #fecaca !important;
+  border-color: #f87171 !important;
 }
 
 /* ==================== COMPACT LIST VIEW ==================== */

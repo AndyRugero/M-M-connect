@@ -476,9 +476,41 @@
   background: rgba(232, 91, 42, 0.05);
 }
 
+.mm-kw-staff-row.has-conflict {
+  border-color: #dc2626;
+  background: rgba(220, 38, 38, 0.05);
+}
+
 :root[data-theme='dark'] .mm-kw-staff-row.is-selected {
   border-color: #f06534;
   background: rgba(240, 101, 52, 0.1);
+}
+
+:root[data-theme='dark'] .mm-kw-staff-row.has-conflict {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.mm-kw-conflict-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+:root[data-theme='dark'] .mm-kw-conflict-inline {
+  color: #fca5a5;
+}
+
+.mm-kw-staff-avail-badge.is-conflict {
+  background: rgba(220, 38, 38, 0.14);
+  color: #b91c1c;
+}
+
+:root[data-theme='dark'] .mm-kw-staff-avail-badge.is-conflict {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fca5a5;
 }
 
 .mm-kw-staff-row-main {

@@ -40,6 +40,7 @@ import StandortInput from '../../components/StandortInput';
 import TimePicker24, { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment, t } from '../../lib/i18n';
 import { openCateringDayPdf, openWorkerSchedulePdf } from '../../lib/pdfExport';
+import { findWorkerOverlap } from '../../lib/shiftConflictUtils';
 import { getNextWeekPlanningWindow } from '../Availability/availabilityUtils';
 import AktuelleEinteilungTable from './AktuelleEinteilungTable';
 import KwDienstplanBuilder from './KwDienstplanBuilder';
@@ -137,6 +138,7 @@ export default function ShiftPlannerSection({
 
   const [mode, setMode] = useState<PlannerMode>('kw_plan');
   const [toast, setToast] = useState<string | null>(null);
+  const [conflictAlert, setConflictAlert] = useState<string | null>(null);
   const kwPlannerRef = useRef<HTMLDivElement>(null);
 
   // ==================== MODE 1: SINGLE WORKER BY CALENDAR DAYS ====================
@@ -284,6 +286,25 @@ export default function ShiftPlannerSection({
 
   const handleSaveWorkerSchedule = () => {
     if (activeWorkerDraftList.length === 0) return;
+    setConflictAlert(null);
+
+    // Block overlapping time slots for this worker (same day with DIFFERENT hours is allowed!)
+    for (const d of activeWorkerDraftList) {
+      const hit = findWorkerOverlap(
+        selectedWorker.id,
+        { date: d.date, startTime: d.startTime, endTimeApprox: d.endTimeApprox },
+        shifts
+      );
+      if (hit) {
+        setConflictAlert(
+          lang === 'de'
+            ? `Doppelbuchung blockiert: ${fullName(selectedWorker)} ist am ${formatShortDate(d.date, 'de')} bereits ${hit.startTime}–${hit.endTimeApprox} bei ${hit.client} eingeteilt. Wähle eine andere Uhrzeit.`
+            : `Double-booking blocked: ${fullName(selectedWorker)} is already scheduled on ${formatShortDate(d.date, 'en')} ${hit.startTime}–${hit.endTimeApprox} at ${hit.client}. Choose different hours.`
+        );
+        return;
+      }
+    }
+
     const warningTrimmed = workerWarningNote.trim();
     for (const d of activeWorkerDraftList) {
       const noteParts = [
@@ -396,6 +417,25 @@ export default function ShiftPlannerSection({
   const handleSaveCateringDay = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (cateringRoster.length === 0) return;
+
+    setConflictAlert(null);
+    // Block overlapping time slots for any worker in the catering roster
+    for (const row of cateringRoster) {
+      const hit = findWorkerOverlap(
+        row.userId,
+        { date: cateringDate, startTime: row.startTime, endTimeApprox: row.endTimeApprox },
+        shifts
+      );
+      if (hit) {
+        const u = staff.find((s) => s.id === row.userId);
+        setConflictAlert(
+          lang === 'de'
+            ? `Doppelbuchung blockiert: ${u ? fullName(u) : row.userId} ist am ${formatShortDate(cateringDate, 'de')} bereits ${hit.startTime}–${hit.endTimeApprox} bei ${hit.client} eingeteilt. Andere Uhrzeit wählen oder entfernen.`
+            : `Double-booking blocked: ${u ? fullName(u) : row.userId} is already scheduled on ${formatShortDate(cateringDate, 'en')} ${hit.startTime}–${hit.endTimeApprox} at ${hit.client}. Pick different hours or remove.`
+        );
+        return;
+      }
+    }
 
     const groups = new Map<
       string,
@@ -595,6 +635,18 @@ export default function ShiftPlannerSection({
       {toast && (
         <div className="ui-alert ui-alert--success" role="status">
           <CheckCircle2 size={17} /> <span>{toast}</span>
+        </div>
+      )}
+
+      {conflictAlert && (
+        <div className="ui-alert ui-alert--danger" role="alert" style={{ justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+            <AlertTriangle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+            <span>{conflictAlert}</span>
+          </div>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setConflictAlert(null)}>
+            <X size={14} />
+          </button>
         </div>
       )}
 
@@ -1653,195 +1705,243 @@ export default function ShiftPlannerSection({
       {(mode === 'single_worker' || mode === 'catering_day') && einteilungSection}
 
       {/* Quick Edit Shift Modal */}
-      {editingShift && (
-        <div className="mm-modal-scrim" role="dialog" aria-modal="true" onClick={() => setEditingShift(null)}>
-          <div className="mm-modal-box" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
-            <div className="ui-card-head">
-              <div>
-                <h3 className="ui-section-title">{lang === 'de' ? 'Dienst bearbeiten' : 'Edit Shift'}</h3>
-                <span className="ui-caption">{editingShift.client}</span>
+      {editingShift && (() => {
+        const editConflicts = editingShift.assignedStaffIds
+          .map((uid) => {
+            const hit = findWorkerOverlap(
+              uid,
+              {
+                date: editingShift.date,
+                startTime: editingShift.startTime,
+                endTimeApprox: editingShift.endTimeApprox,
+              },
+              shifts,
+              editingShift.id
+            );
+            return hit ? { uid, hit } : null;
+          })
+          .filter((x): x is { uid: string; hit: ShiftItem } => Boolean(x));
+
+        return (
+          <div className="mm-modal-scrim" role="dialog" aria-modal="true" onClick={() => setEditingShift(null)}>
+            <div className="mm-modal-box" style={{ maxWidth: 540 }} onClick={(e) => e.stopPropagation()}>
+              <div className="ui-card-head">
+                <div>
+                  <h3 className="ui-section-title">{lang === 'de' ? 'Dienst bearbeiten' : 'Edit Shift'}</h3>
+                  <span className="ui-caption">{editingShift.client}</span>
+                </div>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditingShift(null)}>
+                  <X size={16} />
+                </button>
               </div>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditingShift(null)}>
-                <X size={16} />
-              </button>
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                onUpdateShift(editingShift.id, editingShift);
-                setEditingShift(null);
-                showToast(lang === 'de' ? 'Dienst aktualisiert.' : 'Shift updated.');
-              }}
-              style={{ padding: 'var(--space-5) var(--space-6)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}
-            >
-              <div className="mm-auth-field">
-                <label>{t(lang, 'date')}</label>
-                <input
-                  className="ui-input"
-                  type="date"
-                  value={editingShift.date}
-                  onChange={(e) => setEditingShift({ ...editingShift, date: e.target.value })}
-                />
-              </div>
-              <div className="mm-auth-field">
-                <label>{lang === 'de' ? 'Abteilung' : 'Department'}</label>
-                <AbteilungPicker
-                  value={editingShift.department}
-                  onChange={(next) => setEditingShift({ ...editingShift, department: next })}
-                  selectedClient={editingShift.client}
-                  extraDepartments={settings.departments}
-                  lang={lang}
-                />
-              </div>
-              <div className="mm-auth-field">
-                <label>{lang === 'de' ? 'Ab (Uhr)' : 'From (24h)'}</label>
-                <TimePicker24
-                  value={editingShift.startTime}
-                  onChange={(next) => setEditingShift({ ...editingShift, startTime: next })}
-                  lang={lang}
-                />
-              </div>
-              <div className="mm-auth-field">
-                <label>{lang === 'de' ? 'Bis ca. (Uhr)' : 'Until (24h)'}</label>
-                <TimePicker24
-                  value={editingShift.endTimeApprox}
-                  onChange={(next) => setEditingShift({ ...editingShift, endTimeApprox: next })}
-                  compareStartTime={editingShift.startTime}
-                  lang={lang}
-                />
-              </div>
-              <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
-                <label>{t(lang, 'client')}</label>
-                <KundenPicker
-                  value={editingShift.client}
-                  onChange={(next) => setEditingShift({ ...editingShift, client: next })}
-                  onSelectEntry={(entry) =>
-                    setEditingShift({
-                      ...editingShift,
-                      client: entry.client,
-                      company: entry.company,
-                      ...(entry.address ? { location: entry.address } : {}),
-                    })
-                  }
-                  extraEntries={shifts.map((s) => ({ client: s.client, address: s.location, company: s.company }))}
-                  lang={lang}
-                />
-              </div>
-              <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
-                <label>{t(lang, 'location')}</label>
-                <StandortInput
-                  value={editingShift.location}
-                  onChange={(next) => setEditingShift({ ...editingShift, location: next })}
-                  selectedClient={editingShift.client}
-                  lang={lang}
-                />
-              </div>
-              <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
-                <label>
-                  {lang === 'de'
-                    ? `Eingeteilte Mitarbeiter (${editingShift.assignedStaffIds.length})`
-                    : `Assigned Staff (${editingShift.assignedStaffIds.length})`}
-                </label>
-                <MitarbeiterPicker
-                  staff={activeStaff}
-                  selectedIds={editingShift.assignedStaffIds}
-                  onToggle={(uid) =>
-                    setEditingShift({
-                      ...editingShift,
-                      assignedStaffIds: editingShift.assignedStaffIds.includes(uid)
-                        ? editingShift.assignedStaffIds.filter((id) => id !== uid)
-                        : [...editingShift.assignedStaffIds, uid],
-                    })
-                  }
-                  onSelectIds={(ids) => setEditingShift({ ...editingShift, assignedStaffIds: ids })}
-                  getAvailableMatchCount={(uid) => (isWorkerAvailableOnDate(uid, editingShift.date) ? 1 : 0)}
-                  selectedDateCount={1}
-                  lang={lang}
-                />
-              </div>
-              <div
-                style={{
-                  gridColumn: '1 / -1',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 8,
-                  flexWrap: 'wrap',
-                  paddingTop: 4,
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (editConflicts.length > 0) return;
+                  onUpdateShift(editingShift.id, editingShift);
+                  setEditingShift(null);
+                  showToast(lang === 'de' ? 'Dienst aktualisiert.' : 'Shift updated.');
                 }}
+                style={{ padding: 'var(--space-5) var(--space-6)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}
               >
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    type="button"
-                    className="btn btn--secondary btn--sm"
-                    title="PDF"
-                    onClick={() =>
-                      openCateringDayPdf({
-                        date: editingShift.date,
-                        company: editingShift.company || 'catering',
-                        client: editingShift.client,
-                        location: editingShift.location,
-                        contactPerson: editingShift.contactPerson,
-                        contactPhone: editingShift.contactPhone,
-                        dressCode: editingShift.dressCode,
-                        notes: editingShift.notes || '',
-                        rows: editingShift.assignedStaffIds
-                          .map((id) => staff.find((u) => u.id === id))
-                          .filter((u): u is StaffUser => Boolean(u))
-                          .map((u) => ({
-                            staffName: fullName(u),
-                            username: u.username,
-                            department: editingShift.department,
-                            startTime: editingShift.startTime,
-                            endTimeApprox: editingShift.endTimeApprox,
-                            available: isWorkerAvailableOnDate(u.id, editingShift.date),
-                          })),
-                        settings,
-                        lang,
+                {editConflicts.length > 0 && (
+                  <div className="ui-alert ui-alert--danger" role="alert" style={{ gridColumn: '1 / -1' }}>
+                    <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+                    <div style={{ fontSize: 12.5 }}>
+                      <strong>
+                        {lang === 'de' ? 'Zeit-Überschneidung blockiert:' : 'Time overlap blocked:'}
+                      </strong>{' '}
+                      {editConflicts
+                        .map(({ uid, hit }) => {
+                          const u = staff.find((s) => s.id === uid);
+                          return `${u ? fullName(u) : uid} (${hit.startTime}–${hit.endTimeApprox} ${hit.client})`;
+                        })
+                        .join(' · ')}
+                    </div>
+                  </div>
+                )}
+                <div className="mm-auth-field">
+                  <label>{t(lang, 'date')}</label>
+                  <input
+                    className="ui-input"
+                    type="date"
+                    value={editingShift.date}
+                    onChange={(e) => setEditingShift({ ...editingShift, date: e.target.value })}
+                  />
+                </div>
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Abteilung' : 'Department'}</label>
+                  <AbteilungPicker
+                    value={editingShift.department}
+                    onChange={(next) => setEditingShift({ ...editingShift, department: next })}
+                    selectedClient={editingShift.client}
+                    extraDepartments={settings.departments}
+                    lang={lang}
+                  />
+                </div>
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Ab (Uhr)' : 'From (24h)'}</label>
+                  <TimePicker24
+                    value={editingShift.startTime}
+                    onChange={(next) => setEditingShift({ ...editingShift, startTime: next })}
+                    lang={lang}
+                  />
+                </div>
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Bis ca. (Uhr)' : 'Until (24h)'}</label>
+                  <TimePicker24
+                    value={editingShift.endTimeApprox}
+                    onChange={(next) => setEditingShift({ ...editingShift, endTimeApprox: next })}
+                    compareStartTime={editingShift.startTime}
+                    lang={lang}
+                  />
+                </div>
+                <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
+                  <label>{t(lang, 'client')}</label>
+                  <KundenPicker
+                    value={editingShift.client}
+                    onChange={(next) => setEditingShift({ ...editingShift, client: next })}
+                    onSelectEntry={(entry) =>
+                      setEditingShift({
+                        ...editingShift,
+                        client: entry.client,
+                        company: entry.company,
+                        ...(entry.address ? { location: entry.address } : {}),
                       })
                     }
-                  >
-                    <FileText size={13} /> PDF
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--secondary btn--sm"
-                    title={lang === 'de' ? 'Duplizieren' : 'Duplicate'}
-                    onClick={() => {
-                      handleDuplicateShift(editingShift);
-                      setEditingShift(null);
-                      showToast(lang === 'de' ? 'Dienst dupliziert.' : 'Shift duplicated.');
-                    }}
-                  >
-                    <Copy size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--secondary btn--sm"
-                    title={lang === 'de' ? 'Löschen' : 'Delete'}
-                    onClick={() => {
-                      onDeleteShift(editingShift.id);
-                      setEditingShift(null);
-                      showToast(lang === 'de' ? 'Dienst gelöscht.' : 'Shift deleted.');
-                    }}
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                    extraEntries={shifts.map((s) => ({ client: s.client, address: s.location, company: s.company }))}
+                    lang={lang}
+                  />
                 </div>
+                <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
+                  <label>{t(lang, 'location')}</label>
+                  <StandortInput
+                    value={editingShift.location}
+                    onChange={(next) => setEditingShift({ ...editingShift, location: next })}
+                    selectedClient={editingShift.client}
+                    lang={lang}
+                  />
+                </div>
+                <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
+                  <label>
+                    {lang === 'de'
+                      ? `Eingeteilte Mitarbeiter (${editingShift.assignedStaffIds.length})`
+                      : `Assigned Staff (${editingShift.assignedStaffIds.length})`}
+                  </label>
+                  <MitarbeiterPicker
+                    staff={activeStaff}
+                    selectedIds={editingShift.assignedStaffIds}
+                    onToggle={(uid) =>
+                      setEditingShift({
+                        ...editingShift,
+                        assignedStaffIds: editingShift.assignedStaffIds.includes(uid)
+                          ? editingShift.assignedStaffIds.filter((id) => id !== uid)
+                          : [...editingShift.assignedStaffIds, uid],
+                      })
+                    }
+                    onSelectIds={(ids) => setEditingShift({ ...editingShift, assignedStaffIds: ids })}
+                    getAvailableMatchCount={(uid) => (isWorkerAvailableOnDate(uid, editingShift.date) ? 1 : 0)}
+                    getConflictLabel={(uid) => {
+                      const hit = findWorkerOverlap(
+                        uid,
+                        {
+                          date: editingShift.date,
+                          startTime: editingShift.startTime,
+                          endTimeApprox: editingShift.endTimeApprox,
+                        },
+                        shifts,
+                        editingShift.id
+                      );
+                      return hit ? `${hit.startTime}–${hit.endTimeApprox} ${hit.client}` : null;
+                    }}
+                    selectedDateCount={1}
+                    lang={lang}
+                  />
+                </div>
+                <div
+                  style={{
+                    gridColumn: '1 / -1',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                    paddingTop: 4,
+                  }}
+                >
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--sm"
+                      title="PDF"
+                      onClick={() =>
+                        openCateringDayPdf({
+                          date: editingShift.date,
+                          company: editingShift.company || 'catering',
+                          client: editingShift.client,
+                          location: editingShift.location,
+                          contactPerson: editingShift.contactPerson,
+                          contactPhone: editingShift.contactPhone,
+                          dressCode: editingShift.dressCode,
+                          notes: editingShift.notes || '',
+                          rows: editingShift.assignedStaffIds
+                            .map((id) => staff.find((u) => u.id === id))
+                            .filter((u): u is StaffUser => Boolean(u))
+                            .map((u) => ({
+                              staffName: fullName(u),
+                              username: u.username,
+                              department: editingShift.department,
+                              startTime: editingShift.startTime,
+                              endTimeApprox: editingShift.endTimeApprox,
+                              available: isWorkerAvailableOnDate(u.id, editingShift.date),
+                            })),
+                          settings,
+                          lang,
+                        })
+                      }
+                    >
+                      <FileText size={13} /> PDF
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--sm"
+                      title={lang === 'de' ? 'Duplizieren' : 'Duplicate'}
+                      onClick={() => {
+                        handleDuplicateShift(editingShift);
+                        setEditingShift(null);
+                        showToast(lang === 'de' ? 'Dienst dupliziert.' : 'Shift duplicated.');
+                      }}
+                    >
+                      <Copy size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--sm"
+                      title={lang === 'de' ? 'Löschen' : 'Delete'}
+                      onClick={() => {
+                        onDeleteShift(editingShift.id);
+                        setEditingShift(null);
+                        showToast(lang === 'de' ? 'Dienst gelöscht.' : 'Shift deleted.');
+                      }}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
 
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="button" className="btn btn--secondary" onClick={() => setEditingShift(null)}>
-                    {lang === 'de' ? 'Abbrechen' : 'Cancel'}
-                  </button>
-                  <button type="submit" className="btn btn--orange">
-                    <Check size={14} /> {lang === 'de' ? 'Speichern' : 'Save'}
-                  </button>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button type="button" className="btn btn--secondary" onClick={() => setEditingShift(null)}>
+                      {lang === 'de' ? 'Abbrechen' : 'Cancel'}
+                    </button>
+                    <button type="submit" className="btn btn--orange" disabled={editConflicts.length > 0}>
+                      <Check size={14} /> {lang === 'de' ? 'Speichern' : 'Save'}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </form>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
