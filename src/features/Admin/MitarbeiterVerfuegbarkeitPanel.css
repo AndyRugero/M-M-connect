@@ -1,0 +1,558 @@
+/* M&M Connect — Mitarbeiter Verfügbarkeit List & Green Popup Calendar */
+.mm-avail-panel {
+  overflow: hidden;
+}
+
+.mm-avail-head {
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mm-avail-head-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mm-avail-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mm-avail-week-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mm-avail-week-tab {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.mm-avail-week-tab:hover {
+  border-color: #166534;
+}
+
+.mm-avail-week-tab.is-active {
+  background: #166534;
+  border-color: #166534;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .mm-avail-week-tab.is-active {
+  background: #1d7a46;
+  border-color: #2ea86f;
+  color: #ffffff;
+}
+
+.mm-avail-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mm-avail-free-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  border: 1.5px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mm-avail-free-toggle.is-active {
+  border-color: #166534;
+  background: rgba(22, 101, 52, 0.1);
+  color: #166534;
+}
+
+:root[data-theme='dark'] .mm-avail-free-toggle.is-active {
+  border-color: #2ea86f;
+  background: rgba(46, 168, 111, 0.18);
+  color: #6ee7b7;
+}
+
+/* Worker Rows */
+.mm-avail-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.mm-avail-row {
+  width: 100%;
+  padding: 14px 20px;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--canvas);
+  color: var(--text-strong);
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  display: grid;
+  grid-template-columns: minmax(210px, 1.3fr) minmax(210px, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  transition: background-color var(--dur-fast) ease;
+}
+
+.mm-avail-row:hover {
+  background: rgba(22, 101, 52, 0.05);
+}
+
+:root[data-theme='dark'] .mm-avail-row:hover {
+  background: rgba(46, 168, 111, 0.09);
+}
+
+.mm-avail-row.is-free {
+  box-shadow: inset 4px 0 0 #166534;
+}
+
+:root[data-theme='dark'] .mm-avail-row.is-free {
+  box-shadow: inset 4px 0 0 #2ea86f;
+}
+
+.mm-avail-row.is-empty {
+  box-shadow: inset 4px 0 0 var(--border);
+}
+
+.mm-avail-row-left {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.mm-avail-name-line {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.mm-avail-name {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-strong);
+  line-height: 1.2;
+}
+
+.mm-avail-handle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.mm-avail-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.mm-avail-role-pill {
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-strong);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.mm-avail-note {
+  font-size: 12px;
+  color: #166534;
+  font-weight: 600;
+}
+
+:root[data-theme='dark'] .mm-avail-note {
+  color: #6ee7b7;
+}
+
+.mm-avail-day-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.mm-avail-day-dot {
+  min-width: 30px;
+  height: 26px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mm-avail-day-dot.is-green {
+  background: #166534;
+  border-color: #166534;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .mm-avail-day-dot.is-green {
+  background: #1d7a46;
+  border-color: #2ea86f;
+  color: #ffffff;
+}
+
+.mm-avail-total-dates {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.mm-avail-row-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.mm-avail-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.mm-avail-badge.is-green {
+  background: rgba(22, 101, 52, 0.12);
+  color: #166534;
+}
+
+.mm-avail-badge.is-muted {
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+:root[data-theme='dark'] .mm-avail-badge.is-green {
+  background: rgba(46, 168, 111, 0.2);
+  color: #6ee7b7;
+}
+
+.mm-avail-cal-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid #cce0d4;
+  background: #eff7f2;
+  color: #14532d;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+:root[data-theme='dark'] .mm-avail-cal-cta {
+  border-color: #264234;
+  background: #14221c;
+  color: #86efac;
+}
+
+/* ==================== COMPACT GREEN POPUP CALENDAR MODAL ==================== */
+.mm-avail-popup {
+  width: 100%;
+  max-width: 470px;
+  overflow: hidden;
+  border-top: 4px solid #166534;
+}
+
+.mm-avail-popup-head {
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mm-avail-popup-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+
+.mm-avail-popup-body {
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mm-avail-popup-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mm-avail-popup-month {
+  min-width: 126px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+
+.mm-mini-cal {
+  border-radius: 10px;
+  border: 1px solid #d5e4da;
+  overflow: hidden;
+  background: #f3f8f5;
+}
+
+:root[data-theme='dark'] .mm-mini-cal {
+  border-color: #24382f;
+  background: #12171e;
+}
+
+.mm-mini-cal-head {
+  display: grid;
+  grid-template-columns: 36px repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding: 7px 8px;
+  background: #166534;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.mm-mini-cal-kw-h {
+  opacity: 0.85;
+}
+
+.mm-mini-cal-grid {
+  display: grid;
+  grid-template-columns: 36px repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px;
+}
+
+.mm-mini-cal-kw {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  border-radius: 6px;
+  background: #e4f2e9;
+  color: #14532d;
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme='dark'] .mm-mini-cal-kw {
+  background: #16261f;
+  color: #86efac;
+}
+
+.mm-mini-cal-day {
+  position: relative;
+  height: 38px;
+  border-radius: 7px;
+  border: 1px solid #dce8e0;
+  background: #ffffff;
+  color: #202328;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme='dark'] .mm-mini-cal-day {
+  border-color: #222a33;
+  background: #161c25;
+  color: #e2e8f0;
+}
+
+.mm-mini-cal-day.is-outside {
+  opacity: 0.36;
+}
+
+.mm-mini-cal-day.is-today {
+  border-color: #166534;
+  box-shadow: inset 0 0 0 1px #166534;
+}
+
+/* GREEN highlight for days the worker is FREE */
+.mm-mini-cal-day.is-free-green {
+  background: #166534;
+  border-color: #14532d;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(22, 101, 52, 0.25);
+}
+
+:root[data-theme='dark'] .mm-mini-cal-day.is-free-green {
+  background: #1d7a46;
+  border-color: #2ea86f;
+  color: #ffffff;
+}
+
+.mm-mini-cal-day.is-vac {
+  background: rgba(234, 179, 8, 0.2);
+  border-color: rgba(217, 119, 6, 0.5);
+  color: #92400e;
+}
+
+:root[data-theme='dark'] .mm-mini-cal-day.is-vac {
+  color: #fde68a;
+}
+
+.mm-mini-cal-check {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  opacity: 0.9;
+}
+
+.mm-mini-cal-shift-dot {
+  position: absolute;
+  bottom: 3px;
+  width: 12px;
+  height: 3px;
+  border-radius: 999px;
+  background: #f97316;
+}
+
+.mm-avail-popup-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.mm-avail-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mm-avail-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.mm-avail-swatch--green {
+  background: #166534;
+}
+
+.mm-avail-swatch--shift {
+  background: #f97316;
+}
+
+.mm-avail-swatch--vac {
+  background: #eab308;
+}
+
+.mm-avail-popup-note {
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: rgba(22, 101, 52, 0.08);
+  border: 1px solid rgba(22, 101, 52, 0.22);
+  color: #14532d;
+  font-size: 12.5px;
+}
+
+:root[data-theme='dark'] .mm-avail-popup-note {
+  background: rgba(46, 168, 111, 0.14);
+  border-color: rgba(46, 168, 111, 0.3);
+  color: #a7f3d0;
+}
+
+.mm-avail-popup-dates {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mm-avail-popup-dates-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.mm-avail-free-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(22, 101, 52, 0.12);
+  color: #166534;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+:root[data-theme='dark'] .mm-avail-free-chip {
+  background: rgba(46, 168, 111, 0.2);
+  color: #6ee7b7;
+}
+
+.mm-avail-popup-foot {
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 780px) {
+  .mm-avail-row {
+    grid-template-columns: 1fr;
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .mm-avail-row-right {
+    justify-content: space-between;
+  }
+}

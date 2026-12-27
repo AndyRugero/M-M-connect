@@ -44,6 +44,7 @@ import {
 import KundenPicker from '../../components/KundenPicker';
 import StandortInput from '../../components/StandortInput';
 import AbteilungPicker from '../../components/AbteilungPicker';
+import MitarbeiterPicker from '../../components/MitarbeiterPicker';
 import TimePicker24 from '../../components/TimePicker24';
 import '../Calendar/CalendarView.css';
 import './KwDienstplanBuilder.css';
@@ -272,10 +273,15 @@ export default function KwDienstplanBuilder({
     });
   };
 
+  const workerStaff = useMemo(
+    () => activeStaff.filter((u) => u.role !== 'admin'),
+    [activeStaff]
+  );
+
   // Filtered scrollable staff list (sorted: selected & available first, then alphabetical)
   const filteredStaff = useMemo(() => {
     const q = staffSearch.trim().toLowerCase();
-    return activeStaff
+    return workerStaff
       .filter((u) => {
         if (staffFilter === 'selected' && !selectedStaffIds.includes(u.id)) return false;
         if (staffFilter === 'available' && availableMatchCount(u.id) === 0) return false;
@@ -292,11 +298,11 @@ export default function KwDienstplanBuilder({
         if (aAvail !== bAvail) return aAvail - bAvail;
         return fullName(a).localeCompare(fullName(b), 'de');
       });
-  }, [activeStaff, staffSearch, staffFilter, selectedStaffIds, selectedDates, availDatesByUser]);
+  }, [workerStaff, staffSearch, staffFilter, selectedStaffIds, selectedDates, availDatesByUser]);
 
   const availableStaffCount = useMemo(
-    () => activeStaff.filter((u) => availableMatchCount(u.id) > 0).length,
-    [activeStaff, selectedDates, availDatesByUser]
+    () => workerStaff.filter((u) => availableMatchCount(u.id) > 0).length,
+    [workerStaff, selectedDates, availDatesByUser]
   );
 
   const handleApplyMainAbteilungToAll = (nextDept: string) => {
@@ -837,6 +843,23 @@ export default function KwDienstplanBuilder({
                 lang={lang}
               />
             </div>
+
+            <div className="mm-auth-field">
+              <label>
+                {lang === 'de'
+                  ? `Mitarbeiter wählen (${selectedStaffIds.length})`
+                  : `Select Staff (${selectedStaffIds.length})`}
+              </label>
+              <MitarbeiterPicker
+                staff={workerStaff}
+                selectedIds={selectedStaffIds}
+                onToggle={toggleWorker}
+                onSelectIds={setSelectedStaffIds}
+                getAvailableMatchCount={availableMatchCount}
+                selectedDateCount={selectedDates.length}
+                lang={lang}
+              />
+            </div>
           </div>
 
           {/* Instant 1-Click Venue Abteilung Chips (e.g. DO & CO DMG -> Warme Küche, Halal, Patisserie, Pre-Cut) */}
@@ -907,7 +930,7 @@ export default function KwDienstplanBuilder({
                 className="btn btn--secondary btn--sm"
                 onClick={() =>
                   setSelectedStaffIds(
-                    activeStaff.filter((u) => availableMatchCount(u.id) > 0).map((u) => u.id)
+                    workerStaff.filter((u) => availableMatchCount(u.id) > 0).map((u) => u.id)
                   )
                 }
                 disabled={availableStaffCount === 0}
@@ -918,9 +941,9 @@ export default function KwDienstplanBuilder({
               <button
                 type="button"
                 className="btn btn--secondary btn--sm"
-                onClick={() => setSelectedStaffIds(activeStaff.map((u) => u.id))}
+                onClick={() => setSelectedStaffIds(workerStaff.map((u) => u.id))}
               >
-                {lang === 'de' ? `Alle (${activeStaff.length})` : `All (${activeStaff.length})`}
+                {lang === 'de' ? `Alle (${workerStaff.length})` : `All (${workerStaff.length})`}
               </button>
               {selectedStaffIds.length > 0 && (
                 <button
@@ -956,7 +979,7 @@ export default function KwDienstplanBuilder({
                   className={`mm-kw-staff-tab ${staffFilter === 'all' ? 'is-active' : ''}`}
                   onClick={() => setStaffFilter('all')}
                 >
-                  {lang === 'de' ? 'Alle' : 'All'} ({activeStaff.length})
+                  {lang === 'de' ? 'Alle' : 'All'} ({workerStaff.length})
                 </button>
                 <button
                   type="button"
