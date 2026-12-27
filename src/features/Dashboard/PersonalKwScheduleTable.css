@@ -210,13 +210,27 @@
   color: #ffffff;
 }
 
-/* ==================== FULL-FIT PHONE KW CALENDAR (<= 719px) ==================== */
+/* ==================== FULL 7-DAY PHONE CALENDAR GRID (<= 719px) ==================== */
 .mm-pkw-mobile {
   display: block;
 }
 
 .mm-pkw-desktop {
   display: none;
+}
+
+@media (max-width: 719px) {
+  .mm-pkw-card {
+    min-height: 390px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mm-pkw-mobile {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
 }
 
 @media (min-width: 720px) {
@@ -229,166 +243,197 @@
   }
 }
 
-.mm-pkw-mob-strip {
+.mm-pkw-mob-thead {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
   background: #166534;
-  gap: 1px;
-  border-bottom: 1px solid rgba(22, 101, 52, 0.25);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
 }
 
-:root[data-theme='dark'] .mm-pkw-mob-strip {
+:root[data-theme='dark'] .mm-pkw-mob-thead {
   background: #143625;
 }
 
-.mm-pkw-mob-day {
+.mm-pkw-mob-th-day {
+  padding: 7px 6px;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 6px 2px;
-  min-width: 0;
-  border: none;
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.mm-pkw-mob-th-day .mm-pkw-th-kw {
+  margin-right: 0;
+}
+
+.mm-pkw-mob-th-main {
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mm-pkw-mob-th-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.mm-pkw-mob-grid {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.mm-pkw-mob-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  border-bottom: 1px solid var(--border);
+  min-height: 44px;
+}
+
+.mm-pkw-mob-row:last-child {
+  border-bottom: none;
+}
+
+.mm-pkw-mob-row.is-free {
+  min-height: 36px;
+  background: rgba(0, 0, 0, 0.012);
+}
+
+:root[data-theme='dark'] .mm-pkw-mob-row.is-free {
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.mm-pkw-mob-row.has-shift {
+  background: var(--canvas);
+}
+
+.mm-pkw-mob-row.is-today .mm-pkw-mob-daycol {
   background: #166534;
-  color: rgba(255, 255, 255, 0.82);
-  font-family: var(--font-sans);
-  cursor: pointer;
-  transition: background-color 140ms ease;
-}
-
-:root[data-theme='dark'] .mm-pkw-mob-day {
-  background: #143625;
-}
-
-.mm-pkw-mob-day.is-today {
-  background: #0d3b20;
   color: #ffffff;
 }
 
-.mm-pkw-mob-day.has-shift {
+:root[data-theme='dark'] .mm-pkw-mob-row.is-today .mm-pkw-mob-daycol {
   background: #1d7a46;
   color: #ffffff;
 }
 
-.mm-pkw-mob-day.is-active {
-  background: #e85b2a !important;
+.mm-pkw-mob-row.is-today .mm-pkw-mob-day-wd,
+.mm-pkw-mob-row.is-today .mm-pkw-mob-day-dt {
   color: #ffffff;
 }
 
-.mm-pkw-mob-wd {
-  font-size: 9px;
+.mm-pkw-mob-daycol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 5px 4px;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.mm-pkw-mob-row.has-shift .mm-pkw-mob-daycol {
+  background: rgba(22, 101, 52, 0.1);
+}
+
+:root[data-theme='dark'] .mm-pkw-mob-row.has-shift .mm-pkw-mob-daycol {
+  background: rgba(46, 168, 111, 0.16);
+}
+
+.mm-pkw-mob-day-wd {
+  font-family: var(--font-display);
+  font-size: 10px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  opacity: 0.88;
+  color: var(--text-muted);
+  line-height: 1.1;
 }
 
-.mm-pkw-mob-num {
+.mm-pkw-mob-row.has-shift .mm-pkw-mob-day-wd {
+  color: #166534;
+}
+
+:root[data-theme='dark'] .mm-pkw-mob-row.has-shift .mm-pkw-mob-day-wd {
+  color: #86efac;
+}
+
+.mm-pkw-mob-day-dt {
   font-family: var(--font-display);
-  font-size: 13px;
+  font-size: 11.5px;
   font-weight: 800;
-  line-height: 1.05;
+  color: var(--text-strong);
   font-variant-numeric: tabular-nums;
+  line-height: 1.15;
 }
 
-.mm-pkw-mob-time {
-  font-size: 8.5px;
-  font-weight: 800;
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.mm-pkw-mob-day.is-done .mm-pkw-mob-time {
-  background: #dcfce7;
-  color: #14532d;
-}
-
-.mm-pkw-mob-empty-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.25);
-  margin: 4px 0 3px;
-}
-
-.mm-pkw-mob-filter-bar {
+.mm-pkw-mob-shiftcol {
+  padding: 5px 7px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 5px 10px;
-  background: rgba(22, 101, 52, 0.07);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-strong);
+  min-width: 0;
 }
 
-.mm-pkw-mob-reset {
-  border: 1px solid rgba(22, 101, 52, 0.35);
-  background: var(--canvas);
-  color: #166534;
-  border-radius: 5px;
-  padding: 2px 7px;
-  font-size: 10.5px;
-  font-weight: 800;
-  cursor: pointer;
+.mm-pkw-mob-row.is-free .mm-pkw-mob-shiftcol {
+  justify-content: center;
 }
 
-:root[data-theme='dark'] .mm-pkw-mob-reset {
-  color: #86efac;
-  border-color: rgba(46, 168, 111, 0.45);
-}
-
-.mm-pkw-mob-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px;
-}
-
-.mm-pkw-mob-card {
-  position: relative;
+.mm-pkw-mob-slots {
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 8px 10px 8px 13px;
-  border-radius: 8px;
+}
+
+.mm-pkw-mob-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 7px;
   border: 1.5px solid transparent;
   cursor: pointer;
   overflow: hidden;
+  min-width: 0;
 }
 
-.mm-pkw-mob-card::before {
+.mm-pkw-mob-slot::before {
   content: '';
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
-  width: 4px;
+  width: 3.5px;
 }
 
-.mm-pkw-mob-card--management::before { background: #2f5d6b; }
-.mm-pkw-mob-card--catering::before { background: #b8553a; }
-.mm-pkw-mob-card--foodworks::before { background: #e85b2a; }
+.mm-pkw-mob-slot--management::before { background: #2f5d6b; }
+.mm-pkw-mob-slot--catering::before { background: #b8553a; }
+.mm-pkw-mob-slot--foodworks::before { background: #e85b2a; }
 
-.mm-pkw-mob-card.is-selected {
+.mm-pkw-mob-slot.is-selected {
   outline: 2px solid #e85b2a;
   outline-offset: 1px;
 }
 
-.mm-pkw-mob-card-top {
+.mm-pkw-mob-slot-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
-.mm-pkw-mob-card-when {
+.mm-pkw-mob-slot-when {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -396,66 +441,39 @@
   flex-wrap: wrap;
 }
 
-.mm-pkw-mob-day-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: #166534;
-  color: #ffffff;
-  font-family: var(--font-display);
-  font-size: 10.5px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-:root[data-theme='dark'] .mm-pkw-mob-day-badge {
-  background: #1d7a46;
-}
-
 .mm-pkw-mob-hours {
   font-family: var(--font-display);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--text-strong);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.mm-pkw-mob-card-main {
+.mm-pkw-mob-dept {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.mm-pkw-mob-slot-place {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
 }
 
 .mm-pkw-mob-client {
   font-family: var(--font-display);
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--text-strong);
-  line-height: 1.25;
-}
-
-.mm-pkw-mob-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.mm-pkw-mob-dept {
-  font-weight: 800;
-  color: var(--text-strong);
-}
-
-.mm-pkw-mob-loc {
-  min-width: 0;
+  line-height: 1.2;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
+  min-width: 0;
 }
 
 .mm-pkw-scroll {

@@ -113,15 +113,10 @@ export default function PersonalKwScheduleTable({
 
   const [selectedKwYear, setSelectedKwYear] = useState<number>(initialKw.year);
   const [selectedKwNum, setSelectedKwNum] = useState<number>(initialKw.kw);
-  const [mobileDayFilter, setMobileDayFilter] = useState<string | null>(null);
 
   const activeWeek = useMemo(() => {
     const maxKw = listKwWeeksForYear(selectedKwYear).length;
     return buildKwWeek(selectedKwYear, Math.min(Math.max(1, selectedKwNum), maxKw));
-  }, [selectedKwYear, selectedKwNum]);
-
-  useEffect(() => {
-    setMobileDayFilter(null);
   }, [selectedKwYear, selectedKwNum]);
 
   // If shifts load later, snap once to the first upcoming KW
@@ -208,11 +203,6 @@ export default function PersonalKwScheduleTable({
 
   const wdLabels = lang === 'de' ? WEEKDAY_SHORT_DE : WEEKDAY_SHORT_EN;
 
-  const mobileVisibleShifts = useMemo(() => {
-    if (!mobileDayFilter) return weekShifts;
-    return weekShifts.filter((s) => s.date === mobileDayFilter);
-  }, [weekShifts, mobileDayFilter]);
-
   return (
     <section className="card mm-pkw-card" aria-label={lang === 'de' ? 'Mein Dienstplan' : 'My Dienstplan'}>
       {/* ULTRA-COMPACT SINGLE-ROW HEADER — minimal vertical height so the calendar dominates */}
@@ -284,7 +274,7 @@ export default function PersonalKwScheduleTable({
               }
             >
               <Download size={12} aria-hidden="true" />
-              <span>{lang === 'de' ? 'PDF' : 'PDF'}</span>
+              <span>PDF</span>
             </button>
             <button
               type="button"
@@ -298,70 +288,35 @@ export default function PersonalKwScheduleTable({
         </div>
       </div>
 
-      {/* PHONE FULL-FIT 7-DAY KW CALENDAR (<= 719px — ALL 7 DAYS FIT 100% WIDTH, ZERO CUTOFF) */}
+      {/* PHONE FULL 7-DAY CALENDAR GRID (<= 719px — ALL 7 DAYS & ALL SHIFTS VISIBLE AT ONCE!) */}
       <div className="mm-pkw-mobile">
-        <div className="mm-pkw-mob-strip" role="tablist" aria-label={activeWeek.label}>
-          {activeWeek.dates.map((iso, idx) => {
-            const dayShifts = weekShifts.filter((s) => s.date === iso);
-            const isToday = iso === todayIso;
-            const isActiveDay = mobileDayFilter === iso;
-            const hasShifts = dayShifts.length > 0;
-            const allDone =
-              hasShifts && dayShifts.every((s) => Boolean(confirmedShiftIds?.has(s.id)));
-            return (
-              <button
-                key={iso}
-                type="button"
-                role="tab"
-                aria-selected={isActiveDay}
-                className={`mm-pkw-mob-day ${hasShifts ? 'has-shift' : ''} ${isToday ? 'is-today' : ''} ${isActiveDay ? 'is-active' : ''} ${allDone ? 'is-done' : ''}`}
-                onClick={() => {
-                  const nextFilter = isActiveDay ? null : iso;
-                  setMobileDayFilter(nextFilter);
-                  if (nextFilter && dayShifts[0]) {
-                    onSelectShiftForMap(dayShifts[0], false);
-                  }
-                }}
-              >
-                <span className="mm-pkw-mob-wd">{wdLabels[idx]}</span>
-                <span className="mm-pkw-mob-num">{iso.slice(8, 10)}</span>
-                {hasShifts ? (
-                  <span className="mm-pkw-mob-time">{dayShifts[0].startTime}</span>
-                ) : (
-                  <span className="mm-pkw-mob-empty-dot" aria-hidden="true" />
-                )}
-              </button>
-            );
-          })}
+        <div className="mm-pkw-mob-thead">
+          <div className="mm-pkw-mob-th-day">
+            <span className="mm-pkw-th-kw">{activeWeek.label}</span>
+          </div>
+          <div className="mm-pkw-mob-th-main">
+            <span>{lang === 'de' ? 'Dienste · Ort & Zeit' : 'Shifts · Place & Time'}</span>
+            <span className="mm-pkw-mob-th-count">
+              {weekShifts.length}{' '}
+              {lang === 'de'
+                ? weekShifts.length === 1
+                  ? 'Dienst'
+                  : 'Dienste'
+                : weekShifts.length === 1
+                  ? 'Shift'
+                  : 'Shifts'}
+            </span>
+          </div>
         </div>
 
-        {mobileDayFilter && (
-          <div className="mm-pkw-mob-filter-bar">
-            <span>
-              {activeWeek.label} · {formatDayShort(mobileDayFilter)}
-            </span>
-            <button
-              type="button"
-              className="mm-pkw-mob-reset"
-              onClick={() => setMobileDayFilter(null)}
-            >
-              {lang === 'de' ? 'Ganze Woche' : 'Full Week'}
-            </button>
-          </div>
-        )}
-
-        {mobileVisibleShifts.length === 0 ? (
+        {weekShifts.length === 0 ? (
           <div className="mm-pkw-empty">
             <span>
-              {mobileDayFilter
-                ? lang === 'de'
-                  ? `Kein Dienst am ${formatDayShort(mobileDayFilter)}.`
-                  : `No shift on ${formatDayShort(mobileDayFilter)}.`
-                : lang === 'de'
-                  ? `Keine Dienste in ${activeWeek.label}.`
-                  : `No shifts in ${activeWeek.label}.`}
+              {lang === 'de'
+                ? `Keine Dienste in ${activeWeek.label} (${formatDayShort(activeWeek.startIso)}–${formatDayShort(activeWeek.endIso)}).`
+                : `No shifts in ${activeWeek.label} (${formatDayShort(activeWeek.startIso)}–${formatDayShort(activeWeek.endIso)}).`}
             </span>
-            {!mobileDayFilter && kwSummaryList.length > 0 && (
+            {kwSummaryList.length > 0 && (
               <div className="mm-pkw-empty-jumps">
                 {kwSummaryList.map((k) => (
                   <button
@@ -380,68 +335,91 @@ export default function PersonalKwScheduleTable({
             )}
           </div>
         ) : (
-          <div className="mm-pkw-mob-list">
-            {mobileVisibleShifts.map((s) => {
-              const comp: MmCompanyId = s.company || 'catering';
-              const tone = getDepartmentTone(s.department);
-              const isSelected = selectedShiftId === s.id;
-              const isConfirmed = Boolean(confirmedShiftIds?.has(s.id));
-              const dayIdx = activeWeek.dates.indexOf(s.date);
-              const dayLabel = dayIdx >= 0 ? `${wdLabels[dayIdx]} ${formatDayShort(s.date)}` : formatDayShort(s.date);
+          <div className="mm-pkw-mob-grid" role="grid" aria-label={activeWeek.label}>
+            {activeWeek.dates.map((iso, idx) => {
+              const dayShifts = weekShifts.filter((s) => s.date === iso);
+              const isToday = iso === todayIso;
+              const hasShifts = dayShifts.length > 0;
 
               return (
                 <div
-                  key={s.id}
-                  role="button"
-                  tabIndex={0}
-                  className={`mm-pkw-mob-card mm-pkw-mob-card--${comp} mm-pkw-slot--${tone} ${isSelected ? 'is-selected' : ''}`}
-                  onClick={() => onSelectShiftForMap(s, false)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onSelectShiftForMap(s, false);
-                    }
-                  }}
+                  key={iso}
+                  role="row"
+                  className={`mm-pkw-mob-row ${hasShifts ? 'has-shift' : 'is-free'} ${isToday ? 'is-today' : ''}`}
                 >
-                  <div className="mm-pkw-mob-card-top">
-                    <div className="mm-pkw-mob-card-when">
-                      <span className="mm-pkw-mob-day-badge">{dayLabel}</span>
-                      <span className="mm-pkw-mob-hours">
-                        {s.startTime}–{s.endTimeApprox}
-                        {isNextDayTime(s.startTime, s.endTimeApprox) ? ' +1' : ''}
-                      </span>
-                      {isConfirmed && (
-                        <span
-                          className="mm-pkw-done-dot"
-                          title={lang === 'de' ? 'Bestätigt' : 'Confirmed'}
-                        >
-                          <Check size={9} strokeWidth={3} aria-hidden="true" />
-                        </span>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      className={`mm-pkw-map-btn ${isSelected ? 'is-active' : ''}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectShiftForMap(s, true);
-                      }}
-                    >
-                      <MapPin size={10} aria-hidden="true" />
-                      <span>{lang === 'de' ? 'Karte' : 'Map'}</span>
-                    </button>
+                  <div className="mm-pkw-mob-daycol" role="rowheader">
+                    <span className="mm-pkw-mob-day-wd">{wdLabels[idx]}</span>
+                    <span className="mm-pkw-mob-day-dt">{formatDayShort(iso)}</span>
                   </div>
 
-                  <div className="mm-pkw-mob-card-main">
-                    <strong className="mm-pkw-mob-client">{renderMmText(s.client)}</strong>
-                    <div className="mm-pkw-mob-meta">
-                      <span className={`mm-pkw-co-tag mm-pkw-co-tag--${comp}`}>
-                        {comp === 'management' ? 'Mgmt' : comp === 'foodworks' ? 'Foodworks' : 'Catering'}
-                      </span>
-                      <span className="mm-pkw-mob-dept">{localizeDepartment(s.department, lang)}</span>
-                      <span className="mm-pkw-mob-loc">{s.location}</span>
-                    </div>
+                  <div className="mm-pkw-mob-shiftcol" role="gridcell">
+                    {!hasShifts ? (
+                      <span className="mm-pkw-dash" aria-hidden="true" />
+                    ) : (
+                      <div className="mm-pkw-mob-slots">
+                        {dayShifts.map((s) => {
+                          const comp: MmCompanyId = s.company || 'catering';
+                          const tone = getDepartmentTone(s.department);
+                          const isSelected = selectedShiftId === s.id;
+                          const isConfirmed = Boolean(confirmedShiftIds?.has(s.id));
+
+                          return (
+                            <div
+                              key={s.id}
+                              role="button"
+                              tabIndex={0}
+                              className={`mm-pkw-mob-slot mm-pkw-mob-slot--${comp} mm-pkw-slot--${tone} ${isSelected ? 'is-selected' : ''}`}
+                              onClick={() => onSelectShiftForMap(s, false)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  onSelectShiftForMap(s, false);
+                                }
+                              }}
+                            >
+                              <div className="mm-pkw-mob-slot-top">
+                                <div className="mm-pkw-mob-slot-when">
+                                  <span className="mm-pkw-mob-hours">
+                                    {s.startTime}–{s.endTimeApprox}
+                                    {isNextDayTime(s.startTime, s.endTimeApprox) ? ' +1' : ''}
+                                  </span>
+                                  <span className="mm-pkw-mob-dept">
+                                    {localizeDepartment(s.department, lang)}
+                                  </span>
+                                  {isConfirmed && (
+                                    <span
+                                      className="mm-pkw-done-dot"
+                                      title={lang === 'de' ? 'Bestätigt' : 'Confirmed'}
+                                    >
+                                      <Check size={9} strokeWidth={3} aria-hidden="true" />
+                                    </span>
+                                  )}
+                                </div>
+
+                                <button
+                                  type="button"
+                                  className={`mm-pkw-map-btn ${isSelected ? 'is-active' : ''}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onSelectShiftForMap(s, true);
+                                  }}
+                                >
+                                  <MapPin size={10} aria-hidden="true" />
+                                  <span>{lang === 'de' ? 'Karte' : 'Map'}</span>
+                                </button>
+                              </div>
+
+                              <div className="mm-pkw-mob-slot-place">
+                                <span className={`mm-pkw-co-tag mm-pkw-co-tag--${comp}`}>
+                                  {comp === 'management' ? 'Mgmt' : comp === 'foodworks' ? 'Food' : 'Catering'}
+                                </span>
+                                <strong className="mm-pkw-mob-client">{renderMmText(s.client)}</strong>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
