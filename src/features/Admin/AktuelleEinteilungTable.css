@@ -1,14 +1,28 @@
 /* M&M Connect — Compact Color-Coded Aktuelle Einteilung (KW Matrix + Compact List) */
 .mm-et-card {
   overflow: hidden;
+  border: 2px solid rgba(22, 101, 52, 0.34) !important;
+  border-top: 4px solid #166534 !important;
+  box-shadow: 0 6px 20px rgba(22, 101, 52, 0.08), var(--shadow-card);
+}
+
+:root[data-theme='dark'] .mm-et-card {
+  border-color: rgba(46, 168, 111, 0.42) !important;
+  border-top-color: #2ea86f !important;
 }
 
 .mm-et-head {
   padding: 10px 14px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1.5px solid rgba(22, 101, 52, 0.2);
+  background: linear-gradient(90deg, rgba(22, 101, 52, 0.05) 0%, rgba(47, 93, 107, 0.03) 100%);
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+:root[data-theme='dark'] .mm-et-head {
+  border-bottom-color: rgba(46, 168, 111, 0.25);
+  background: linear-gradient(90deg, rgba(22, 101, 52, 0.14) 0%, rgba(47, 93, 107, 0.08) 100%);
 }
 
 .mm-et-head-row {
@@ -522,30 +536,30 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 
-/* Color-coded department slot tints */
+/* Color-coded department slot tints with crisp 1.5px colored borders */
 .mm-et-slot--kitchen {
-  background: rgba(234, 88, 12, 0.09);
-  border-color: rgba(234, 88, 12, 0.28);
+  background: rgba(234, 88, 12, 0.1);
+  border: 1.5px solid rgba(234, 88, 12, 0.48);
 }
 
 .mm-et-slot--specialty {
-  background: rgba(22, 101, 52, 0.09);
-  border-color: rgba(22, 101, 52, 0.28);
+  background: rgba(22, 101, 52, 0.1);
+  border: 1.5px solid rgba(22, 101, 52, 0.48);
 }
 
 .mm-et-slot--service {
-  background: rgba(37, 99, 235, 0.08);
-  border-color: rgba(37, 99, 235, 0.24);
+  background: rgba(37, 99, 235, 0.09);
+  border: 1.5px solid rgba(37, 99, 235, 0.42);
 }
 
 .mm-et-slot--logistics {
-  background: rgba(124, 58, 237, 0.08);
-  border-color: rgba(124, 58, 237, 0.24);
+  background: rgba(124, 58, 237, 0.09);
+  border: 1.5px solid rgba(124, 58, 237, 0.42);
 }
 
 .mm-et-slot--neutral {
-  background: var(--surface);
-  border-color: var(--border);
+  background: rgba(47, 93, 107, 0.08);
+  border: 1.5px solid rgba(47, 93, 107, 0.36);
 }
 
 :root[data-theme='dark'] .mm-et-slot--kitchen {

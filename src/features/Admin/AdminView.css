@@ -176,9 +176,15 @@
   gap: 12px 16px;
   padding: 12px 18px;
   border-radius: var(--radius-card);
-  border: 1px solid var(--border);
+  border: 1.5px solid rgba(47, 93, 107, 0.32);
+  border-top: 4px solid #2f5d6b;
   background: var(--canvas);
   box-shadow: var(--shadow-card);
+}
+
+:root[data-theme='dark'] .mm-dp-bar {
+  border-color: rgba(94, 163, 184, 0.36);
+  border-top-color: #5ea3b8;
 }
 
 .mm-dp-bar-left {
