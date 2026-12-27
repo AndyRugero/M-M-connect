@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -28,7 +27,6 @@ import { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment } from '../../lib/i18n';
 import { buildKwWeek, getIsoWeek, getIsoWeekFromIso, listKwWeeksForYear } from '../../lib/kwUtils';
 import { openCateringDayPdf } from '../../lib/pdfExport';
-import { findExistingOverlapKeys, getShiftTimeOfDay } from '../../lib/shiftConflictUtils';
 import { getTodayIso } from '../Calendar/calendarUtils';
 import './AktuelleEinteilungTable.css';
 
@@ -91,14 +89,6 @@ function normalizeVenueKey(client: string, location: string): string {
   return `${cleanClient}|${cleanLoc}`;
 }
 
-function getTimeOfDayBadge(startTime: string, lang: AppLanguage): { key: 'morning' | 'midday' | 'evening' | 'night'; label: string } {
-  const key = getShiftTimeOfDay(startTime);
-  if (key === 'morning') return { key, label: lang === 'de' ? 'Früh' : 'AM' };
-  if (key === 'midday') return { key, label: lang === 'de' ? 'Mittag' : 'Mid' };
-  if (key === 'evening') return { key, label: lang === 'de' ? 'Abend' : 'PM' };
-  return { key, label: lang === 'de' ? 'Nacht' : 'Night' };
-}
-
 function compactWorkerName(u: StaffUser): string {
   const lastInitial = u.lastName?.trim() ? ` ${u.lastName.trim()[0]}.` : '';
   return `${u.firstName}${lastInitial}`;
@@ -140,9 +130,6 @@ export default function AktuelleEinteilungTable({
 
   const getWorkerColorSlot = (u: StaffUser): number =>
     workerColorMap.get(u.id) ?? hashWorkerSlot(`${u.firstName}|${u.lastName}|${u.id}`);
-
-  // Detect any pre-existing time-overlap conflicts across all shifts so they are visibly flagged
-  const existingConflictMap = useMemo(() => findExistingOverlapKeys(shifts), [shifts]);
 
   // Available KWs present in shifts (sorted chronologically)
   const kwSummaryList = useMemo(() => {
@@ -600,24 +587,17 @@ export default function AktuelleEinteilungTable({
                               {cellShifts.map((s) => {
                                 const workers = resolveWorkers(s.assignedStaffIds);
                                 const tone = getDepartmentTone(s.department);
-                                const tod = getTimeOfDayBadge(s.startTime, lang);
-                                const slotHasConflict = workers.some((w) =>
-                                  existingConflictMap.has(`${s.id}|${w.id}`)
-                                );
                                 return (
                                   <button
                                     key={s.id}
                                     type="button"
-                                    className={`mm-et-slot mm-et-slot--${tone} mm-et-slot-tod--${tod.key} ${slotHasConflict ? 'has-conflict' : ''}`}
+                                    className={`mm-et-slot mm-et-slot--${tone}`}
                                     onClick={() => onEditShift({ ...s })}
-                                    title={`${s.client} · ${s.startTime}–${s.endTimeApprox} (${tod.label}) · ${s.department} · ${workers.map((w) => fullName(w)).join(', ')}`}
+                                    title={`${s.client} · ${s.startTime}–${s.endTimeApprox} · ${s.department} · ${workers.map((w) => fullName(w)).join(', ')}`}
                                   >
                                     <div className="mm-et-slot-top">
-                                      <span className="mm-et-slot-time-wrap">
-                                        <span className={`mm-et-tod-dot mm-et-tod-dot--${tod.key}`}>{tod.label}</span>
-                                        <span className="mm-et-slot-time">
-                                          {s.startTime}–{s.endTimeApprox}
-                                        </span>
+                                      <span className="mm-et-slot-time">
+                                        {s.startTime}–{s.endTimeApprox}
                                       </span>
                                       <span className="mm-et-slot-dept">
                                         {localizeDepartment(s.department, lang)}
@@ -632,18 +612,12 @@ export default function AktuelleEinteilungTable({
                                         workers.map((w) => {
                                           const slot = getWorkerColorSlot(w);
                                           const isHit = staffFilter === w.id;
-                                          const conflictOther = existingConflictMap.get(`${s.id}|${w.id}`);
                                           return (
                                             <span
                                               key={w.id}
-                                              className={`mm-et-person mm-et-person--c${slot} ${isHit ? 'is-hit' : ''} ${conflictOther ? 'is-conflict' : ''}`}
-                                              title={
-                                                conflictOther
-                                                  ? `${fullName(w)} · ⚠ ${lang === 'de' ? 'Überschneidung mit' : 'Overlaps with'} ${conflictOther.client} (${conflictOther.startTime}–${conflictOther.endTimeApprox})`
-                                                  : fullName(w)
-                                              }
+                                              className={`mm-et-person mm-et-person--c${slot} ${isHit ? 'is-hit' : ''}`}
+                                              title={fullName(w)}
                                             >
-                                              {conflictOther && <AlertTriangle size={9} aria-hidden="true" style={{ marginRight: 2 }} />}
                                               {compactWorkerName(w)}
                                             </span>
                                           );
@@ -728,18 +702,11 @@ export default function AktuelleEinteilungTable({
                           {workers.map((w) => {
                             const slot = getWorkerColorSlot(w);
                             const isHit = staffFilter === w.id;
-                            const conflictOther = existingConflictMap.get(`${s.id}|${w.id}`);
                             return (
                               <span
                                 key={w.id}
-                                className={`mm-et-person mm-et-person--c${slot} ${isHit ? 'is-hit' : ''} ${conflictOther ? 'is-conflict' : ''}`}
-                                title={
-                                  conflictOther
-                                    ? `${fullName(w)} · ⚠ ${lang === 'de' ? 'Überschneidung mit' : 'Overlaps with'} ${conflictOther.client} (${conflictOther.startTime}–${conflictOther.endTimeApprox})`
-                                    : fullName(w)
-                                }
+                                className={`mm-et-person mm-et-person--c${slot} ${isHit ? 'is-hit' : ''}`}
                               >
-                                {conflictOther && <AlertTriangle size={9} aria-hidden="true" style={{ marginRight: 2 }} />}
                                 {fullName(w)}
                               </span>
                             );
