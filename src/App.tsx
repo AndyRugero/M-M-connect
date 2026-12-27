@@ -262,7 +262,7 @@ export default function App() {
   };
 
   const handleAddHours = (entry: Omit<HoursEntry, 'id' | 'sentToCompany'>) => {
-    const item: HoursEntry = { ...entry, id: `hr-${Date.now()}`, status: 'draft', sentToCompany: false };
+    const item: HoursEntry = { ...entry, id: createClientId('hr'), status: 'draft', sentToCompany: false };
     setWorkspace((prev) => ({ ...prev, hours: [item, ...prev.hours] }));
     if (!isDemo) {
       apiFetch<{ entry: HoursEntry }>('/hours', { method: 'POST', body: entry }).then((res) => {
@@ -273,6 +273,52 @@ export default function App() {
           }));
         }
       });
+    }
+  };
+
+  const handleSaveShiftCheckInOut = (shift: ShiftItem, checkIn: string, checkOut: string) => {
+    const now = new Date().toISOString();
+    const tag = `[${shift.id}]`;
+    const entryPayload: Omit<HoursEntry, 'id' | 'sentToCompany'> = {
+      company: shift.company || 'catering',
+      companyName: shift.client,
+      userId: me.id,
+      staffName: fullName(me),
+      department: shift.department,
+      date: shift.date,
+      startTime: checkIn,
+      breakMinutes: 0,
+      endTime: checkOut,
+      location: shift.location,
+      notes: `Check-In/Out · ${shift.client} ${tag}`,
+      status: 'submitted',
+    };
+
+    setWorkspace((prev) => {
+      const existingIdx = prev.hours.findIndex(
+        (h) => h.userId === me.id && h.date === shift.date && (h.notes?.includes(tag) || h.companyName === shift.client)
+      );
+      if (existingIdx >= 0) {
+        const nextHours = [...prev.hours];
+        nextHours[existingIdx] = {
+          ...nextHours[existingIdx],
+          ...entryPayload,
+          sentToCompany: true,
+          sentAt: now,
+        };
+        return { ...prev, hours: nextHours };
+      }
+      const created: HoursEntry = {
+        ...entryPayload,
+        id: createClientId('hr'),
+        sentToCompany: true,
+        sentAt: now,
+      };
+      return { ...prev, hours: [created, ...prev.hours] };
+    });
+
+    if (!isDemo) {
+      apiFetch('/hours', { method: 'POST', body: entryPayload });
     }
   };
 
@@ -814,6 +860,7 @@ export default function App() {
               vacations={workspace.vacations}
               notices={visibleNotices}
               settings={workspace.settings}
+              onSaveCheckInOut={handleSaveShiftCheckInOut}
               onNavigate={setView}
             />
           )}

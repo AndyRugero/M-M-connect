@@ -365,6 +365,172 @@
   min-width: 0;
 }
 
+.mm-dash-main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ==================== EASY CHECK-IN & CHECK-OUT CARD ==================== */
+.mm-cio-card {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 2px solid rgba(232, 91, 42, 0.36) !important;
+  border-top: 4px solid #e85b2a !important;
+  box-shadow: 0 6px 20px rgba(232, 91, 42, 0.08), var(--shadow-card);
+  transition: border-color var(--dur-base) ease, box-shadow var(--dur-base) ease;
+}
+
+.mm-cio-card.is-confirmed {
+  border-color: rgba(22, 101, 52, 0.42) !important;
+  border-top-color: #166534 !important;
+  box-shadow: 0 6px 20px rgba(22, 101, 52, 0.1), var(--shadow-card);
+}
+
+:root[data-theme='dark'] .mm-cio-card.is-confirmed {
+  border-color: rgba(46, 168, 111, 0.48) !important;
+  border-top-color: #2ea86f !important;
+}
+
+.mm-cio-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mm-cio-shift-pill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 10px;
+  min-width: 0;
+}
+
+.mm-cio-client {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-strong);
+  line-height: 1.2;
+}
+
+.mm-cio-meta {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.mm-cio-dur {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 91, 42, 0.35);
+  background: rgba(232, 91, 42, 0.1);
+  color: #c2410c;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-cio-dur.is-confirmed {
+  border-color: rgba(22, 101, 52, 0.35);
+  background: rgba(22, 101, 52, 0.12);
+  color: #166534;
+}
+
+:root[data-theme='dark'] .mm-cio-dur {
+  color: #fdba74;
+}
+
+:root[data-theme='dark'] .mm-cio-dur.is-confirmed {
+  color: #6ee7b7;
+  background: rgba(46, 168, 111, 0.2);
+}
+
+.mm-cio-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mm-cio-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-tile);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+}
+
+.mm-cio-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-strong);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* BIG ORANGE -> GREEN Confirm & Save Button */
+.mm-cio-submit-btn {
+  width: 100%;
+  height: 48px;
+  border-radius: var(--radius-tile);
+  border: 1.5px solid #d94e1f;
+  background: #e85b2a;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(232, 91, 42, 0.3);
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 120ms ease;
+}
+
+.mm-cio-submit-btn:hover {
+  background: #d64e20;
+  transform: translateY(-1px);
+}
+
+.mm-cio-submit-btn.is-confirmed {
+  background: #166534;
+  border-color: #14532d;
+  box-shadow: 0 4px 14px rgba(22, 101, 52, 0.32);
+}
+
+.mm-cio-submit-btn.is-confirmed:hover {
+  background: #14532d;
+}
+
+:root[data-theme='dark'] .mm-cio-submit-btn.is-confirmed {
+  background: #1d7a46;
+  border-color: #2ea86f;
+}
+
+@media (max-width: 520px) {
+  .mm-cio-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Prominent Full Dienstplan List (left / primary column) */
 .mm-plan-list {
   padding: var(--space-4);
