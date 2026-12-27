@@ -879,7 +879,14 @@ export default function App() {
             />
           )}
 
-          {!isAdmin && view === 'calendar' && <CalendarView me={me} lang={lang} shifts={workspace.shifts} />}
+          {!isAdmin && view === 'calendar' && (
+            <CalendarView
+              me={me}
+              lang={lang}
+              shifts={workspace.shifts}
+              hours={workspace.hours}
+            />
+          )}
 
           {!isAdmin && view === 'hours' && (
             <HoursView

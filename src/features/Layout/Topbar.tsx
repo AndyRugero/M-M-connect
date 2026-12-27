@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Bell, CalendarDays, ChevronRight, Globe, Menu, Moon, Search, Sun } from 'lucide-react';
+import { Bell, ChevronRight, Globe, History, Menu, Moon, Search, Sun } from 'lucide-react';
 import type { AppLanguage } from '@mm/shared';
 import { t } from '../../lib/i18n';
 import { navGroupsFor, searchNav, viewLabel, type View } from './navigation';
@@ -201,8 +201,8 @@ export default function Topbar({
             style={{ background: '#166534', borderColor: '#166534', color: '#ffffff' }}
             onClick={() => onViewChange('calendar')}
           >
-            <CalendarDays size={15} aria-hidden="true" />
-            <span className="topbar-cta-label">{lang === 'de' ? 'Mein Dienstplan' : 'My Dienstplan'}</span>
+            <History size={15} aria-hidden="true" />
+            <span className="topbar-cta-label">{t(lang, 'calendar')}</span>
           </button>
         )}
       </div>

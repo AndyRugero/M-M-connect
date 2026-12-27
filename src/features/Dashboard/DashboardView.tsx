@@ -11,6 +11,7 @@ import {
   Clock,
   Download,
   ExternalLink,
+  History,
   LogIn,
   LogOut,
   Mail,
@@ -199,8 +200,8 @@ export default function DashboardView({
               className="mm-dash-plan-btn"
               onClick={() => onNavigate('calendar')}
             >
-              <CalendarDays size={14} aria-hidden="true" />
-              <span>{lang === 'de' ? 'Mein Dienstplan' : 'My Dienstplan'}</span>
+              <History size={14} aria-hidden="true" />
+              <span>{t(lang, 'calendar')}</span>
             </button>
             <button
               type="button"

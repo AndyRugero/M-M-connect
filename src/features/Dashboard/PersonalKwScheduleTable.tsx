@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, CalendarDays, ChevronLeft, ChevronRight, Download, MapPin } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Download, History, MapPin } from 'lucide-react';
 import type { AppLanguage } from '@mm/shared';
 import type { MmCompanyId, ShiftItem } from '../../types/mmTypes';
 import { renderMmText } from '../../components/MmBrand';
@@ -236,8 +236,8 @@ export default function PersonalKwScheduleTable({
               className="mm-pkw-cal-btn"
               onClick={onOpenFullCalendar}
             >
-              <CalendarDays size={13} aria-hidden="true" />
-              <span>{lang === 'de' ? 'M&M Kalender' : 'M&M Calendar'}</span>
+              <History size={13} aria-hidden="true" />
+              <span>{lang === 'de' ? 'Dienst-Verlauf' : 'Dienst History'}</span>
             </button>
           </div>
         </div>

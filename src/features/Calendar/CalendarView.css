@@ -760,3 +760,315 @@ button.mm-cal-kw-badge:hover {
     display: none;
   }
 }
+
+/* ==================== DIENST HISTORY BAR & WORKED HISTORY TABLE ==================== */
+.mm-hist-view {
+  gap: 16px;
+}
+
+.mm-hist-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  border: 1.5px solid rgba(22, 101, 52, 0.34);
+  border-top: 4px solid #166534;
+  background: var(--canvas);
+  box-shadow: var(--shadow-card);
+}
+
+:root[data-theme='dark'] .mm-hist-bar {
+  border-color: rgba(46, 168, 111, 0.4);
+  border-top-color: #2ea86f;
+}
+
+.mm-hist-bar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mm-hist-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-strong);
+  line-height: 1.15;
+}
+
+.mm-hist-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-hist-pill--green {
+  border-color: rgba(22, 101, 52, 0.3);
+  background: rgba(22, 101, 52, 0.1);
+  color: #166534;
+}
+
+.mm-hist-pill--orange {
+  border-color: rgba(232, 91, 42, 0.32);
+  background: rgba(232, 91, 42, 0.1);
+  color: #c2410c;
+}
+
+:root[data-theme='dark'] .mm-hist-pill--green {
+  color: #6ee7b7;
+  background: rgba(46, 168, 111, 0.18);
+}
+
+:root[data-theme='dark'] .mm-hist-pill--orange {
+  color: #fdba74;
+  background: rgba(232, 91, 42, 0.2);
+}
+
+.mm-hist-bar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mm-hist-seg {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.mm-hist-seg button {
+  height: 28px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mm-hist-seg button.is-active {
+  background: #166534;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .mm-hist-seg button.is-active {
+  background: #1d7a46;
+}
+
+.mm-hist-co-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.mm-hist-co-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mm-hist-co-chip.is-active {
+  background: var(--text-strong);
+  border-color: var(--text-strong);
+  color: var(--canvas);
+}
+
+.mm-hist-co-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+
+.mm-hist-cal-card {
+  max-width: 100%;
+}
+
+.mm-hist-table-card {
+  overflow: hidden;
+  border: 1.5px solid rgba(47, 93, 107, 0.3) !important;
+  border-top: 4px solid #2f5d6b !important;
+}
+
+.mm-hist-table-head {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mm-hist-table-wrap {
+  overflow-x: auto;
+}
+
+.mm-hist-empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.mm-hist-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.mm-hist-table thead th {
+  padding: 9px 14px;
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.mm-hist-row {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.mm-hist-row:nth-child(even) {
+  background: rgba(0, 0, 0, 0.015);
+}
+
+:root[data-theme='dark'] .mm-hist-row:nth-child(even) {
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.mm-hist-row td {
+  padding: 10px 14px;
+  vertical-align: middle;
+}
+
+.mm-hist-row--management td:first-child { box-shadow: inset 4px 0 0 #2f5d6b; }
+.mm-hist-row--catering td:first-child { box-shadow: inset 4px 0 0 #b8553a; }
+.mm-hist-row--foodworks td:first-child { box-shadow: inset 4px 0 0 #e85b2a; }
+
+.mm-hist-col-date {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mm-hist-kw {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.mm-hist-where-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mm-hist-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.mm-hist-dept {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-strong);
+  white-space: nowrap;
+}
+
+.mm-hist-col-time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-hist-dur {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(22, 101, 52, 0.1);
+  color: #166534;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+:root[data-theme='dark'] .mm-hist-dur {
+  background: rgba(46, 168, 111, 0.2);
+  color: #6ee7b7;
+}
+
+.mm-hist-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.mm-hist-status.is-saved {
+  background: rgba(22, 101, 52, 0.12);
+  color: #166534;
+}
+
+.mm-hist-status.is-past {
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+:root[data-theme='dark'] .mm-hist-status.is-saved {
+  background: rgba(46, 168, 111, 0.2);
+  color: #6ee7b7;
+}
