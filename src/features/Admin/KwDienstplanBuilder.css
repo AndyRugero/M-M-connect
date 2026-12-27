@@ -571,41 +571,30 @@
   background: rgba(232, 91, 42, 0.05);
 }
 
-.mm-kw-staff-row.has-conflict {
-  border-color: #dc2626;
-  background: rgba(220, 38, 38, 0.05);
-}
-
 :root[data-theme='dark'] .mm-kw-staff-row.is-selected {
   border-color: #f06534;
   background: rgba(240, 101, 52, 0.1);
 }
 
-:root[data-theme='dark'] .mm-kw-staff-row.has-conflict {
-  border-color: #ef4444;
-  background: rgba(239, 68, 68, 0.12);
-}
-
-.mm-kw-conflict-inline {
+.mm-kw-staff-badges {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  color: #b91c1c;
+  gap: 6px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.mm-kw-booked-tag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 10.5px;
   font-weight: 700;
-}
-
-:root[data-theme='dark'] .mm-kw-conflict-inline {
-  color: #fca5a5;
-}
-
-.mm-kw-staff-avail-badge.is-conflict {
-  background: rgba(220, 38, 38, 0.14);
-  color: #b91c1c;
-}
-
-:root[data-theme='dark'] .mm-kw-staff-avail-badge.is-conflict {
-  background: rgba(239, 68, 68, 0.24);
-  color: #fca5a5;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .mm-kw-staff-row-main {

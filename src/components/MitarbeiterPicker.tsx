@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Check, ChevronDown, Search, Users, X } from 'lucide-react';
+import { Check, ChevronDown, Search, Users, X } from 'lucide-react';
 import type { AppLanguage } from '@mm/shared';
 import { fullName, type StaffUser } from '../types/mmTypes';
 import './KundenPicker.css';
@@ -279,13 +279,7 @@ export default function MitarbeiterPicker({
                       aria-selected={checked}
                       className={`mm-kp-opt ${checked ? 'is-selected' : ''}`}
                       onClick={() => onToggle(worker.id)}
-                      style={{
-                        alignItems: 'center',
-                        gap: 10,
-                        ...(conflictLabel && !checked
-                          ? { background: 'rgba(220, 38, 38, 0.06)', borderColor: 'rgba(220, 38, 38, 0.25)' }
-                          : {}),
-                      }}
+                      style={{ alignItems: 'center', gap: 10 }}
                     >
                       <span
                         aria-hidden="true"
@@ -327,26 +321,25 @@ export default function MitarbeiterPicker({
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {conflictLabel ? `⚠ ${conflictLabel}` : worker.departments.join(' · ')}
+                          {worker.departments.join(' · ')}
                         </span>
                       </span>
                       {conflictLabel ? (
                         <span
+                          title={conflictLabel}
                           style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 3,
                             fontSize: 10,
-                            fontWeight: 800,
-                            padding: '2px 6px',
+                            fontWeight: 700,
+                            padding: '2px 7px',
                             borderRadius: 999,
-                            background: checked ? 'rgba(255,255,255,0.2)' : 'rgba(220, 38, 38, 0.14)',
-                            color: checked ? '#ffffff' : '#b91c1c',
+                            background: checked ? 'rgba(255,255,255,0.18)' : 'var(--surface)',
+                            border: checked ? '1px solid rgba(255,255,255,0.28)' : '1px solid var(--border)',
+                            color: checked ? '#ffffff' : 'var(--text-muted)',
                             flexShrink: 0,
+                            whiteSpace: 'nowrap',
                           }}
                         >
-                          <AlertTriangle size={10} />
-                          {lang === 'de' ? 'Belegt' : 'Busy'}
+                          {lang === 'de' ? 'Gebucht' : 'Booked'}: {conflictLabel.split(' ')[0]}
                         </span>
                       ) : selectedDateCount > 0 && match > 0 ? (
                         <span

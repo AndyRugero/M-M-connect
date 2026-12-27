@@ -155,6 +155,12 @@ export default function KwDienstplanBuilder({
     workerLines: string[];
     shiftCount: number;
   } | null>(null);
+  const [sendConflictWarning, setSendConflictWarning] = useState<ShiftOverlapConflict[] | null>(null);
+
+  // Clear quiet send-conflict message automatically whenever selection/dates/times change
+  useEffect(() => {
+    setSendConflictWarning(null);
+  }, [selectedStaffIds, selectedDates, startTime, endTimeApprox, workerOverrides]);
 
   const venueAbteilungen = useMemo(
     () => getAbteilungenForKunde(client, settings.departments).venueSpecific,
@@ -377,7 +383,11 @@ export default function KwDienstplanBuilder({
     const cleanClient = client.trim() || 'M&M Catering';
     const cleanLocation = location.trim() || 'Marktstraße 5, 2331 Vösendorf';
     if (selectedDates.length === 0 || selectedStaffIds.length === 0) return;
-    if (selectedConflicts.length > 0) return;
+    if (selectedConflicts.length > 0) {
+      setSendConflictWarning(selectedConflicts);
+      return;
+    }
+    setSendConflictWarning(null);
 
     const chosenWorkers = activeStaff.filter((u) => selectedStaffIds.includes(u.id));
     if (chosenWorkers.length === 0) return;
@@ -1072,7 +1082,7 @@ export default function KwDienstplanBuilder({
                   return (
                     <div
                       key={worker.id}
-                      className={`mm-kw-staff-row ${checked ? 'is-selected' : ''} ${conflict ? 'has-conflict' : ''}`}
+                      className={`mm-kw-staff-row ${checked ? 'is-selected' : ''}`}
                     >
                       <button
                         type="button"
@@ -1087,27 +1097,20 @@ export default function KwDienstplanBuilder({
                         <span className="mm-kw-staff-info">
                           <span className="mm-kw-staff-name-bold">{fullName(worker)}</span>
                           <span className="mm-kw-staff-sub">
-                            {conflict ? (
-                              <span className="mm-kw-conflict-inline">
-                                <AlertTriangle size={11} aria-hidden="true" />{' '}
-                                {lang === 'de'
-                                  ? `Überschneidung ${formatShortDate(conflict.date, 'de')}: ${conflict.existingShift.startTime}–${conflict.existingShift.endTimeApprox} (${conflict.existingShift.client})`
-                                  : `Overlap ${formatShortDate(conflict.date, 'en')}: ${conflict.existingShift.startTime}–${conflict.existingShift.endTimeApprox} (${conflict.existingShift.client})`}
-                              </span>
-                            ) : (
-                              <>
-                                {worker.departments.join(' · ')}
-                                {plan?.notes ? ` · „${plan.notes}“` : ''}
-                              </>
-                            )}
+                            {worker.departments.join(' · ')}
+                            {plan?.notes ? ` · „${plan.notes}“` : ''}
                           </span>
                         </span>
 
-                        {conflict ? (
-                          <span className="mm-kw-staff-avail-badge is-conflict">
-                            {lang === 'de' ? 'Zeit belegt' : 'Time overlap'}
-                          </span>
-                        ) : (
+                        <span className="mm-kw-staff-badges">
+                          {conflict && (
+                            <span
+                              className="mm-kw-booked-tag"
+                              title={`${formatShortDate(conflict.date, lang)} · ${conflict.existingShift.startTime}–${conflict.existingShift.endTimeApprox} · ${conflict.existingShift.client}`}
+                            >
+                              {lang === 'de' ? 'Gebucht' : 'Booked'}: {conflict.existingShift.startTime}–{conflict.existingShift.endTimeApprox}
+                            </span>
+                          )}
                           <span
                             className={`mm-kw-staff-avail-badge ${
                               matchDays > 0 && matchDays === selectedDates.length
@@ -1127,7 +1130,7 @@ export default function KwDienstplanBuilder({
                                 ? 'Tag wählen'
                                 : 'Pick day'}
                           </span>
-                        )}
+                        </span>
                       </button>
 
                       {/* Optional per-worker Abteilung & Time customization when checked */}
@@ -1173,28 +1176,22 @@ export default function KwDienstplanBuilder({
         </div>
 
         {/* ==================== STEP 5: DIENSTPLAN SCHICKEN ==================== */}
-        {selectedConflicts.length > 0 && (
-          <div className="ui-alert ui-alert--danger" role="alert">
-            <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 1 }} />
-            <div>
+        {sendConflictWarning && sendConflictWarning.length > 0 && (
+          <div className="ui-alert ui-alert--warning" role="alert">
+            <AlertTriangle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
+            <div style={{ fontSize: 12.5 }}>
               <strong>
                 {lang === 'de'
-                  ? 'Doppelbuchung blockiert: Ein Mitarbeiter kann nicht gleichzeitig an zwei Orten arbeiten.'
-                  : 'Double-booking blocked: A worker cannot be at two places at the same time.'}
-              </strong>
-              <ul style={{ margin: '5px 0 0 16px', padding: 0, fontSize: 12.5, lineHeight: 1.45 }}>
-                {selectedConflicts.slice(0, 5).map((c) => {
+                  ? 'Gleiche Uhrzeit bereits gebucht:'
+                  : 'Same hours already booked:'}
+              </strong>{' '}
+              {sendConflictWarning
+                .slice(0, 4)
+                .map((c) => {
                   const u = workerStaff.find((w) => w.id === c.workerId);
-                  return (
-                    <li key={`${c.workerId}-${c.date}-${c.existingShift.id}`}>
-                      <strong>{u ? fullName(u) : c.workerId}</strong> ({formatShortDate(c.date, lang)}):{' '}
-                      {lang === 'de'
-                        ? `bereits ${c.existingShift.startTime}–${c.existingShift.endTimeApprox} bei ${c.existingShift.client} (${c.existingShift.department}). Andere Uhrzeit am selben Tag wählen oder entfernen.`
-                        : `already ${c.existingShift.startTime}–${c.existingShift.endTimeApprox} at ${c.existingShift.client} (${c.existingShift.department}). Pick different hours on the same day or uncheck.`}
-                    </li>
-                  );
-                })}
-              </ul>
+                  return `${u ? fullName(u) : c.workerId} (${formatShortDate(c.date, lang)} ${c.existingShift.startTime}–${c.existingShift.endTimeApprox} ${c.existingShift.client})`;
+                })
+                .join(' · ')}
             </div>
           </div>
         )}
@@ -1218,7 +1215,7 @@ export default function KwDienstplanBuilder({
           <button
             type="button"
             className="btn btn--orange btn--lg mm-kw-send-btn"
-            disabled={selectedDates.length === 0 || selectedStaffIds.length === 0 || selectedConflicts.length > 0}
+            disabled={selectedDates.length === 0 || selectedStaffIds.length === 0}
             onClick={handleDispatchDienstplan}
           >
             <Send size={16} aria-hidden="true" />
