@@ -10,13 +10,9 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
-  Clock,
   Copy,
-  Edit3,
   FileText,
-  MapPin,
   Plus,
-  Search,
   Trash2,
   UserCheck,
   Users,
@@ -35,47 +31,21 @@ import {
   type VacationRequest,
   type WeeklyAvailabilityPlan,
 } from '../../types/mmTypes';
-import { CompanyBadge, renderMmText } from '../../components/MmBrand';
+import { CompanyBadge } from '../../components/MmBrand';
 import { buildGoogleMapsSearchUrl } from '../../components/LocationMapEmbed';
 import AbteilungPicker from '../../components/AbteilungPicker';
 import KundenPicker from '../../components/KundenPicker';
+import MitarbeiterPicker from '../../components/MitarbeiterPicker';
 import StandortInput from '../../components/StandortInput';
 import TimePicker24, { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment, t } from '../../lib/i18n';
-import { getIsoWeekFromIso } from '../../lib/kwUtils';
 import { openCateringDayPdf, openWorkerSchedulePdf } from '../../lib/pdfExport';
 import { getNextWeekPlanningWindow } from '../Availability/availabilityUtils';
-import { getTodayIso } from '../Calendar/calendarUtils';
+import AktuelleEinteilungTable from './AktuelleEinteilungTable';
 import KwDienstplanBuilder from './KwDienstplanBuilder';
 import MitarbeiterVerfuegbarkeitPanel from './MitarbeiterVerfuegbarkeitPanel';
 
 type PlannerMode = 'kw_plan' | 'availability' | 'single_worker' | 'catering_day';
-
-function getDepartmentTone(dept: string): 'kitchen' | 'specialty' | 'service' | 'logistics' | 'neutral' {
-  const d = dept.toLowerCase();
-  if (d.includes('halal') || d.includes('patisserie') || d.includes('bäckerei') || d.includes('pre-cut') || d.includes('pat')) {
-    return 'specialty';
-  }
-  if (d.includes('küche') || d.includes('koch') || d.includes('produktion') || d.includes('kantine')) {
-    return 'kitchen';
-  }
-  if (
-    d.includes('service') ||
-    d.includes('catering') ||
-    d.includes('bar') ||
-    d.includes('lounge') ||
-    d.includes('café') ||
-    d.includes('salon') ||
-    d.includes('vip') ||
-    d.includes('event')
-  ) {
-    return 'service';
-  }
-  if (d.includes('logistik') || d.includes('fahrer') || d.includes('abwasch') || d.includes('lager') || d.includes('aufbau') || d.includes('dispatch')) {
-    return 'logistics';
-  }
-  return 'neutral';
-}
 
 const SPECIAL_TASK_PRESETS = [
   'Fahrer',
@@ -168,13 +138,6 @@ export default function ShiftPlannerSection({
   const [mode, setMode] = useState<PlannerMode>('kw_plan');
   const [toast, setToast] = useState<string | null>(null);
   const kwPlannerRef = useRef<HTMLDivElement>(null);
-
-  // Reality table filters (Einteilung)
-  const [rosterSearch, setRosterSearch] = useState('');
-  const [rosterKwFilter, setRosterKwFilter] = useState<string>('all');
-  const [rosterCompanyFilter, setRosterCompanyFilter] = useState<'all' | MmCompanyId>('all');
-  const [rosterStaffFilter, setRosterStaffFilter] = useState<string>('all');
-  const todayIso = useMemo(() => getTodayIso(), []);
 
   // ==================== MODE 1: SINGLE WORKER BY CALENDAR DAYS ====================
   const [weekOffset, setWeekOffset] = useState(0);
@@ -541,345 +504,42 @@ export default function ShiftPlannerSection({
     [activeStaff, cateringDate, availabilityPlans]
   );
 
-  // Reality Einteilung table rows, KW options & headcount totals
-  const rosterKwOptions = useMemo(() => {
-    const seen = new Map<string, { key: string; label: string; sortKey: string }>();
-    for (const s of shifts) {
-      const info = getIsoWeekFromIso(s.date);
-      const key = `${info.year}-${info.kw}`;
-      if (!seen.has(key)) {
-        seen.set(key, {
-          key,
-          label: `${info.label} (${info.year})`,
-          sortKey: `${info.year}-${String(info.kw).padStart(2, '0')}`,
-        });
-      }
-    }
-    return Array.from(seen.values()).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
-  }, [shifts]);
-
-  const filteredRosterShifts = useMemo(() => {
-    const q = rosterSearch.trim().toLowerCase();
-    return [...shifts]
-      .filter((s) => {
-        if (rosterCompanyFilter !== 'all' && (s.company || 'catering') !== rosterCompanyFilter) return false;
-        if (rosterKwFilter !== 'all') {
-          const info = getIsoWeekFromIso(s.date);
-          if (`${info.year}-${info.kw}` !== rosterKwFilter) return false;
-        }
-        if (rosterStaffFilter !== 'all' && !s.assignedStaffIds.includes(rosterStaffFilter)) return false;
-        if (!q) return true;
-        const workerText = s.assignedStaffIds
-          .map((id) => staff.find((u) => u.id === id))
-          .filter((u): u is StaffUser => Boolean(u))
-          .map((u) => `${fullName(u)} ${u.username}`)
-          .join(' ')
-          .toLowerCase();
-        const kwText = getIsoWeekFromIso(s.date).label.toLowerCase();
-        return (
-          s.client.toLowerCase().includes(q) ||
-          s.location.toLowerCase().includes(q) ||
-          s.department.toLowerCase().includes(q) ||
-          workerText.includes(q) ||
-          kwText.includes(q) ||
-          s.date.includes(q)
-        );
-      })
-      .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
-  }, [shifts, staff, rosterSearch, rosterKwFilter, rosterCompanyFilter, rosterStaffFilter]);
-
-  const totalAssignmentsCount = useMemo(
-    () => filteredRosterShifts.reduce((sum, s) => sum + s.assignedStaffIds.length, 0),
-    [filteredRosterShifts]
-  );
+  const handleDuplicateShift = (s: ShiftItem) => {
+    onCreateShift(
+      {
+        company: s.company,
+        date: s.date,
+        startTime: s.startTime,
+        endTimeApprox: s.endTimeApprox,
+        client: `${s.client} (Kopie)`,
+        location: s.location,
+        mapsUrl: s.mapsUrl,
+        contactPerson: s.contactPerson,
+        contactPhone: s.contactPhone,
+        contactEmail: s.contactEmail,
+        dressCode: s.dressCode,
+        department: s.department,
+        assignedStaffIds: [...s.assignedStaffIds],
+        notes: s.notes,
+      },
+      false
+    );
+  };
 
   const einteilungSection = (
-    <section className="card mm-roster-card">
-      <div className="mm-roster-head">
-        <div className="mm-roster-head-top">
-          <div className="mm-roster-title-group">
-            <h2 className="ui-section-title">
-              {lang === 'de' ? 'Aktuelle Einteilung' : 'Current Assignments'}
-            </h2>
-            <span className="mm-dp-stat-pill">
-              {filteredRosterShifts.length} {lang === 'de' ? 'Dienste' : 'Shifts'}
-            </span>
-            <span className="mm-dp-stat-pill mm-dp-stat-pill--green">
-              {totalAssignmentsCount} {lang === 'de' ? 'Eingeteilt' : 'Assigned'}
-            </span>
-          </div>
-
-          {mode === 'kw_plan' && (
-            <button
-              type="button"
-              className="btn btn--orange btn--sm"
-              onClick={() => kwPlannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            >
-              <Plus size={14} aria-hidden="true" />
-              {lang === 'de' ? 'KW Dienstplan' : 'KW Planner'}
-            </button>
-          )}
-        </div>
-
-        <div className="mm-roster-filters">
-          <div className="mm-roster-search">
-            <Search size={14} aria-hidden="true" className="mm-roster-search-icon" />
-            <input
-              type="text"
-              className="ui-input"
-              placeholder={
-                lang === 'de'
-                  ? 'Suchen: Kunde, Ort, Abteilung, Mitarbeiter, KW…'
-                  : 'Search: client, location, department, worker, KW…'
-              }
-              value={rosterSearch}
-              onChange={(e) => setRosterSearch(e.target.value)}
-            />
-          </div>
-
-          <select
-            className="ui-select mm-roster-select"
-            value={rosterKwFilter}
-            onChange={(e) => setRosterKwFilter(e.target.value)}
-            aria-label="KW Filter"
-          >
-            <option value="all">{lang === 'de' ? 'Alle KW' : 'All Weeks'}</option>
-            {rosterKwOptions.map((opt) => (
-              <option key={opt.key} value={opt.key}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-
-          <select
-            className="ui-select mm-roster-select"
-            value={rosterStaffFilter}
-            onChange={(e) => setRosterStaffFilter(e.target.value)}
-            aria-label={lang === 'de' ? 'Mitarbeiter Filter' : 'Staff Filter'}
-          >
-            <option value="all">{lang === 'de' ? 'Alle Mitarbeiter' : 'All Staff'}</option>
-            {activeStaff
-              .filter((u) => u.role !== 'admin')
-              .map((u) => (
-                <option key={u.id} value={u.id}>
-                  {fullName(u)}
-                </option>
-              ))}
-          </select>
-
-          <div className="mm-roster-company-pills">
-            <button
-              type="button"
-              className={`mm-roster-co-pill ${rosterCompanyFilter === 'all' ? 'is-active' : ''}`}
-              onClick={() => setRosterCompanyFilter('all')}
-            >
-              {lang === 'de' ? 'Alle' : 'All'}
-            </button>
-            {MM_COMPANY_LIST.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className={`mm-roster-co-pill ${rosterCompanyFilter === c.id ? 'is-active' : ''}`}
-                onClick={() => setRosterCompanyFilter(c.id)}
-              >
-                <span className="mm-roster-co-dot" style={{ background: c.color }} aria-hidden="true" />
-                <span>{c.shortName.replace(/^M\s*&\s*M\s*/i, '')}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="mm-roster-table-wrap">
-        {filteredRosterShifts.length === 0 ? (
-          <div className="mm-roster-empty">
-            {lang === 'de' ? 'Keine passenden Dienste gefunden.' : 'No matching shifts found.'}
-          </div>
-        ) : (
-          <table className="mm-roster-table ui-table--stack">
-            <thead>
-              <tr>
-                <th>{lang === 'de' ? 'Wann' : 'When'}</th>
-                <th>{lang === 'de' ? 'Wo (Kunde & Ort)' : 'Where (Client & Location)'}</th>
-                <th>{lang === 'de' ? 'Abteilung' : 'Department'}</th>
-                <th>{lang === 'de' ? 'Wer (Eingeteilt)' : 'Who (Assigned)'}</th>
-                <th style={{ textAlign: 'right' }}>{lang === 'de' ? 'Aktionen' : 'Actions'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRosterShifts.map((s) => {
-                const kw = getIsoWeekFromIso(s.date);
-                const companyKey = s.company || 'catering';
-                const deptTone = getDepartmentTone(s.department);
-                const isToday = s.date === todayIso;
-                const isPast = s.date < todayIso;
-                const assignedWorkers = s.assignedStaffIds
-                  .map((id) => staff.find((u) => u.id === id))
-                  .filter((u): u is StaffUser => Boolean(u));
-
-                return (
-                  <tr
-                    key={s.id}
-                    className={`mm-roster-row mm-roster-row--${companyKey} ${isToday ? 'is-today' : ''} ${isPast ? 'is-past' : ''}`}
-                  >
-                    <td data-label={lang === 'de' ? 'Wann' : 'When'} className="mm-roster-col-when">
-                      <div className="mm-roster-when-top">
-                        <span className="mm-roster-kw">{kw.label}</span>
-                        {isToday && (
-                          <span className="mm-roster-status mm-roster-status--today">
-                            {lang === 'de' ? 'Heute' : 'Today'}
-                          </span>
-                        )}
-                        {isPast && (
-                          <span className="mm-roster-status mm-roster-status--past">
-                            {lang === 'de' ? 'Erledigt' : 'Past'}
-                          </span>
-                        )}
-                      </div>
-                      <strong className="mm-roster-date">{formatShortDate(s.date, lang)}</strong>
-                      <div className="mm-roster-time">
-                        <Clock size={12} aria-hidden="true" />
-                        <span>
-                          {s.startTime} – {s.endTimeApprox} Uhr
-                        </span>
-                        {isNextDayTime(s.startTime, s.endTimeApprox) && (
-                          <span className="mm-tp-nextday">+1</span>
-                        )}
-                      </div>
-                    </td>
-
-                    <td data-label={lang === 'de' ? 'Wo' : 'Where'} className="mm-roster-col-where">
-                      <div className="mm-roster-where-top">
-                        <strong className="mm-roster-client">{renderMmText(s.client)}</strong>
-                        <CompanyBadge company={s.company} short />
-                      </div>
-                      <div className="mm-roster-loc">
-                        <MapPin size={12} aria-hidden="true" style={{ flexShrink: 0 }} />
-                        <span>{renderMmText(s.location)}</span>
-                      </div>
-                    </td>
-
-                    <td data-label={lang === 'de' ? 'Abteilung' : 'Department'} className="mm-roster-col-dept">
-                      <span className={`mm-roster-dept mm-roster-dept--${deptTone}`}>
-                        {localizeDepartment(s.department, lang)}
-                      </span>
-                    </td>
-
-                    <td data-label={lang === 'de' ? 'Wer' : 'Who'} className="mm-roster-col-who">
-                      {assignedWorkers.length === 0 ? (
-                        <span className="mm-roster-unassigned">
-                          {lang === 'de' ? 'Offen (0)' : 'Open (0)'}
-                        </span>
-                      ) : (
-                        <div className="mm-roster-workers">
-                          <span className="mm-roster-count">{assignedWorkers.length}</span>
-                          {assignedWorkers.map((u) => {
-                            const avail = isWorkerAvailableOnDate(u.id, s.date);
-                            const highlighted = rosterStaffFilter === u.id;
-                            return (
-                              <span
-                                key={u.id}
-                                className={`mm-roster-worker-chip ${highlighted ? 'is-highlighted' : ''}`}
-                                title={
-                                  avail
-                                    ? `${fullName(u)} · ${lang === 'de' ? 'Verfügbar gemeldet' : 'Confirmed available'}`
-                                    : fullName(u)
-                                }
-                              >
-                                {avail && <span className="mm-roster-avail-dot" aria-hidden="true" />}
-                                <span>{fullName(u)}</span>
-                              </span>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </td>
-
-                    <td data-label={lang === 'de' ? 'Aktionen' : 'Actions'} className="mm-roster-col-actions">
-                      <div className="mm-roster-actions">
-                        <button
-                          type="button"
-                          className="btn btn--secondary btn--sm"
-                          title="PDF Export"
-                          onClick={() =>
-                            openCateringDayPdf({
-                              date: s.date,
-                              company: s.company || 'catering',
-                              client: s.client,
-                              location: s.location,
-                              contactPerson: s.contactPerson,
-                              contactPhone: s.contactPhone,
-                              dressCode: s.dressCode,
-                              notes: s.notes || '',
-                              rows: assignedWorkers.map((u) => ({
-                                staffName: fullName(u),
-                                username: u.username,
-                                department: s.department,
-                                startTime: s.startTime,
-                                endTimeApprox: s.endTimeApprox,
-                                available: isWorkerAvailableOnDate(u.id, s.date),
-                              })),
-                              settings,
-                              lang,
-                            })
-                          }
-                        >
-                          <FileText size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--secondary btn--sm"
-                          title={lang === 'de' ? 'Bearbeiten' : 'Edit'}
-                          onClick={() => setEditingShift({ ...s })}
-                        >
-                          <Edit3 size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--secondary btn--sm"
-                          title={lang === 'de' ? 'Duplizieren' : 'Duplicate'}
-                          onClick={() =>
-                            onCreateShift(
-                              {
-                                company: s.company,
-                                date: s.date,
-                                startTime: s.startTime,
-                                endTimeApprox: s.endTimeApprox,
-                                client: `${s.client} (Kopie)`,
-                                location: s.location,
-                                mapsUrl: s.mapsUrl,
-                                contactPerson: s.contactPerson,
-                                contactPhone: s.contactPhone,
-                                contactEmail: s.contactEmail,
-                                dressCode: s.dressCode,
-                                department: s.department,
-                                assignedStaffIds: [...s.assignedStaffIds],
-                                notes: s.notes,
-                              },
-                              false
-                            )
-                          }
-                        >
-                          <Copy size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--secondary btn--sm"
-                          title={lang === 'de' ? 'Löschen' : 'Delete'}
-                          onClick={() => onDeleteShift(s.id)}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
-    </section>
+    <AktuelleEinteilungTable
+      lang={lang}
+      shifts={shifts}
+      staff={staff}
+      activeStaff={activeStaff}
+      settings={settings}
+      showJumpToKwBtn={mode === 'kw_plan'}
+      onJumpToKwPlanner={() => kwPlannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+      isWorkerAvailableOnDate={isWorkerAvailableOnDate}
+      onEditShift={(s) => setEditingShift({ ...s })}
+      onDuplicateShift={handleDuplicateShift}
+      onDeleteShift={onDeleteShift}
+    />
   );
 
   return (
@@ -2076,13 +1736,107 @@ export default function ShiftPlannerSection({
                   lang={lang}
                 />
               </div>
-              <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                <button type="button" className="btn btn--secondary" onClick={() => setEditingShift(null)}>
-                  {lang === 'de' ? 'Abbrechen' : 'Cancel'}
-                </button>
-                <button type="submit" className="btn btn--orange">
-                  <Check size={14} /> {lang === 'de' ? 'Speichern' : 'Save'}
-                </button>
+              <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
+                <label>
+                  {lang === 'de'
+                    ? `Eingeteilte Mitarbeiter (${editingShift.assignedStaffIds.length})`
+                    : `Assigned Staff (${editingShift.assignedStaffIds.length})`}
+                </label>
+                <MitarbeiterPicker
+                  staff={activeStaff}
+                  selectedIds={editingShift.assignedStaffIds}
+                  onToggle={(uid) =>
+                    setEditingShift({
+                      ...editingShift,
+                      assignedStaffIds: editingShift.assignedStaffIds.includes(uid)
+                        ? editingShift.assignedStaffIds.filter((id) => id !== uid)
+                        : [...editingShift.assignedStaffIds, uid],
+                    })
+                  }
+                  onSelectIds={(ids) => setEditingShift({ ...editingShift, assignedStaffIds: ids })}
+                  getAvailableMatchCount={(uid) => (isWorkerAvailableOnDate(uid, editingShift.date) ? 1 : 0)}
+                  selectedDateCount={1}
+                  lang={lang}
+                />
+              </div>
+              <div
+                style={{
+                  gridColumn: '1 / -1',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  paddingTop: 4,
+                }}
+              >
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    title="PDF"
+                    onClick={() =>
+                      openCateringDayPdf({
+                        date: editingShift.date,
+                        company: editingShift.company || 'catering',
+                        client: editingShift.client,
+                        location: editingShift.location,
+                        contactPerson: editingShift.contactPerson,
+                        contactPhone: editingShift.contactPhone,
+                        dressCode: editingShift.dressCode,
+                        notes: editingShift.notes || '',
+                        rows: editingShift.assignedStaffIds
+                          .map((id) => staff.find((u) => u.id === id))
+                          .filter((u): u is StaffUser => Boolean(u))
+                          .map((u) => ({
+                            staffName: fullName(u),
+                            username: u.username,
+                            department: editingShift.department,
+                            startTime: editingShift.startTime,
+                            endTimeApprox: editingShift.endTimeApprox,
+                            available: isWorkerAvailableOnDate(u.id, editingShift.date),
+                          })),
+                        settings,
+                        lang,
+                      })
+                    }
+                  >
+                    <FileText size={13} /> PDF
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    title={lang === 'de' ? 'Duplizieren' : 'Duplicate'}
+                    onClick={() => {
+                      handleDuplicateShift(editingShift);
+                      setEditingShift(null);
+                      showToast(lang === 'de' ? 'Dienst dupliziert.' : 'Shift duplicated.');
+                    }}
+                  >
+                    <Copy size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    title={lang === 'de' ? 'Löschen' : 'Delete'}
+                    onClick={() => {
+                      onDeleteShift(editingShift.id);
+                      setEditingShift(null);
+                      showToast(lang === 'de' ? 'Dienst gelöscht.' : 'Shift deleted.');
+                    }}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" className="btn btn--secondary" onClick={() => setEditingShift(null)}>
+                    {lang === 'de' ? 'Abbrechen' : 'Cancel'}
+                  </button>
+                  <button type="submit" className="btn btn--orange">
+                    <Check size={14} /> {lang === 'de' ? 'Speichern' : 'Save'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
