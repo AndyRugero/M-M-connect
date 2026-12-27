@@ -1,0 +1,528 @@
+/* M&M Connect — Staff Personal KW Schedule Matrix (Main Character of Mitarbeiter Dashboard) */
+.mm-pkw-card {
+  overflow: hidden;
+  border: 2px solid rgba(22, 101, 52, 0.36) !important;
+  border-top: 4px solid #166534 !important;
+  box-shadow: 0 6px 22px rgba(22, 101, 52, 0.08), var(--shadow-card);
+}
+
+:root[data-theme='dark'] .mm-pkw-card {
+  border-color: rgba(46, 168, 111, 0.44) !important;
+  border-top-color: #2ea86f !important;
+}
+
+.mm-pkw-head {
+  padding: 12px 16px;
+  border-bottom: 1.5px solid rgba(22, 101, 52, 0.2);
+  background: linear-gradient(90deg, rgba(22, 101, 52, 0.06) 0%, rgba(47, 93, 107, 0.03) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+:root[data-theme='dark'] .mm-pkw-head {
+  border-bottom-color: rgba(46, 168, 111, 0.26);
+  background: linear-gradient(90deg, rgba(22, 101, 52, 0.16) 0%, rgba(47, 93, 107, 0.08) 100%);
+}
+
+.mm-pkw-head-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mm-pkw-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mm-pkw-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--text-strong);
+  line-height: 1.2;
+}
+
+.mm-pkw-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-pkw-pill--green {
+  border: 1px solid rgba(22, 101, 52, 0.28);
+  background: rgba(22, 101, 52, 0.11);
+  color: #166534;
+}
+
+:root[data-theme='dark'] .mm-pkw-pill--green {
+  border-color: rgba(46, 168, 111, 0.36);
+  background: rgba(46, 168, 111, 0.2);
+  color: #6ee7b7;
+}
+
+.mm-pkw-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mm-pkw-cal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: var(--radius-control);
+  border: 1.5px solid #166534;
+  background: #166534;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mm-pkw-cal-btn:hover {
+  background: #14532d;
+}
+
+:root[data-theme='dark'] .mm-pkw-cal-btn {
+  background: #1d7a46;
+  border-color: #2ea86f;
+}
+
+.mm-pkw-nav-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mm-pkw-kw-nav {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  border-radius: 7px;
+  border: 1.5px solid #166534;
+  background: #eff7f2;
+  overflow: hidden;
+}
+
+:root[data-theme='dark'] .mm-pkw-kw-nav {
+  border-color: #2ea86f;
+  background: #14221c;
+}
+
+.mm-pkw-kw-arrow {
+  width: 26px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: #14532d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.mm-pkw-kw-arrow:hover {
+  background: rgba(22, 101, 52, 0.14);
+}
+
+:root[data-theme='dark'] .mm-pkw-kw-arrow {
+  color: #86efac;
+}
+
+.mm-pkw-kw-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: #14532d;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mm-pkw-kw-current strong {
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+:root[data-theme='dark'] .mm-pkw-kw-current {
+  color: #dcfce7;
+}
+
+.mm-pkw-kw-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.mm-pkw-kw-chip {
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mm-pkw-kw-chip em {
+  font-style: normal;
+  opacity: 0.72;
+}
+
+.mm-pkw-kw-chip:hover {
+  border-color: #166534;
+}
+
+.mm-pkw-kw-chip.is-active {
+  background: #166534;
+  border-color: #166534;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .mm-pkw-kw-chip.is-active {
+  background: #1d7a46;
+  border-color: #2ea86f;
+  color: #ffffff;
+}
+
+.mm-pkw-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.mm-pkw-empty {
+  padding: 28px 18px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.mm-pkw-empty-jumps {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Personal KW Matrix Table */
+.mm-pkw-matrix {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+
+.mm-pkw-matrix thead th {
+  padding: 8px 6px;
+  background: #166534;
+  color: #ffffff;
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  font-weight: 800;
+  text-align: left;
+  white-space: nowrap;
+}
+
+:root[data-theme='dark'] .mm-pkw-matrix thead th {
+  background: #143625;
+}
+
+.mm-pkw-th-venue {
+  width: 175px;
+  padding-left: 13px !important;
+}
+
+.mm-pkw-th-kw {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 10px;
+}
+
+.mm-pkw-th-day {
+  text-align: center !important;
+}
+
+.mm-pkw-th-day.is-today {
+  background: #0d3b20 !important;
+}
+
+:root[data-theme='dark'] .mm-pkw-th-day.is-today {
+  background: #1d7a46 !important;
+}
+
+.mm-pkw-th-wd {
+  text-transform: uppercase;
+  margin-right: 4px;
+}
+
+.mm-pkw-th-dt {
+  font-weight: 600;
+  opacity: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-pkw-th-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 4px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+  font-size: 9.5px;
+}
+
+.mm-pkw-row {
+  border-bottom: 1px solid var(--border);
+}
+
+.mm-pkw-row:nth-child(even) {
+  background: rgba(0, 0, 0, 0.015);
+}
+
+:root[data-theme='dark'] .mm-pkw-row:nth-child(even) {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.mm-pkw-row--management td:first-child {
+  box-shadow: inset 4px 0 0 #2f5d6b;
+}
+
+.mm-pkw-row--catering td:first-child {
+  box-shadow: inset 4px 0 0 #b8553a;
+}
+
+.mm-pkw-row--foodworks td:first-child {
+  box-shadow: inset 4px 0 0 #e85b2a;
+}
+
+.mm-pkw-td-venue {
+  padding: 9px 9px 9px 13px;
+  vertical-align: top;
+  border-right: 1px solid var(--border);
+  background: var(--canvas);
+}
+
+.mm-pkw-venue-name {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-strong);
+  line-height: 1.25;
+}
+
+.mm-pkw-venue-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.mm-pkw-co-tag {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #ffffff;
+  text-transform: uppercase;
+}
+
+.mm-pkw-co-tag--management { background: #2f5d6b; }
+.mm-pkw-co-tag--catering { background: #b8553a; }
+.mm-pkw-co-tag--foodworks { background: #e85b2a; }
+
+.mm-pkw-venue-loc {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 145px;
+}
+
+.mm-pkw-td-day {
+  padding: 6px;
+  vertical-align: top;
+  border-right: 1px solid var(--border-subtle);
+}
+
+.mm-pkw-td-day.is-today {
+  background: rgba(22, 101, 52, 0.055);
+}
+
+.mm-pkw-td-day.is-empty {
+  vertical-align: middle;
+  text-align: center;
+}
+
+.mm-pkw-dash {
+  display: inline-block;
+  width: 10px;
+  height: 1px;
+  background: var(--border);
+  opacity: 0.6;
+}
+
+.mm-pkw-cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* Individual Shift Box on Calendar — with embedded Map button! */
+.mm-pkw-slot {
+  padding: 6px 7px;
+  border-radius: 7px;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+.mm-pkw-slot:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
+}
+
+.mm-pkw-slot.is-selected {
+  outline: 2px solid #e85b2a;
+  outline-offset: 1px;
+  box-shadow: 0 3px 10px rgba(232, 91, 42, 0.22);
+}
+
+.mm-pkw-slot--kitchen {
+  background: rgba(234, 88, 12, 0.1);
+  border-color: rgba(234, 88, 12, 0.48);
+}
+
+.mm-pkw-slot--specialty {
+  background: rgba(22, 101, 52, 0.1);
+  border-color: rgba(22, 101, 52, 0.48);
+}
+
+.mm-pkw-slot--service {
+  background: rgba(37, 99, 235, 0.09);
+  border-color: rgba(37, 99, 235, 0.44);
+}
+
+.mm-pkw-slot--logistics {
+  background: rgba(124, 58, 237, 0.09);
+  border-color: rgba(124, 58, 237, 0.44);
+}
+
+.mm-pkw-slot--neutral {
+  background: rgba(47, 93, 107, 0.09);
+  border-color: rgba(47, 93, 107, 0.4);
+}
+
+:root[data-theme='dark'] .mm-pkw-slot--kitchen {
+  background: rgba(249, 115, 22, 0.16);
+  border-color: rgba(249, 115, 22, 0.44);
+}
+
+:root[data-theme='dark'] .mm-pkw-slot--specialty {
+  background: rgba(46, 168, 111, 0.16);
+  border-color: rgba(46, 168, 111, 0.44);
+}
+
+:root[data-theme='dark'] .mm-pkw-slot--service {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(59, 130, 246, 0.44);
+}
+
+:root[data-theme='dark'] .mm-pkw-slot--logistics {
+  background: rgba(139, 92, 246, 0.16);
+  border-color: rgba(139, 92, 246, 0.44);
+}
+
+.mm-pkw-slot-time {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.mm-pkw-slot-dept {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.mm-pkw-map-btn {
+  align-self: flex-start;
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(22, 101, 52, 0.35);
+  background: var(--canvas);
+  color: #166534;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+.mm-pkw-map-btn:hover,
+.mm-pkw-map-btn.is-active {
+  background: #e85b2a;
+  border-color: #e85b2a;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .mm-pkw-map-btn {
+  border-color: rgba(46, 168, 111, 0.45);
+  background: rgba(22, 101, 52, 0.25);
+  color: #86efac;
+}
+
+:root[data-theme='dark'] .mm-pkw-map-btn:hover,
+:root[data-theme='dark'] .mm-pkw-map-btn.is-active {
+  background: #e85b2a;
+  border-color: #e85b2a;
+  color: #ffffff;
+}

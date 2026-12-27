@@ -46,7 +46,7 @@ export const TRANSLATIONS = {
     groupAdmin: 'Büro & Leitung',
     groupAdminOps: 'Betrieb',
     groupAdminSystem: 'System',
-    nextShift: 'Dein nächster Dienst',
+    nextShift: 'Nächster Dienst',
     noUpcomingShift: 'Aktuell ist kein nächster Dienst für dich eingetragen.',
     date: 'Datum',
     time: 'Uhrzeit',
@@ -156,7 +156,7 @@ export const TRANSLATIONS = {
     groupAdmin: 'Office & Management',
     groupAdminOps: 'Operations',
     groupAdminSystem: 'System',
-    nextShift: 'Your Next Assignment',
+    nextShift: 'Next Dienst',
     noUpcomingShift: 'No upcoming shift is scheduled for you right now.',
     date: 'Date',
     time: 'Time',
@@ -237,7 +237,7 @@ export function t(lang: AppLanguage, key: TranslationKey, vars?: Record<string, 
 }
 
 export function localizeDepartment(dept: string, lang: AppLanguage): string {
-  if (lang === 'en' && DEPARTMENT_LABELS_EN[dept]) {
+  if (lang === 'en' && DEPARTMENT_LABELS_EN[dept] && DEPARTMENT_LABELS_EN[dept] !== dept) {
     return `${DEPARTMENT_LABELS_EN[dept]} (${dept})`;
   }
   return dept;

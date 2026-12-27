@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Bell, ChevronRight, Clock, Globe, Menu, Moon, Search, Sun } from 'lucide-react';
+import { Bell, CalendarDays, ChevronRight, Globe, Menu, Moon, Search, Sun } from 'lucide-react';
 import type { AppLanguage } from '@mm/shared';
 import { t } from '../../lib/i18n';
 import { navGroupsFor, searchNav, viewLabel, type View } from './navigation';
@@ -32,7 +32,7 @@ export default function Topbar({
   onViewChange,
   onOpenSidebar,
   sidebarOpen,
-  onPrimaryAction,
+  onPrimaryAction: _onPrimaryAction,
 }: TopbarProps) {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -195,9 +195,14 @@ export default function Topbar({
         </button>
 
         {!isAdmin && (
-          <button type="button" className="btn btn--orange topbar-cta" onClick={onPrimaryAction}>
-            <Clock size={16} aria-hidden="true" />
-            <span className="topbar-cta-label">{t(lang, 'sendHours')}</span>
+          <button
+            type="button"
+            className="btn btn--sm topbar-cta"
+            style={{ background: '#166534', borderColor: '#166534', color: '#ffffff' }}
+            onClick={() => onViewChange('calendar')}
+          >
+            <CalendarDays size={15} aria-hidden="true" />
+            <span className="topbar-cta-label">{lang === 'de' ? 'Mein Dienstplan' : 'My Dienstplan'}</span>
           </button>
         )}
       </div>

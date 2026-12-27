@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -33,14 +33,13 @@ import type {
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
 import LocationMapEmbed, {
   buildGoogleMapsDirectionsUrl,
-  buildGoogleMapsSearchUrl,
 } from '../../components/LocationMapEmbed';
 import { isNextDayTime } from '../../components/TimePicker24';
 import { localizeDepartment, t } from '../../lib/i18n';
 import { getIsoWeekFromIso } from '../../lib/kwUtils';
 import { extractShiftTaskAndWarning, openPersonalShiftsPdf } from '../../lib/pdfExport';
-import PageHero from '../Layout/PageHero';
 import type { View } from '../Layout/navigation';
+import PersonalKwScheduleTable from './PersonalKwScheduleTable';
 import './DashboardView.css';
 
 interface DashboardViewProps {
@@ -69,9 +68,10 @@ export default function DashboardView({
     .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
 
   const [selectedShiftId, setSelectedShiftId] = useState<string | null>(null);
+  const nextDienstCardRef = useRef<HTMLElement>(null);
+
   const nextShift = myShifts[0] ?? null;
   const focusedShift = myShifts.find((s) => s.id === selectedShiftId) ?? nextShift;
-  const nextParsed = nextShift ? extractShiftTaskAndWarning(nextShift) : null;
   const focusedParsed = focusedShift ? extractShiftTaskAndWarning(focusedShift) : null;
 
   const myHours = hours.filter((h) => h.userId === me.id);
@@ -105,254 +105,112 @@ export default function DashboardView({
     });
   };
 
+  const handleSelectShiftForMap = (shift: ShiftItem) => {
+    setSelectedShiftId(shift.id);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      nextDienstCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
     <div className="mm-dash">
-      <PageHero
-        eyebrow={`${lang === 'de' ? 'Servus' : 'Hello'}, ${me.firstName}`}
-        title={t(lang, 'myShift')}
-        context={
-          nextShift ? (
-            <div className="mm-hero-shift">
-              <div className="mm-hero-shift-top">
+      {/* COMPACT TOP BAR — Small & Clean (no Send Hours button, no duplicate giant stat rows) */}
+      <header className="mm-dash-bar">
+        <div className="mm-dash-bar-top">
+          <div className="mm-dash-bar-left">
+            <span className="mm-dash-greeting">
+              {lang === 'de' ? 'Servus' : 'Hello'}, {me.firstName}
+            </span>
+            <h1 className="mm-dash-title">{lang === 'de' ? 'Mein Dienst' : 'My Dienst'}</h1>
+            {nextShift && (
+              <span className="mm-dash-next-pill">
                 <CompanyBadge company={nextShift.company} short />
-                <strong className="mm-hero-shift-client">{renderMmText(nextShift.client)}</strong>
-                {nextParsed?.specialTask && (
-                  <span className="badge badge--accent">{nextParsed.specialTask}</span>
-                )}
-              </div>
-              <div className="mm-hero-shift-schedule">
-                <span className="mm-hero-shift-date">
-                  <CalendarDays size={15} aria-hidden="true" />
-                  {formatShortDate(nextShift.date, lang)}
+                <strong>{renderMmText(nextShift.client)}</strong>
+                <span>
+                  {formatShortDate(nextShift.date, lang)} · {nextShift.startTime}–{nextShift.endTimeApprox}
                 </span>
-                <span className="mm-hero-shift-time">
-                  <Clock size={15} aria-hidden="true" />
-                  {nextShift.startTime}–{nextShift.endTimeApprox} Uhr
-                  {isNextDayTime(nextShift.startTime, nextShift.endTimeApprox) && (
-                    <span className="badge badge--warning" style={{ marginLeft: 4 }}>
-                      {lang === 'de' ? '+1 Tag' : '+1 day'}
-                    </span>
-                  )}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <span>{t(lang, 'noUpcomingShift')}</span>
-          )
-        }
-        stats={[
-          { label: t(lang, 'hoursThisMonth'), value: formatWorkedHours(totalMinutes) },
-          { label: t(lang, 'upcomingShifts'), value: myShifts.length },
-          { label: t(lang, 'openVacations'), value: myPendingVacations },
-          { label: t(lang, 'unreadNotices'), value: unreadNotices },
-        ]}
-        actions={
-          <>
+              </span>
+            )}
+          </div>
+
+          <div className="mm-dash-actions">
             <button
               type="button"
-              className="btn btn--ink btn--lg"
+              className="btn btn--ink btn--sm"
               onClick={() => onNavigate('availability')}
             >
-              <CalendarCheck2 size={16} aria-hidden="true" /> {t(lang, 'nextWeekAvailabilityBtn')}
+              <CalendarCheck2 size={14} aria-hidden="true" />
+              <span>{t(lang, 'nextWeekAvailabilityBtn')}</span>
             </button>
             <button
               type="button"
-              className="btn btn--secondary btn--lg"
+              className="mm-dash-plan-btn"
+              onClick={() => onNavigate('calendar')}
+            >
+              <CalendarDays size={14} aria-hidden="true" />
+              <span>{lang === 'de' ? 'Mein Dienstplan' : 'My Dienstplan'}</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
               disabled={myShifts.length === 0}
               onClick={() => handleDownloadSchedule()}
             >
-              <Download size={16} aria-hidden="true" /> {t(lang, 'downloadSchedulePdf')}
+              <Download size={14} aria-hidden="true" />
+              <span>PDF</span>
             </button>
-            <button type="button" className="btn btn--orange btn--lg" onClick={() => onNavigate('hours')}>
-              {t(lang, 'sendHours')} <ArrowRight size={16} aria-hidden="true" />
-            </button>
-          </>
-        }
-      />
-
-      {/* Quick Action KPI Tiles */}
-      <div className="mm-quick-grid">
-        <button type="button" className="mm-quick-tile mm-quick-tile--orange" onClick={() => onNavigate('hours')}>
-          <span className="mm-quick-tile-label">
-            <Clock size={15} aria-hidden="true" /> {t(lang, 'hours')}
-          </span>
-          <span className="mm-quick-tile-val">{formatWorkedHours(totalMinutes)}</span>
-        </button>
-        <button type="button" className="mm-quick-tile mm-quick-tile--green" onClick={() => onNavigate('calendar')}>
-          <span className="mm-quick-tile-label">
-            <CalendarDays size={15} aria-hidden="true" /> {t(lang, 'calendar')}
-          </span>
-          <span className="mm-quick-tile-val">{myShifts.length}</span>
-        </button>
-        <button type="button" className="mm-quick-tile" onClick={() => onNavigate('vacation')}>
-          <span className="mm-quick-tile-label">
-            <Palmtree size={15} aria-hidden="true" /> {t(lang, 'vacation')}
-          </span>
-          <span className="mm-quick-tile-val">{myPendingVacations}</span>
-        </button>
-        <button type="button" className="mm-quick-tile" onClick={() => onNavigate('notifications')}>
-          <span className="mm-quick-tile-label">
-            <Bell size={15} aria-hidden="true" /> {t(lang, 'notifications')}
-          </span>
-          <span className="mm-quick-tile-val">{notices.length}</span>
-        </button>
-      </div>
-
-      <div className="mm-dash-row mm-dash-row--plan">
-        {/* BIG Primary Column: Full Dienstplan / Upcoming Shifts List */}
-        <section className="card card--accent-orange">
-          <div className="ui-card-head">
-            <div>
-              <h2 className="ui-section-title">
-                {lang === 'de' ? 'Anstehende Dienste · Dein Dienstplan' : 'Upcoming Shifts · Your Schedule'}
-              </h2>
-              <span className="ui-caption">
-                {renderMmText('M&M Unternehmensgruppe')} · {myShifts.length}{' '}
-                {lang === 'de' ? (myShifts.length === 1 ? 'Dienst' : 'Dienste') : myShifts.length === 1 ? 'shift' : 'shifts'}
-              </span>
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn--orange btn--sm"
-                disabled={myShifts.length === 0}
-                onClick={() => handleDownloadSchedule()}
-              >
-                <Download size={14} aria-hidden="true" />{' '}
-                {lang === 'de' ? 'Dienst herunterladen' : 'Download PDF'}
-              </button>
-              <button
-                type="button"
-                className="btn btn--secondary btn--sm"
-                onClick={() => onNavigate('calendar')}
-              >
-                <CalendarDays size={14} aria-hidden="true" /> {t(lang, 'calendar')}
-              </button>
-            </div>
           </div>
+        </div>
 
-          <div className="mm-plan-list">
-            {myShifts.length === 0 ? (
-              <div style={{ padding: 28, textAlign: 'center', color: 'var(--text-muted)' }}>
-                {t(lang, 'noUpcomingShift')}
-              </div>
-            ) : (
-              myShifts.map((s, idx) => {
-                const parsed = extractShiftTaskAndWarning(s);
-                const isSelected = focusedShift?.id === s.id;
-                const isNext = idx === 0;
-                return (
-                  <div
-                    key={s.id}
-                    className={`mm-plan-item ${isSelected ? 'is-selected' : ''}`}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setSelectedShiftId(s.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setSelectedShiftId(s.id);
-                      }
-                    }}
-                  >
-                    <div className="mm-plan-item-main">
-                      <div className="mm-plan-item-badges">
-                        {isNext && (
-                          <span className="mm-plan-next-pill">
-                            {lang === 'de' ? 'Nächster Dienst' : 'Next Shift'}
-                          </span>
-                        )}
-                        <span className="badge badge--neutral">{getIsoWeekFromIso(s.date).label}</span>
-                        <CompanyBadge company={s.company} short />
-                        <span className="mm-dept-pill">{localizeDepartment(s.department, lang)}</span>
-                        {parsed.specialTask && <span className="badge badge--accent">{parsed.specialTask}</span>}
-                        {parsed.warningNote && (
-                          <span className="badge badge--danger">
-                            <AlertTriangle size={11} aria-hidden="true" />{' '}
-                            {lang === 'de' ? 'Warnung' : 'Notice'}
-                          </span>
-                        )}
-                      </div>
+        {/* Single Slim Compact KPI Strip */}
+        <div className="mm-dash-micro-strip">
+          <button type="button" className="mm-dash-micro-chip mm-dash-micro-chip--orange" onClick={() => onNavigate('hours')}>
+            <Clock size={13} aria-hidden="true" />
+            <strong>{formatWorkedHours(totalMinutes)}</strong>
+            <span>{t(lang, 'hours')}</span>
+          </button>
+          <button type="button" className="mm-dash-micro-chip mm-dash-micro-chip--green" onClick={() => onNavigate('calendar')}>
+            <CalendarDays size={13} aria-hidden="true" />
+            <strong>{myShifts.length}</strong>
+            <span>{lang === 'de' ? 'Dienste' : 'Shifts'}</span>
+          </button>
+          <button type="button" className="mm-dash-micro-chip" onClick={() => onNavigate('vacation')}>
+            <Palmtree size={13} aria-hidden="true" />
+            <strong>{myPendingVacations}</strong>
+            <span>{t(lang, 'vacation')}</span>
+          </button>
+          <button type="button" className="mm-dash-micro-chip" onClick={() => onNavigate('notifications')}>
+            <Bell size={13} aria-hidden="true" />
+            <strong>{unreadNotices > 0 ? unreadNotices : notices.length}</strong>
+            <span>{t(lang, 'notifications')}</span>
+          </button>
+        </div>
+      </header>
 
-                      <div className="mm-plan-item-title">{renderMmText(s.client)}</div>
+      {/* MAIN CHARACTER WORKSPACE: Personal KW Calendar Table + Nearby Next Dienst Map Card */}
+      <div className="mm-dash-row mm-dash-row--calendar-main">
+        <PersonalKwScheduleTable
+          lang={lang}
+          shifts={myShifts}
+          selectedShiftId={focusedShift?.id ?? null}
+          onSelectShiftForMap={handleSelectShiftForMap}
+          onOpenFullCalendar={() => onNavigate('calendar')}
+          onDownloadPdf={handleDownloadSchedule}
+        />
 
-                      <div className="mm-plan-item-schedule">
-                        <span className="mm-plan-date">
-                          <CalendarDays size={14} aria-hidden="true" />
-                          {formatShortDate(s.date, lang)}
-                        </span>
-                        <span className="mm-plan-time">
-                          <Clock size={14} aria-hidden="true" />
-                          {s.startTime}–{s.endTimeApprox} Uhr
-                          {isNextDayTime(s.startTime, s.endTimeApprox) && (
-                            <span className="badge badge--warning" style={{ marginLeft: 4 }}>
-                              {lang === 'de' ? '+1 Tag' : '+1 day'}
-                            </span>
-                          )}
-                        </span>
-                      </div>
-
-                      <div className="mm-plan-item-meta">
-                        <span className="mm-plan-meta-row">
-                          <MapPin size={13} aria-hidden="true" />
-                          <span>{renderMmText(s.location)}</span>
-                        </span>
-                        {s.dressCode && (
-                          <span className="mm-plan-meta-row">
-                            <Shirt size={13} aria-hidden="true" />
-                            <span>{renderMmText(s.dressCode)}</span>
-                          </span>
-                        )}
-                        {(s.contactPerson || s.contactPhone) && (
-                          <span className="mm-plan-meta-row">
-                            <UserCheck size={13} aria-hidden="true" />
-                            <span>
-                              {[s.contactPerson, s.contactPhone].filter(Boolean).join(' · ')}
-                            </span>
-                          </span>
-                        )}
-                      </div>
-
-                      {parsed.warningNote && (
-                        <div className="mm-plan-warning">
-                          <AlertTriangle size={14} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
-                          <span>{parsed.warningNote}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="mm-plan-item-actions">
-                      <a
-                        href={buildGoogleMapsSearchUrl(s.location)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn--secondary btn--sm"
-                        onClick={(e) => e.stopPropagation()}
-                        title={`${lang === 'de' ? 'Standort in Google Maps öffnen' : 'Open location in Google Maps'}: ${s.location}`}
-                      >
-                        <MapPin size={14} aria-hidden="true" />
-                        <span>{lang === 'de' ? 'Karte' : 'Map'}</span>
-                        <ExternalLink size={12} aria-hidden="true" />
-                      </a>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </section>
-
-        {/* COMPACT Right Column: Small Next Shift Card + Important Notices */}
+        {/* Nearby Side Card: Next Dienst + Directions & Google Maps + Compact Notices */}
         <div className="mm-dash-side">
-          <section className="card mm-next-compact-card">
+          <section ref={nextDienstCardRef} className="card mm-next-compact-card">
             <div className="ui-card-head mm-next-compact-head">
               <div style={{ minWidth: 0 }}>
                 <h2 className="ui-section-title" style={{ fontSize: 15.5 }}>
                   {focusedShift?.id === nextShift?.id
-                    ? t(lang, 'nextShift')
+                    ? lang === 'de'
+                      ? 'Nächster Dienst'
+                      : 'Next Dienst'
                     : lang === 'de'
                       ? 'Ausgewählter Dienst'
-                      : 'Selected Shift'}
+                      : 'Selected Dienst'}
                 </h2>
                 <span className={focusedShift ? 'mm-next-compact-client' : 'ui-caption'}>
                   {focusedShift ? renderMmText(focusedShift.client) : t(lang, 'noUpcomingShift')}
@@ -396,6 +254,7 @@ export default function DashboardView({
                     </span>
                     <span className="mm-compact-val">
                       {focusedShift.startTime}–{focusedShift.endTimeApprox} Uhr
+                      {isNextDayTime(focusedShift.startTime, focusedShift.endTimeApprox) ? ' (+1)' : ''}
                     </span>
                   </div>
                 </div>
@@ -453,39 +312,28 @@ export default function DashboardView({
           </section>
 
           <section className="card card--notice-green-slash">
-            <div className="ui-card-head">
+            <div className="ui-card-head" style={{ padding: '12px 16px' }}>
               <div>
-                <h2 className="ui-section-title">
+                <h2 className="ui-section-title" style={{ fontSize: 14.5 }}>
                   {lang === 'de' ? 'Wichtige Mitteilungen' : 'Important Notices'}
                 </h2>
-                <span className="ui-caption">{lang === 'de' ? 'Aktuelle Infos fürs Team' : 'Latest team updates'}</span>
               </div>
               <button
                 type="button"
                 className="btn btn--orange btn--sm"
                 onClick={() => onNavigate('notifications')}
               >
-                {lang === 'de' ? 'Alle ansehen' : 'View all'} <ArrowRight size={13} aria-hidden="true" />
+                {lang === 'de' ? 'Alle' : 'All'} <ArrowRight size={13} aria-hidden="true" />
               </button>
             </div>
-            <div className="mm-list-pad">
-              {notices.slice(0, 3).map((n) => (
-                <div key={n.id} className="mm-mini-row" style={{ alignItems: 'flex-start' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                    <strong style={{ fontSize: 13.5, color: 'var(--text-strong)' }}>{renderMmText(n.title)}</strong>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{renderMmText(n.createdBy)}</span>
+            <div className="mm-list-pad" style={{ padding: '10px 14px 12px', gap: 8 }}>
+              {notices.slice(0, 2).map((n) => (
+                <div key={n.id} className="mm-mini-row" style={{ alignItems: 'flex-start', padding: '8px 10px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <strong style={{ fontSize: 12.5, color: 'var(--text-strong)' }}>{renderMmText(n.title)}</strong>
+                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{renderMmText(n.createdBy)}</span>
                   </div>
-                  {n.company ? (
-                    <CompanyBadge company={n.company} short />
-                  ) : (
-                    <span className={`badge ${n.type === 'shift_change' ? 'badge--accent' : n.type === 'warning' ? 'badge--danger' : 'badge--neutral'}`}>
-                      {n.type === 'shift_change'
-                        ? t(lang, 'shiftChangeTag')
-                        : n.type === 'warning'
-                          ? t(lang, 'warningTag')
-                          : 'Info'}
-                    </span>
-                  )}
+                  {n.company && <CompanyBadge company={n.company} short />}
                 </div>
               ))}
             </div>

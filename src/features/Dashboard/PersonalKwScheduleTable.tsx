@@ -1,0 +1,431 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  MapPin,
+} from 'lucide-react';
+import type { AppLanguage } from '@mm/shared';
+import type { MmCompanyId, ShiftItem } from '../../types/mmTypes';
+import { renderMmText } from '../../components/MmBrand';
+import { isNextDayTime } from '../../components/TimePicker24';
+import { localizeDepartment } from '../../lib/i18n';
+import { buildKwWeek, getIsoWeek, getIsoWeekFromIso, listKwWeeksForYear } from '../../lib/kwUtils';
+import { getTodayIso } from '../Calendar/calendarUtils';
+import './PersonalKwScheduleTable.css';
+
+interface PersonalKwScheduleTableProps {
+  lang: AppLanguage;
+  shifts: ShiftItem[];
+  selectedShiftId: string | null;
+  onSelectShiftForMap: (shift: ShiftItem) => void;
+  onOpenFullCalendar: () => void;
+  onDownloadPdf: (subset?: ShiftItem[], label?: string) => void;
+}
+
+const WEEKDAY_SHORT_DE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const WEEKDAY_SHORT_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function getDepartmentTone(dept: string): 'kitchen' | 'specialty' | 'service' | 'logistics' | 'neutral' {
+  const d = dept.toLowerCase();
+  if (d.includes('halal') || d.includes('patisserie') || d.includes('bäckerei') || d.includes('pre-cut') || d.includes('pat')) {
+    return 'specialty';
+  }
+  if (d.includes('küche') || d.includes('koch') || d.includes('produktion') || d.includes('kantine')) {
+    return 'kitchen';
+  }
+  if (
+    d.includes('service') ||
+    d.includes('catering') ||
+    d.includes('bar') ||
+    d.includes('lounge') ||
+    d.includes('café') ||
+    d.includes('salon') ||
+    d.includes('vip') ||
+    d.includes('event')
+  ) {
+    return 'service';
+  }
+  if (d.includes('logistik') || d.includes('fahrer') || d.includes('abwasch') || d.includes('lager') || d.includes('aufbau') || d.includes('dispatch')) {
+    return 'logistics';
+  }
+  return 'neutral';
+}
+
+function normalizeVenueKey(client: string, location: string): string {
+  const cleanClient = client.trim().toLowerCase().replace(/\s+/g, ' ');
+  const cleanLoc = location.trim().toLowerCase().replace(/\s+/g, ' ');
+  return `${cleanClient}|${cleanLoc}`;
+}
+
+function formatDayShort(iso: string): string {
+  const [, m, d] = iso.split('-');
+  return `${d}.${m}.`;
+}
+
+export default function PersonalKwScheduleTable({
+  lang,
+  shifts,
+  selectedShiftId,
+  onSelectShiftForMap,
+  onOpenFullCalendar,
+  onDownloadPdf,
+}: PersonalKwScheduleTableProps) {
+  const todayIso = useMemo(() => getTodayIso(), []);
+
+  // All KWs where this worker has at least one shift
+  const kwSummaryList = useMemo(() => {
+    const map = new Map<string, { year: number; kw: number; label: string; count: number; sortKey: string }>();
+    for (const s of shifts) {
+      const info = getIsoWeekFromIso(s.date);
+      const key = `${info.year}-${info.kw}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(key, {
+          year: info.year,
+          kw: info.kw,
+          label: info.label,
+          count: 1,
+          sortKey: `${info.year}-${String(info.kw).padStart(2, '0')}`,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+  }, [shifts]);
+
+  // Pick the first upcoming KW with shifts (or next week)
+  const initialKw = useMemo(() => {
+    const upcoming = [...shifts]
+      .filter((s) => s.date >= todayIso)
+      .sort((a, b) => a.date.localeCompare(b.date))[0];
+    if (upcoming) {
+      const info = getIsoWeekFromIso(upcoming.date);
+      return { year: info.year, kw: info.kw };
+    }
+    if (shifts.length > 0) {
+      const first = [...shifts].sort((a, b) => a.date.localeCompare(b.date))[0];
+      const info = getIsoWeekFromIso(first.date);
+      return { year: info.year, kw: info.kw };
+    }
+    const nextDate = new Date();
+    nextDate.setDate(nextDate.getDate() + 7);
+    return getIsoWeek(nextDate);
+  }, []);
+
+  const [selectedKwYear, setSelectedKwYear] = useState<number>(initialKw.year);
+  const [selectedKwNum, setSelectedKwNum] = useState<number>(initialKw.kw);
+
+  const activeWeek = useMemo(() => {
+    const maxKw = listKwWeeksForYear(selectedKwYear).length;
+    return buildKwWeek(selectedKwYear, Math.min(Math.max(1, selectedKwNum), maxKw));
+  }, [selectedKwYear, selectedKwNum]);
+
+  // If shifts load later, snap once to the first upcoming KW
+  const [didSnap, setDidSnap] = useState(shifts.length > 0);
+  useEffect(() => {
+    if (!didSnap && shifts.length > 0) {
+      const upcoming = [...shifts]
+        .filter((s) => s.date >= todayIso)
+        .sort((a, b) => a.date.localeCompare(b.date))[0] ?? shifts[0];
+      if (upcoming) {
+        const info = getIsoWeekFromIso(upcoming.date);
+        setSelectedKwYear(info.year);
+        setSelectedKwNum(info.kw);
+      }
+      setDidSnap(true);
+    }
+  }, [didSnap, shifts, todayIso]);
+
+  const stepKw = (delta: number) => {
+    let nextYear = selectedKwYear;
+    let nextKw = selectedKwNum + delta;
+    if (nextKw < 1) {
+      nextYear -= 1;
+      nextKw = listKwWeeksForYear(nextYear).length;
+    } else {
+      const maxThisYear = listKwWeeksForYear(nextYear).length;
+      if (nextKw > maxThisYear) {
+        nextYear += 1;
+        nextKw = 1;
+      }
+    }
+    setSelectedKwYear(nextYear);
+    setSelectedKwNum(nextKw);
+  };
+
+  const activeWeekDateSet = useMemo(() => new Set(activeWeek.dates), [activeWeek.dates]);
+  const weekShifts = useMemo(
+    () =>
+      shifts
+        .filter((s) => activeWeekDateSet.has(s.date))
+        .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`)),
+    [shifts, activeWeekDateSet]
+  );
+
+  // Group worker's week shifts by venue so multiple days or time slots at one place stay in one clean row
+  const venueRows = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        client: string;
+        location: string;
+        company: MmCompanyId;
+        byDate: Record<string, ShiftItem[]>;
+      }
+    >();
+
+    for (const s of weekShifts) {
+      const comp: MmCompanyId = s.company || 'catering';
+      const key = normalizeVenueKey(s.client, s.location);
+      let row = map.get(key);
+      if (!row) {
+        row = {
+          key,
+          client: s.client,
+          location: s.location,
+          company: comp,
+          byDate: {},
+        };
+        map.set(key, row);
+      }
+      if (!row.byDate[s.date]) row.byDate[s.date] = [];
+      row.byDate[s.date].push(s);
+    }
+
+    for (const row of map.values()) {
+      for (const list of Object.values(row.byDate)) {
+        list.sort((a, b) => a.startTime.localeCompare(b.startTime));
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => a.client.localeCompare(b.client, 'de'));
+  }, [weekShifts]);
+
+  const wdLabels = lang === 'de' ? WEEKDAY_SHORT_DE : WEEKDAY_SHORT_EN;
+
+  return (
+    <section className="card mm-pkw-card" aria-label={lang === 'de' ? 'Mein Dienstplan' : 'My Dienstplan'}>
+      <div className="mm-pkw-head">
+        <div className="mm-pkw-head-top">
+          <div className="mm-pkw-title-wrap">
+            <h2 className="mm-pkw-title">
+              {lang === 'de' ? 'Mein Dienstplan' : 'My Dienstplan'}
+            </h2>
+            <span className="mm-pkw-pill mm-pkw-pill--green">
+              {shifts.length} {lang === 'de' ? (shifts.length === 1 ? 'Dienst' : 'Dienste') : shifts.length === 1 ? 'Shift' : 'Shifts'}
+            </span>
+          </div>
+
+          <div className="mm-pkw-head-actions">
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              disabled={shifts.length === 0}
+              onClick={() =>
+                onDownloadPdf(
+                  weekShifts.length > 0 ? weekShifts : shifts,
+                  `${activeWeek.label} (${formatDayShort(activeWeek.startIso)}–${formatDayShort(activeWeek.endIso)})`
+                )
+              }
+            >
+              <Download size={13} aria-hidden="true" />
+              <span>PDF</span>
+            </button>
+            <button
+              type="button"
+              className="mm-pkw-cal-btn"
+              onClick={onOpenFullCalendar}
+            >
+              <CalendarDays size={13} aria-hidden="true" />
+              <span>{lang === 'de' ? 'M&M Kalender' : 'M&M Calendar'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="mm-pkw-nav-row">
+          <div className="mm-pkw-kw-nav">
+            <button
+              type="button"
+              className="mm-pkw-kw-arrow"
+              onClick={() => stepKw(-1)}
+              aria-label={lang === 'de' ? 'Vorherige KW' : 'Previous week'}
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <span className="mm-pkw-kw-current">
+              <strong>{activeWeek.label}</strong>
+              <span>
+                {formatDayShort(activeWeek.startIso)}–{formatDayShort(activeWeek.endIso)}
+              </span>
+            </span>
+            <button
+              type="button"
+              className="mm-pkw-kw-arrow"
+              onClick={() => stepKw(1)}
+              aria-label={lang === 'de' ? 'Nächste KW' : 'Next week'}
+            >
+              <ChevronRight size={14} />
+            </button>
+          </div>
+
+          {kwSummaryList.length > 0 && (
+            <div className="mm-pkw-kw-chips">
+              {kwSummaryList.map((k) => {
+                const isCur = k.year === selectedKwYear && k.kw === selectedKwNum;
+                return (
+                  <button
+                    key={`${k.year}-${k.kw}`}
+                    type="button"
+                    className={`mm-pkw-kw-chip ${isCur ? 'is-active' : ''}`}
+                    onClick={() => {
+                      setSelectedKwYear(k.year);
+                      setSelectedKwNum(k.kw);
+                    }}
+                  >
+                    {k.label} <em>({k.count})</em>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* PERSONAL 7-DAY KW MATRIX (EXACT ADMIN STYLE, ONLY FOR THIS WORKER, WITH MAP BUTTON ON EVERY BOX) */}
+      <div className="mm-pkw-scroll">
+        {venueRows.length === 0 ? (
+          <div className="mm-pkw-empty">
+            <span>
+              {lang === 'de'
+                ? `Keine Dienste in ${activeWeek.label} (${formatDayShort(activeWeek.startIso)}–${formatDayShort(activeWeek.endIso)}).`
+                : `No shifts in ${activeWeek.label} (${formatDayShort(activeWeek.startIso)}–${formatDayShort(activeWeek.endIso)}).`}
+            </span>
+            {kwSummaryList.length > 0 && (
+              <div className="mm-pkw-empty-jumps">
+                {kwSummaryList.map((k) => (
+                  <button
+                    key={`${k.year}-${k.kw}`}
+                    type="button"
+                    className="mm-pkw-kw-chip"
+                    onClick={() => {
+                      setSelectedKwYear(k.year);
+                      setSelectedKwNum(k.kw);
+                    }}
+                  >
+                    {k.label} ({k.count})
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <table className="mm-pkw-matrix">
+            <thead>
+              <tr>
+                <th className="mm-pkw-th-venue">
+                  <span className="mm-pkw-th-kw">{activeWeek.label}</span>
+                  <span>{lang === 'de' ? 'Kunde / Ort' : 'Client / Place'}</span>
+                </th>
+                {activeWeek.dates.map((iso, idx) => {
+                  const isToday = iso === todayIso;
+                  const count = weekShifts.filter((s) => s.date === iso).length;
+                  return (
+                    <th key={iso} className={`mm-pkw-th-day ${isToday ? 'is-today' : ''}`}>
+                      <span className="mm-pkw-th-wd">{wdLabels[idx]}</span>
+                      <span className="mm-pkw-th-dt">{formatDayShort(iso)}</span>
+                      {count > 0 && <span className="mm-pkw-th-cnt">{count}</span>}
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {venueRows.map((row) => (
+                <tr key={row.key} className={`mm-pkw-row mm-pkw-row--${row.company}`}>
+                  <td className="mm-pkw-td-venue">
+                    <div className="mm-pkw-venue-name" title={row.client}>
+                      {renderMmText(row.client)}
+                    </div>
+                    <div className="mm-pkw-venue-meta">
+                      <span className={`mm-pkw-co-tag mm-pkw-co-tag--${row.company}`}>
+                        {row.company === 'management'
+                          ? 'Management'
+                          : row.company === 'foodworks'
+                            ? 'Foodworks'
+                            : 'Catering'}
+                      </span>
+                      <span className="mm-pkw-venue-loc" title={row.location}>
+                        {row.location}
+                      </span>
+                    </div>
+                  </td>
+
+                  {activeWeek.dates.map((iso) => {
+                    const cellShifts = row.byDate[iso] ?? [];
+                    const isToday = iso === todayIso;
+                    return (
+                      <td
+                        key={iso}
+                        className={`mm-pkw-td-day ${isToday ? 'is-today' : ''} ${cellShifts.length === 0 ? 'is-empty' : ''}`}
+                      >
+                        {cellShifts.length === 0 ? (
+                          <span className="mm-pkw-dash" aria-hidden="true" />
+                        ) : (
+                          <div className="mm-pkw-cell-stack">
+                            {cellShifts.map((s) => {
+                              const tone = getDepartmentTone(s.department);
+                              const isSelected = selectedShiftId === s.id;
+                              return (
+                                <div
+                                  key={s.id}
+                                  role="button"
+                                  tabIndex={0}
+                                  className={`mm-pkw-slot mm-pkw-slot--${tone} ${isSelected ? 'is-selected' : ''}`}
+                                  onClick={() => onSelectShiftForMap(s)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      onSelectShiftForMap(s);
+                                    }
+                                  }}
+                                >
+                                  <div className="mm-pkw-slot-time">
+                                    {s.startTime}–{s.endTimeApprox}
+                                    {isNextDayTime(s.startTime, s.endTimeApprox) ? ' +1' : ''}
+                                  </div>
+                                  <div className="mm-pkw-slot-dept">
+                                    {localizeDepartment(s.department, lang)}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className={`mm-pkw-map-btn ${isSelected ? 'is-active' : ''}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onSelectShiftForMap(s);
+                                    }}
+                                    title={`${lang === 'de' ? 'Standort & Route anzeigen' : 'Show location & directions'}: ${s.location}`}
+                                  >
+                                    <MapPin size={10} aria-hidden="true" />
+                                    <span>{lang === 'de' ? 'Karte' : 'Map'}</span>
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </section>
+  );
+}
