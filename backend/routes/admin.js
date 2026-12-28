@@ -174,7 +174,7 @@ module.exports = (db) => {
     }
   });
 
-  // PATCH /api/admin/staff/:id — Update username, roles, departments, or active status
+  // PATCH /api/admin/staff/:id — Update name, email, phone, username, roles, departments, or active status
   router.patch(
     '/staff/:id',
     authenticateToken,
@@ -188,6 +188,24 @@ module.exports = (db) => {
         const existing = await db.get('SELECT * FROM users WHERE id = $1', [req.params.id]);
         if (!existing) return res.status(404).json({ error: 'Employee not found.' });
 
+        const normalizedEmail = data.email ? data.email.toLowerCase().trim() : null;
+        const normalizedUsername = data.username ? data.username.toLowerCase().trim() : null;
+
+        if (normalizedEmail || normalizedUsername) {
+          const conflict = await db.get(
+            `SELECT id FROM users
+             WHERE id <> $1
+               AND (
+                 ($2::text IS NOT NULL AND LOWER(email) = $2)
+                 OR ($3::text IS NOT NULL AND LOWER(username) = $3)
+               )`,
+            [req.params.id, normalizedEmail, normalizedUsername]
+          );
+          if (conflict) {
+            return res.status(409).json({ error: 'Username or email is already used by another employee.' });
+          }
+        }
+
         const updated = await db.get(
           `UPDATE users SET
              first_name = COALESCE($1, first_name),
@@ -198,8 +216,9 @@ module.exports = (db) => {
              preferred_language = COALESCE($6, preferred_language),
              is_active = COALESCE($7, is_active),
              username = COALESCE($8, username),
+             email = COALESCE($9, email),
              updated_at = NOW()
-           WHERE id = $9
+           WHERE id = $10
            RETURNING *`,
           [
             data.firstName ?? null,
@@ -209,7 +228,8 @@ module.exports = (db) => {
             data.departments ?? null,
             data.preferredLanguage ?? null,
             data.isActive ?? null,
-            data.username ? data.username.toLowerCase().trim() : null,
+            normalizedUsername,
+            normalizedEmail,
             req.params.id,
           ]
         );

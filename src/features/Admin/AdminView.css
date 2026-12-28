@@ -891,3 +891,146 @@
   box-shadow: var(--shadow-pop);
   overflow: hidden;
 }
+
+.mm-modal-box--wide {
+  max-width: 560px;
+}
+
+/* Editable staff directory row + locked Geschäftsführer badge */
+.mm-staff-row-ceo {
+  background: rgba(47, 93, 107, 0.055);
+}
+
+:root[data-theme='dark'] .mm-staff-row-ceo {
+  background: rgba(94, 163, 184, 0.09);
+}
+
+.mm-staff-editable-cell {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: background-color var(--dur-fast) ease;
+}
+
+.mm-staff-editable-cell:hover {
+  background: var(--surface);
+}
+
+.mm-staff-edit-hint {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.mm-staff-editable-cell:hover .mm-staff-edit-hint {
+  color: #e85b2a;
+  opacity: 1;
+}
+
+.mm-ceo-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #2f5d6b;
+  color: #ffffff;
+  border: 1px solid rgba(47, 93, 107, 0.5);
+  font-weight: 800;
+}
+
+:root[data-theme='dark'] .mm-ceo-role-badge {
+  background: #2f5d6b;
+  color: #ffffff;
+  border-color: #5ea3b8;
+}
+
+.mm-btn-danger-icon:hover {
+  border-color: #dc2626 !important;
+  color: #dc2626 !important;
+}
+
+.mm-edit-staff-form {
+  padding: var(--space-5) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mm-edit-staff-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.mm-role-locked-box {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  border: 1.5px solid rgba(47, 93, 107, 0.4);
+  background: rgba(47, 93, 107, 0.08);
+  color: var(--text-strong);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  cursor: not-allowed;
+  user-select: none;
+}
+
+.mm-role-locked-box span {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.mm-edit-active-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.mm-confirm-body {
+  padding: var(--space-5) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mm-confirm-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-strong);
+}
+
+.mm-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+  flex-wrap: wrap;
+}
+
+.mm-btn-confirm-danger {
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.mm-btn-confirm-danger:hover {
+  background: #b91c1c;
+}

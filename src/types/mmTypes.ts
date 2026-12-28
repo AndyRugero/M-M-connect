@@ -59,6 +59,10 @@ export interface StaffUser {
   lastName: string;
   phone: string;
   role: UserRole;
+  /** Optional fixed leadership title (e.g. "Geschäftsführer") */
+  title?: string;
+  /** When true, the role/title is permanently locked and cannot be edited or deleted */
+  roleLocked?: boolean;
   departments: string[];
   preferredLanguage: AppLanguage;
   isActive: boolean;

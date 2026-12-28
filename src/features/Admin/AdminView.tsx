@@ -93,6 +93,19 @@ interface AdminViewProps {
     departments: string[];
     preferredLanguage: AppLanguage;
   }) => Promise<{ staff: StaffUser; temporaryPassword: string } | { error: string }>;
+  onUpdateStaff: (
+    staffId: string,
+    patch: {
+      firstName: string;
+      lastName: string;
+      username: string;
+      email: string;
+      phone: string;
+      role: 'staff' | 'admin';
+      departments: string[];
+      isActive: boolean;
+    }
+  ) => Promise<{ staff: StaffUser } | { error: string }>;
   onToggleStaffDept: (staffId: string, dept: string) => void;
   onToggleStaffActive: (staffId: string) => void;
   onResetStaffPassword: (staffId: string, customPin?: string) => Promise<{ temporaryPassword: string } | { error: string }>;
@@ -143,6 +156,7 @@ export default function AdminView({
   settings,
   onNavigate,
   onAddStaff,
+  onUpdateStaff,
   onToggleStaffDept,
   onToggleStaffActive,
   onResetStaffPassword,
@@ -177,8 +191,30 @@ export default function AdminView({
   const [staffSearch, setStaffSearch] = useState('');
   const [staffDeptFilter, setStaffDeptFilter] = useState('all');
   const [credentialToast, setCredentialToast] = useState<{ username: string; pin: string; label: string } | null>(null);
+  const [staffSuccessToast, setStaffSuccessToast] = useState<string | null>(null);
   const [staffError, setStaffError] = useState<string | null>(null);
   const [qrModalUser, setQrModalUser] = useState<{ user: StaffUser; dataUrl: string } | null>(null);
+
+  // Full Edit Staff Modal state (Name, Username, Email, Phone, Role [locked for Geschäftsführer], Departments, Status)
+  const [editingStaff, setEditingStaff] = useState<StaffUser | null>(null);
+  const [editFirstName, setEditFirstName] = useState('');
+  const [editLastName, setEditLastName] = useState('');
+  const [editUsername, setEditUsername] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editRole, setEditRole] = useState<'staff' | 'admin'>('staff');
+  const [editDepts, setEditDepts] = useState<string[]>([]);
+  const [editActive, setEditActive] = useState(true);
+  const [editStaffError, setEditStaffError] = useState<string | null>(null);
+
+  // Mandatory Yes / No Confirmation Modal for PIN change & Delete Mitarbeiter
+  const [confirmStaffAction, setConfirmStaffAction] = useState<
+    | { type: 'pin'; user: StaffUser }
+    | { type: 'delete'; user: StaffUser }
+    | null
+  >(null);
+  const [confirmCustomPin, setConfirmCustomPin] = useState('');
+  const [confirmPinError, setConfirmPinError] = useState<string | null>(null);
 
   // ===== AVAILABILITY OVERRIDE STATE =====
   const [overrideUserId, setOverrideUserId] = useState<string | null>(null);
@@ -364,17 +400,108 @@ export default function AdminView({
     setNewDepts([settings.departments[1] || settings.departments[0] || 'Service']);
   };
 
-  const handleResetPin = async (u: StaffUser) => {
-    const res = await onResetStaffPassword(u.id);
-    if ('error' in res) {
-      setStaffError(res.error);
+  const openEditStaffModal = (u: StaffUser) => {
+    setEditingStaff(u);
+    setEditFirstName(u.firstName);
+    setEditLastName(u.lastName);
+    setEditUsername(u.username);
+    setEditEmail(u.email);
+    setEditPhone(u.phone || '');
+    setEditRole(u.role);
+    setEditDepts([...u.departments]);
+    setEditActive(u.isActive);
+    setEditStaffError(null);
+  };
+
+  const handleSaveStaffEdit = async (e: React.SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!editingStaff) return;
+    setEditStaffError(null);
+
+    if (!editFirstName.trim() || !editLastName.trim()) {
+      setEditStaffError(
+        lang === 'de' ? 'Bitte Vorname und Nachname eingeben.' : 'Please enter first and last name.'
+      );
       return;
     }
-    setCredentialToast({
-      username: u.username,
-      pin: res.temporaryPassword,
-      label: lang === 'de' ? 'Neues Zahlen-Passwort' : 'New Numeric Password',
+
+    const res = await onUpdateStaff(editingStaff.id, {
+      firstName: editFirstName.trim(),
+      lastName: editLastName.trim(),
+      username: editUsername.trim(),
+      email: editEmail.trim(),
+      phone: editPhone.trim(),
+      role: editingStaff.roleLocked ? editingStaff.role : editRole,
+      departments: editDepts.length > 0 ? editDepts : editingStaff.departments,
+      isActive: editingStaff.roleLocked ? true : editActive,
     });
+
+    if ('error' in res) {
+      setEditStaffError(res.error);
+      return;
+    }
+
+    setEditingStaff(null);
+    setStaffSuccessToast(
+      lang === 'de'
+        ? `Änderungen für ${fullName(res.staff)} gespeichert.`
+        : `Saved changes for ${fullName(res.staff)}.`
+    );
+    window.setTimeout(() => setStaffSuccessToast(null), 3500);
+  };
+
+  const requestResetPinConfirm = (u: StaffUser) => {
+    setConfirmCustomPin('');
+    setConfirmPinError(null);
+    setConfirmStaffAction({ type: 'pin', user: u });
+  };
+
+  const requestDeleteStaffConfirm = (u: StaffUser) => {
+    if (u.roleLocked || u.id === me.id) return;
+    setConfirmStaffAction({ type: 'delete', user: u });
+  };
+
+  const handleConfirmYes = async () => {
+    if (!confirmStaffAction) return;
+
+    if (confirmStaffAction.type === 'pin') {
+      const cleanedPin = confirmCustomPin.replace(/\D/g, '').slice(0, 12);
+      if (cleanedPin && cleanedPin.length < 4) {
+        setConfirmPinError(
+          lang === 'de'
+            ? 'Zahlen-PIN muss mindestens 4 Ziffern haben (oder leer lassen für Zufalls-PIN).'
+            : 'Numeric PIN must be at least 4 digits (or leave blank to auto-generate).'
+        );
+        return;
+      }
+      const targetUser = confirmStaffAction.user;
+      const res = await onResetStaffPassword(targetUser.id, cleanedPin || undefined);
+      setConfirmStaffAction(null);
+      setConfirmCustomPin('');
+      setConfirmPinError(null);
+      if ('error' in res) {
+        setStaffError(res.error);
+        return;
+      }
+      setCredentialToast({
+        username: targetUser.username,
+        pin: res.temporaryPassword,
+        label: lang === 'de' ? 'Neues Zahlen-Passwort' : 'New Numeric Password',
+      });
+      return;
+    }
+
+    if (confirmStaffAction.type === 'delete') {
+      const targetUser = confirmStaffAction.user;
+      onRemoveStaff(targetUser.id);
+      setConfirmStaffAction(null);
+      setStaffSuccessToast(
+        lang === 'de'
+          ? `${fullName(targetUser)} wurde entfernt.`
+          : `${fullName(targetUser)} has been deleted.`
+      );
+      window.setTimeout(() => setStaffSuccessToast(null), 3500);
+    }
   };
 
   const openQrBadge = async (u: StaffUser) => {
@@ -676,6 +803,18 @@ export default function AdminView({
             </div>
           )}
 
+          {staffSuccessToast && (
+            <div className="ui-alert ui-alert--success" role="status" style={{ justifyContent: 'space-between', gap: 10 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <CheckCircle2 size={16} />
+                <strong>{staffSuccessToast}</strong>
+              </span>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setStaffSuccessToast(null)}>
+                <X size={14} />
+              </button>
+            </div>
+          )}
+
           {staffError && (
             <div className="ui-alert ui-alert--danger" role="alert">
               <span>{staffError}</span>
@@ -895,86 +1034,123 @@ export default function AdminView({
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredStaff.map((u) => (
-                    <tr key={u.id}>
-                      <td data-label="Mitarbeiter">
-                        <strong>{fullName(u)}</strong>{' '}
-                        <code style={{ fontSize: 11.5, opacity: 0.8 }}>@{u.username}</code>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          {u.email} {u.phone ? `· ${u.phone}` : ''} {u.twoFactorEnabled ? '· 2FA ✓' : ''}
-                        </div>
-                      </td>
-                      <td data-label="Status">
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <span className={`badge ${u.role === 'admin' ? 'badge--ink' : 'badge--neutral'}`}>
-                            {u.role === 'admin' ? 'Admin' : 'Mitarbeiter'}
-                          </span>
-                          <span className={`badge ${u.isActive ? 'badge--success' : 'badge--danger'}`}>
-                            {u.isActive ? (lang === 'de' ? 'Aktiv' : 'Active') : lang === 'de' ? 'Gesperrt' : 'Inactive'}
-                          </span>
-                        </div>
-                      </td>
-                      <td data-label="Bereiche">
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                          {settings.departments.map((dept) => {
-                            const active = u.departments.includes(dept);
-                            return (
-                              <button
-                                key={dept}
-                                type="button"
-                                onClick={() => onToggleStaffDept(u.id, dept)}
-                                className={`chip ${active ? 'is-active' : ''}`}
-                                aria-pressed={active}
-                                style={{ height: 26, padding: '0 9px', fontSize: 11.5 }}
-                              >
-                                {dept}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </td>
-                      <td data-label="Aktionen">
-                        <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                  {filteredStaff.map((u) => {
+                    const isLockedCeo = Boolean(u.roleLocked);
+                    return (
+                      <tr key={u.id} className={isLockedCeo ? 'mm-staff-row-ceo' : ''}>
+                        <td data-label="Mitarbeiter">
                           <button
                             type="button"
-                            className="btn btn--secondary btn--sm"
-                            title="QR Badge"
-                            onClick={() => openQrBadge(u)}
+                            className="mm-staff-editable-cell"
+                            onClick={() => openEditStaffModal(u)}
+                            title={lang === 'de' ? 'Klicken zum Bearbeiten (Name, E-Mail, Tel.)' : 'Click to edit (Name, Email, Phone)'}
                           >
-                            <QrCode size={13} />
+                            <div>
+                              <strong>{fullName(u)}</strong>{' '}
+                              <code style={{ fontSize: 11.5, opacity: 0.8 }}>@{u.username}</code>
+                              <span className="mm-staff-edit-hint">
+                                <Edit3 size={11} aria-hidden="true" />
+                              </span>
+                            </div>
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                              {u.email} {u.phone ? `· ${u.phone}` : ''} {u.twoFactorEnabled ? '· 2FA ✓' : ''}
+                            </div>
                           </button>
-                          <button
-                            type="button"
-                            className="btn btn--secondary btn--sm"
-                            title={lang === 'de' ? 'Neues Zahlen-Passwort' : 'Reset numeric PIN'}
-                            onClick={() => handleResetPin(u)}
-                          >
-                            <KeyRound size={13} />
-                          </button>
-                          {u.id !== me.id && (
-                            <>
-                              <button
-                                type="button"
-                                className="btn btn--secondary btn--sm"
-                                title={u.isActive ? (lang === 'de' ? 'Sperren' : 'Deactivate') : lang === 'de' ? 'Aktivieren' : 'Activate'}
-                                onClick={() => onToggleStaffActive(u.id)}
+                        </td>
+                        <td data-label="Status">
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                            {isLockedCeo ? (
+                              <span
+                                className="badge mm-ceo-role-badge"
+                                title={
+                                  lang === 'de'
+                                    ? 'Feste Rolle · nicht änderbar'
+                                    : 'Fixed role · cannot be edited'
+                                }
                               >
-                                {u.isActive ? <UserX size={13} /> : <UserCheck size={13} />}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn--secondary btn--sm"
-                                title={lang === 'de' ? 'Entfernen' : 'Delete'}
-                                onClick={() => onRemoveStaff(u.id)}
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                                <Lock size={11} aria-hidden="true" />
+                                {u.title || 'Geschäftsführer'}
+                              </span>
+                            ) : (
+                              <span className={`badge ${u.role === 'admin' ? 'badge--ink' : 'badge--neutral'}`}>
+                                {u.role === 'admin' ? 'Admin' : 'Mitarbeiter'}
+                              </span>
+                            )}
+                            <span className={`badge ${u.isActive ? 'badge--success' : 'badge--danger'}`}>
+                              {u.isActive ? (lang === 'de' ? 'Aktiv' : 'Active') : lang === 'de' ? 'Gesperrt' : 'Inactive'}
+                            </span>
+                          </div>
+                        </td>
+                        <td data-label="Bereiche">
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                            {settings.departments.map((dept) => {
+                              const active = u.departments.includes(dept);
+                              return (
+                                <button
+                                  key={dept}
+                                  type="button"
+                                  onClick={() => onToggleStaffDept(u.id, dept)}
+                                  className={`chip ${active ? 'is-active' : ''}`}
+                                  aria-pressed={active}
+                                  style={{ height: 26, padding: '0 9px', fontSize: 11.5 }}
+                                >
+                                  {dept}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </td>
+                        <td data-label="Aktionen">
+                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn btn--secondary btn--sm"
+                              title={lang === 'de' ? 'Bearbeiten (Name, E-Mail, Telefon)' : 'Edit (Name, Email, Phone)'}
+                              onClick={() => openEditStaffModal(u)}
+                            >
+                              <Edit3 size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn--secondary btn--sm"
+                              title="QR Badge"
+                              onClick={() => openQrBadge(u)}
+                            >
+                              <QrCode size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn--secondary btn--sm"
+                              title={lang === 'de' ? 'Login-PIN ändern' : 'Change login PIN'}
+                              onClick={() => requestResetPinConfirm(u)}
+                            >
+                              <KeyRound size={13} />
+                            </button>
+                            {u.id !== me.id && !isLockedCeo && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn btn--secondary btn--sm"
+                                  title={u.isActive ? (lang === 'de' ? 'Sperren' : 'Deactivate') : lang === 'de' ? 'Aktivieren' : 'Activate'}
+                                  onClick={() => onToggleStaffActive(u.id)}
+                                >
+                                  {u.isActive ? <UserX size={13} /> : <UserCheck size={13} />}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn--secondary btn--sm mm-btn-danger-icon"
+                                  title={lang === 'de' ? 'Mitarbeiter löschen' : 'Delete employee'}
+                                  onClick={() => requestDeleteStaffConfirm(u)}
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -2222,6 +2398,263 @@ export default function AdminView({
             </div>
           </section>
         </>
+      )}
+
+      {/* Full Edit Staff Modal (Name, Email, Tel, Username, Departments, Status — Geschäftsführer role locked) */}
+      {editingStaff && (
+        <div className="mm-modal-scrim" role="dialog" aria-modal="true" onClick={() => setEditingStaff(null)}>
+          <div className="mm-modal-box mm-modal-box--wide" onClick={(e) => e.stopPropagation()}>
+            <div className="ui-card-head">
+              <div>
+                <h3 className="ui-section-title">
+                  {lang === 'de' ? 'Mitarbeiter bearbeiten' : 'Edit Employee'}
+                </h3>
+                <span className="ui-caption">
+                  {fullName(editingStaff)} · @{editingStaff.username}
+                </span>
+              </div>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditingStaff(null)}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <form className="mm-edit-staff-form" onSubmit={handleSaveStaffEdit}>
+              {editStaffError && (
+                <div className="ui-alert ui-alert--danger" role="alert">
+                  <span>{editStaffError}</span>
+                </div>
+              )}
+
+              <div className="mm-edit-staff-grid">
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Vorname' : 'First Name'}</label>
+                  <input
+                    className="ui-input"
+                    required
+                    value={editFirstName}
+                    onChange={(e) => setEditFirstName(e.target.value)}
+                  />
+                </div>
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Nachname' : 'Last Name'}</label>
+                  <input
+                    className="ui-input"
+                    required
+                    value={editLastName}
+                    onChange={(e) => setEditLastName(e.target.value)}
+                  />
+                </div>
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'E-Mail-Adresse' : 'Email Address'}</label>
+                  <input
+                    className="ui-input"
+                    type="email"
+                    required
+                    value={editEmail}
+                    onChange={(e) => setEditEmail(e.target.value)}
+                  />
+                </div>
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Telefonnummer' : 'Phone Number'}</label>
+                  <input
+                    className="ui-input"
+                    type="tel"
+                    placeholder="+43 ..."
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                  />
+                </div>
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Benutzername' : 'Username'}</label>
+                  <input
+                    className="ui-input"
+                    required
+                    maxLength={24}
+                    value={editUsername}
+                    onChange={(e) => setEditUsername(e.target.value.replace(/[^a-zA-Z0-9._-]/g, ''))}
+                  />
+                </div>
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Rolle' : 'Role'}</label>
+                  {editingStaff.roleLocked ? (
+                    <div className="mm-role-locked-box">
+                      <Lock size={13} aria-hidden="true" />
+                      <strong>{editingStaff.title || 'Geschäftsführer'}</strong>
+                      <span>{lang === 'de' ? '(nicht änderbar)' : '(locked)'}</span>
+                    </div>
+                  ) : (
+                    <select
+                      className="ui-select"
+                      value={editRole}
+                      disabled={editingStaff.id === me.id}
+                      onChange={(e) => setEditRole(e.target.value as 'staff' | 'admin')}
+                    >
+                      <option value="staff">Mitarbeiter</option>
+                      <option value="admin">Administration (Büro)</option>
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              <div className="mm-auth-field">
+                <label>{lang === 'de' ? 'Bereiche / Abteilungen' : 'Departments'}</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {settings.departments.map((dept) => {
+                    const active = editDepts.includes(dept);
+                    return (
+                      <button
+                        key={dept}
+                        type="button"
+                        className={`chip ${active ? 'is-active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() =>
+                          setEditDepts((prev) =>
+                            prev.includes(dept)
+                              ? prev.length > 1
+                                ? prev.filter((d) => d !== dept)
+                                : prev
+                              : [...prev, dept]
+                          )
+                        }
+                      >
+                        {dept}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {!editingStaff.roleLocked && editingStaff.id !== me.id && (
+                <label className="mm-edit-active-toggle">
+                  <input
+                    type="checkbox"
+                    checked={editActive}
+                    onChange={(e) => setEditActive(e.target.checked)}
+                  />
+                  <span>
+                    {editActive
+                      ? lang === 'de'
+                        ? 'Konto ist aktiv'
+                        : 'Account is active'
+                      : lang === 'de'
+                        ? 'Konto ist gesperrt'
+                        : 'Account is deactivated'}
+                  </span>
+                </label>
+              )}
+
+              <div className="mm-modal-actions">
+                <button type="button" className="btn btn--secondary" onClick={() => setEditingStaff(null)}>
+                  {lang === 'de' ? 'Abbrechen' : 'Cancel'}
+                </button>
+                <button type="submit" className="btn btn--orange">
+                  <Check size={15} aria-hidden="true" />
+                  {lang === 'de' ? 'Änderungen speichern' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Mandatory Yes / No Confirmation Modal for Changing Login PIN or Deleting Mitarbeiter */}
+      {confirmStaffAction && (
+        <div
+          className="mm-modal-scrim"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setConfirmStaffAction(null)}
+        >
+          <div className="mm-modal-box mm-confirm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="ui-card-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {confirmStaffAction.type === 'delete' ? (
+                  <AlertTriangle size={18} style={{ color: '#dc2626' }} aria-hidden="true" />
+                ) : (
+                  <KeyRound size={18} style={{ color: '#e85b2a' }} aria-hidden="true" />
+                )}
+                <h3 className="ui-section-title">
+                  {confirmStaffAction.type === 'delete'
+                    ? lang === 'de'
+                      ? 'Mitarbeiter wirklich löschen?'
+                      : 'Delete employee?'
+                    : lang === 'de'
+                      ? 'Login-PIN wirklich ändern?'
+                      : 'Change login PIN?'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => setConfirmStaffAction(null)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="mm-confirm-body">
+              <p className="mm-confirm-text">
+                {confirmStaffAction.type === 'delete'
+                  ? lang === 'de'
+                    ? `Möchtest du ${fullName(confirmStaffAction.user)} (@${confirmStaffAction.user.username}) wirklich löschen?`
+                    : `Are you sure you want to delete ${fullName(confirmStaffAction.user)} (@${confirmStaffAction.user.username})?`
+                  : lang === 'de'
+                    ? `Möchtest du die Login-PIN für ${fullName(confirmStaffAction.user)} (@${confirmStaffAction.user.username}) wirklich ändern?`
+                    : `Are you sure you want to change the login PIN for ${fullName(confirmStaffAction.user)} (@${confirmStaffAction.user.username})?`}
+              </p>
+
+              {confirmStaffAction.type === 'pin' && (
+                <div className="mm-auth-field" style={{ marginTop: 6 }}>
+                  <label>
+                    {lang === 'de'
+                      ? 'Neue Zahlen-PIN (optional, leer = automatisch 6 Ziffern)'
+                      : 'New numeric PIN (optional, blank = auto-generate 6 digits)'}
+                  </label>
+                  <input
+                    className="ui-input"
+                    inputMode="numeric"
+                    maxLength={12}
+                    placeholder={lang === 'de' ? 'z.B. 482910 oder leer lassen' : 'e.g. 482910 or leave blank'}
+                    value={confirmCustomPin}
+                    onChange={(e) => {
+                      setConfirmCustomPin(e.target.value.replace(/\D/g, '').slice(0, 12));
+                      setConfirmPinError(null);
+                    }}
+                  />
+                  {confirmPinError && (
+                    <span style={{ fontSize: 12, color: '#dc2626', fontWeight: 600 }}>
+                      {confirmPinError}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="mm-modal-actions">
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  onClick={() => setConfirmStaffAction(null)}
+                >
+                  {lang === 'de' ? 'Nein, abbrechen' : 'No, cancel'}
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${confirmStaffAction.type === 'delete' ? 'mm-btn-confirm-danger' : 'btn--orange'}`}
+                  onClick={handleConfirmYes}
+                >
+                  <Check size={15} aria-hidden="true" />
+                  {confirmStaffAction.type === 'delete'
+                    ? lang === 'de'
+                      ? 'Ja, löschen'
+                      : 'Yes, delete'
+                    : lang === 'de'
+                      ? 'Ja, PIN ändern'
+                      : 'Yes, change PIN'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* QR Badge Preview Modal */}

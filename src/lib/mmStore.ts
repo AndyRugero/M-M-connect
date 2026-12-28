@@ -28,6 +28,23 @@ export interface WorkspaceState {
   settings: CompanySettings;
 }
 
+export const DEMO_CEO: StaffUser = {
+  id: '00000000-0000-4000-8000-000000000001',
+  email: 'maximillian.assmann@m-m.co.at',
+  username: 'maximillian',
+  firstName: 'Maximillian',
+  lastName: 'Assmann',
+  phone: '+43 676 9781869',
+  role: 'admin',
+  title: 'Geschäftsführer',
+  roleLocked: true,
+  departments: ['Büro', 'Service', 'Logistik'],
+  preferredLanguage: 'de',
+  isActive: true,
+  twoFactorEnabled: false,
+  localPin: '123456',
+};
+
 export const DEMO_ADMIN: StaffUser = {
   id: '11111111-1111-4111-8111-111111111111',
   email: 'admin@m-m.co.at',
@@ -104,6 +121,7 @@ function buildDefaultAvailabilityPlans(): WeeklyAvailabilityPlan[] {
 
 const INITIAL_STATE: WorkspaceState = {
   staff: [
+    DEMO_CEO,
     DEMO_ADMIN,
     DEMO_STAFF,
     {
@@ -420,6 +438,25 @@ const INITIAL_STATE: WorkspaceState = {
   },
 };
 
+export function ensurePinnedCeo(list: StaffUser[]): StaffUser[] {
+  const normalized = list.map((u) => {
+    const isCeo =
+      u.id === DEMO_CEO.id ||
+      (u.firstName.toLowerCase() === 'maximillian' && u.lastName.toLowerCase() === 'assmann');
+    return isCeo
+      ? {
+          ...u,
+          role: 'admin' as const,
+          title: 'Geschäftsführer',
+          roleLocked: true,
+          isActive: true,
+        }
+      : u;
+  });
+  const ceo = normalized.find((u) => u.roleLocked) ?? DEMO_CEO;
+  return [ceo, ...normalized.filter((u) => u.id !== ceo.id)];
+}
+
 export function loadWorkspace(): WorkspaceState {
   const defaultAvail = buildDefaultAvailabilityPlans();
   const currentWeekStart = defaultAvail[0]?.weekStart;
@@ -430,21 +467,16 @@ export function loadWorkspace(): WorkspaceState {
       const mergedSettings = { ...INITIAL_STATE.settings, ...(parsed.settings || {}) };
       mergedSettings.departments = mergedSettings.departments.filter((d) => d.toLowerCase() !== 'hostess');
       if (mergedSettings.departments.length === 0) mergedSettings.departments = [...DEFAULT_DEPARTMENTS];
-      const cleanedStaff = (Array.isArray(parsed.staff) ? parsed.staff : INITIAL_STATE.staff).map((u) => {
-        const nextDepts = u.departments.filter((d) => d.toLowerCase() !== 'hostess');
-        const base =
-          u.id === DEMO_ADMIN.id && u.role === 'admin'
-            ? {
-                ...u,
-                email: DEMO_ADMIN.email,
-                username: DEMO_ADMIN.username,
-                firstName: DEMO_ADMIN.firstName,
-                lastName: DEMO_ADMIN.lastName,
-                phone: DEMO_ADMIN.phone,
-              }
-            : u;
-        return { ...base, departments: nextDepts.length ? nextDepts : ['Service'] };
-      });
+      const rawStaff = Array.isArray(parsed.staff) ? parsed.staff : INITIAL_STATE.staff;
+      const cleanedStaff = ensurePinnedCeo(
+        rawStaff.map((u) => {
+          const nextDepts = u.departments.filter((d) => d.toLowerCase() !== 'hostess');
+          return {
+            ...u,
+            departments: nextDepts.length ? nextDepts : ['Service'],
+          };
+        })
+      );
       const existingPlans = Array.isArray(parsed.availabilityPlans) ? parsed.availabilityPlans : [];
       const hasCurrentWeekPlans =
         Boolean(currentWeekStart) && existingPlans.some((p) => p.weekStart === currentWeekStart);

@@ -508,7 +508,7 @@ export function openStaffRosterPdf({
       `@${pdfText(u.username)}`,
       pdfText(u.email),
       pdfText(u.phone || '—'),
-      u.role === 'admin' ? 'Admin' : 'Mitarbeiter',
+      u.title ? pdfText(u.title) : u.role === 'admin' ? 'Admin' : 'Mitarbeiter',
       pdfText(u.departments.join(', ')),
       u.isActive ? (lang === 'de' ? 'Aktiv' : 'Active') : lang === 'de' ? 'Inaktiv' : 'Inactive',
     ]),

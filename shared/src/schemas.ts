@@ -48,6 +48,7 @@ export const adminCreateStaffSchema = z.object({
 
 export const adminUpdateStaffSchema = z.object({
   username: shortUsernameSchema.optional(),
+  email: z.string().trim().email('Valid email required').max(180).optional(),
   firstName: z.string().trim().min(1).max(80).optional(),
   lastName: z.string().trim().min(1).max(80).optional(),
   phone: z.string().trim().max(40).optional(),

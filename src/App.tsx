@@ -7,7 +7,7 @@ import {
   loadPersistedSession,
   savePersistedSession,
 } from './lib/api';
-import { STORE_KEY, loadWorkspace, saveWorkspace, type WorkspaceState } from './lib/mmStore';
+import { STORE_KEY, ensurePinnedCeo, loadWorkspace, saveWorkspace, type WorkspaceState } from './lib/mmStore';
 import {
   fullName,
   isNoticeForUser,
@@ -145,7 +145,7 @@ export default function App() {
           settings: settingsRes.ok ? { ...prev.settings, ...settingsRes.data } : prev.settings,
           shifts: shiftsRes.ok ? shiftsRes.data.shifts : prev.shifts,
           notices: noticesRes.ok ? noticesRes.data.notices : prev.notices,
-          staff: staffRes.ok ? staffRes.data.staff : prev.staff,
+          staff: staffRes.ok ? ensurePinnedCeo(staffRes.data.staff) : prev.staff,
           availabilityPlans: availRes.ok ? availRes.data.plans : prev.availabilityPlans,
           hours: hoursRes.ok ? hoursRes.data.hours : prev.hours,
           vacations: vacRes.ok ? vacRes.data.vacations : prev.vacations,
@@ -398,7 +398,7 @@ export default function App() {
         body: input,
       });
       if (res.ok) {
-        setWorkspace((prev) => ({ ...prev, staff: [res.data.staff, ...prev.staff] }));
+        setWorkspace((prev) => ({ ...prev, staff: ensurePinnedCeo([res.data.staff, ...prev.staff]) }));
         appendAudit('STAFF_CREATED', `Konto erstellt: @${res.data.staff.username}`);
         return res.data;
       }
@@ -428,9 +428,121 @@ export default function App() {
       twoFactorEnabled: false,
       localPin: pin,
     };
-    setWorkspace((prev) => ({ ...prev, staff: [created, ...prev.staff] }));
+    setWorkspace((prev) => ({ ...prev, staff: ensurePinnedCeo([created, ...prev.staff]) }));
     appendAudit('STAFF_CREATED', `Konto erstellt: @${created.username} (${created.role})`);
     return { staff: created, temporaryPassword: pin };
+  };
+
+  const handleUpdateStaff = async (
+    staffId: string,
+    patch: {
+      firstName: string;
+      lastName: string;
+      username: string;
+      email: string;
+      phone: string;
+      role: 'staff' | 'admin';
+      departments: string[];
+      isActive: boolean;
+    }
+  ): Promise<{ staff: StaffUser } | { error: string }> => {
+    const target = workspace.staff.find((u) => u.id === staffId);
+    if (!target) {
+      return { error: lang === 'de' ? 'Mitarbeiter nicht gefunden.' : 'Employee not found.' };
+    }
+
+    const cleanedUsername = patch.username
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]/g, '')
+      .slice(0, 24);
+    if (cleanedUsername.length < 2) {
+      return {
+        error:
+          lang === 'de'
+            ? 'Benutzername muss mindestens 2 Zeichen lang sein.'
+            : 'Username must be at least 2 characters.',
+      };
+    }
+
+    const cleanedEmail = patch.email.trim().toLowerCase();
+    if (cleanedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanedEmail)) {
+      return {
+        error: lang === 'de' ? 'Bitte eine gültige E-Mail-Adresse eingeben.' : 'Please enter a valid email address.',
+      };
+    }
+
+    const conflict = workspace.staff.some(
+      (u) =>
+        u.id !== staffId &&
+        (u.username.toLowerCase() === cleanedUsername ||
+          (cleanedEmail && u.email.toLowerCase() === cleanedEmail))
+    );
+    if (conflict) {
+      return {
+        error:
+          lang === 'de'
+            ? 'Benutzername oder E-Mail wird bereits von einem anderen Mitarbeiter verwendet.'
+            : 'Username or email is already used by another employee.',
+      };
+    }
+
+    const finalFirstName = patch.firstName.trim() || target.firstName;
+    const finalLastName = patch.lastName.trim() || target.lastName;
+    const finalPhone = patch.phone.trim();
+    const finalEmail = cleanedEmail || target.email;
+    const finalDepts = patch.departments.length > 0 ? Array.from(new Set(patch.departments)) : target.departments;
+    // Locked roles (e.g. Geschäftsführer) can NEVER have their role or active state changed
+    const finalRole = target.roleLocked || target.id === me.id ? target.role : patch.role;
+    const finalActive = target.roleLocked || target.id === me.id ? true : patch.isActive;
+
+    const updatedUser: StaffUser = {
+      ...target,
+      firstName: finalFirstName,
+      lastName: finalLastName,
+      username: cleanedUsername,
+      email: finalEmail,
+      phone: finalPhone,
+      role: finalRole,
+      departments: finalDepts,
+      isActive: finalActive,
+    };
+
+    if (!isDemo) {
+      const res = await apiFetch<{ staff: StaffUser }>(`/admin/staff/${staffId}`, {
+        method: 'PATCH',
+        body: {
+          firstName: finalFirstName,
+          lastName: finalLastName,
+          username: cleanedUsername,
+          email: finalEmail,
+          phone: finalPhone,
+          role: finalRole,
+          departments: finalDepts,
+          isActive: finalActive,
+        },
+      });
+      if (!res.ok && res.status !== 0 && res.status !== 404 && res.status < 500) {
+        return { error: res.error };
+      }
+    }
+
+    const nextFullName = fullName(updatedUser);
+    setWorkspace((prev) => ({
+      ...prev,
+      staff: prev.staff.map((u) => (u.id === staffId ? updatedUser : u)),
+      hours: prev.hours.map((h) => (h.userId === staffId ? { ...h, staffName: nextFullName } : h)),
+      vacations: prev.vacations.map((v) => (v.userId === staffId ? { ...v, staffName: nextFullName } : v)),
+    }));
+
+    if (session && session.user.id === staffId) {
+      const nextSession = { ...session, user: updatedUser };
+      setSession(nextSession);
+      savePersistedSession(nextSession);
+    }
+
+    appendAudit('STAFF_UPDATED', `Stammdaten bearbeitet: ${nextFullName} (@${cleanedUsername})`);
+    return { staff: updatedUser };
   };
 
   const handleToggleStaffDept = (staffId: string, dept: string) => {
@@ -450,7 +562,7 @@ export default function App() {
 
   const handleToggleStaffActive = (staffId: string) => {
     const target = workspace.staff.find((u) => u.id === staffId);
-    if (!target || target.id === me.id) return;
+    if (!target || target.id === me.id || target.roleLocked) return;
     const nextActive = !target.isActive;
     setWorkspace((prev) => ({
       ...prev,
@@ -485,9 +597,10 @@ export default function App() {
   };
 
   const handleRemoveStaff = (staffId: string) => {
-    if (staffId === me.id) return;
+    const target = workspace.staff.find((u) => u.id === staffId);
+    if (!target || staffId === me.id || target.roleLocked) return;
     setWorkspace((prev) => ({ ...prev, staff: prev.staff.filter((u) => u.id !== staffId) }));
-    appendAudit('STAFF_DELETED', `Konto entfernt (${staffId})`);
+    appendAudit('STAFF_DELETED', `Konto entfernt (${fullName(target)} · @${target.username})`);
     if (!isDemo) apiFetch(`/admin/staff/${staffId}`, { method: 'DELETE' });
   };
 
@@ -829,6 +942,7 @@ export default function App() {
               settings={workspace.settings}
               onNavigate={setView}
               onAddStaff={handleAddStaff}
+              onUpdateStaff={handleUpdateStaff}
               onToggleStaffDept={handleToggleStaffDept}
               onToggleStaffActive={handleToggleStaffActive}
               onResetStaffPassword={handleResetStaffPassword}
