@@ -18,7 +18,7 @@ const formatSettingsRow = (row) => {
   if (!row) {
     return {
       companyName: 'M&M Connect',
-      hoursReportEmail: 'stunden@m-m.co.at',
+      hoursReportEmail: 'personal@m-m.co.at',
       logoUrl: '/brand/MM_Connect_Logo_weiss.svg',
       departments: ['Abwasch', 'Service', 'Küchenhilfe', 'Koch', 'Logistik', 'Büro', 'Garderobe'],
       dressCodeTemplates: ['Schwarze Stoffhose, weißes Hemd/Bluse, schwarze Schuhe'],

@@ -28,7 +28,7 @@ CREATE INDEX IF NOT EXISTS idx_users_username_lower ON users (LOWER(username));
 CREATE TABLE IF NOT EXISTS company_settings (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   company_name TEXT NOT NULL DEFAULT 'M&M Connect',
-  hours_report_email TEXT NOT NULL DEFAULT 'stunden@m-m.co.at',
+  hours_report_email TEXT NOT NULL DEFAULT 'personal@m-m.co.at',
   logo_url TEXT NOT NULL DEFAULT '/brand/MM_Connect_Logo_weiss.svg',
   departments TEXT[] NOT NULL DEFAULT ARRAY[
     'Abwasch',

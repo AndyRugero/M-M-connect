@@ -468,7 +468,7 @@ module.exports = (db) => {
   router.post('/admin/hours/send-email', authenticateToken, requireRole(['admin']), async (req, res) => {
     try {
       const settingsRow = await db.get('SELECT * FROM company_settings WHERE id = 1');
-      const to = settingsRow?.hours_report_email || 'stunden@m-m.co.at';
+      const to = settingsRow?.hours_report_email || 'personal@m-m.co.at';
       const rows = await db.all(
         `SELECT t.*, u.first_name, u.last_name, u.username
          FROM time_entries t

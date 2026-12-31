@@ -25,7 +25,7 @@ function createMockDb() {
   let settings = {
     id: 1,
     company_name: 'M&M Connect',
-    hours_report_email: 'stunden@m-m.co.at',
+    hours_report_email: 'personal@m-m.co.at',
     logo_url: '/brand/MM_Connect_Logo_weiss.svg',
     departments: ['Abwasch', 'Service', 'Küchenhilfe', 'Koch', 'Logistik', 'Büro', 'Garderobe'],
     dress_code_templates: ['Schwarze Stoffhose, weißes Hemd/Bluse, schwarze Schuhe'],

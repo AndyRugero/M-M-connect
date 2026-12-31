@@ -73,7 +73,7 @@ describe('@mm/shared schemas & catering time math', () => {
   it('validates company settings schema with admin-only lock and cutoff defaults', () => {
     const res = companySettingsSchema.safeParse({
       companyName: 'M&M Connect',
-      hoursReportEmail: 'stunden@m-m.co.at',
+      hoursReportEmail: 'personal@m-m.co.at',
       departments: [...DEFAULT_DEPARTMENTS],
       dressCodeTemplates: ['Schwarz/Weiß'],
       autoSendMonthlyHours: true,

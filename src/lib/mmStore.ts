@@ -372,7 +372,7 @@ const INITIAL_STATE: WorkspaceState = {
       id: 'not-2',
       company: 'management',
       title: 'Stundenabgabe für Dezember & Jänner-Vorschau',
-      body: 'Schick deine offenen Stunden jederzeit bequem per Knopfdruck ab. Am Monatsende gehen alle Einträge zusätzlich automatisch an stunden@m-m.co.at.',
+      body: 'Schick deine offenen Stunden jederzeit bequem per Knopfdruck ab. Am Monatsende gehen alle Einträge zusätzlich automatisch an personal@m-m.co.at.',
       type: 'announcement',
       mandatoryPopup: false,
       createdAt: '2026-12-19T09:00:00Z',
@@ -410,7 +410,7 @@ const INITIAL_STATE: WorkspaceState = {
       id: 'aud-1',
       userId: DEMO_ADMIN.id,
       action: 'SETTINGS_UPDATED',
-      details: 'Firmen-Optionen gespeichert (stunden@m-m.co.at · Admin-Only aktiv)',
+      details: 'Firmen-Optionen gespeichert (personal@m-m.co.at · Admin-Only aktiv)',
       ipAddress: '127.0.0.1',
       timestamp: '2026-12-24T13:40:00Z',
     },
@@ -426,7 +426,7 @@ const INITIAL_STATE: WorkspaceState = {
   checkIns: [],
   settings: {
     companyName: 'M&M Connect',
-    hoursReportEmail: 'stunden@m-m.co.at',
+    hoursReportEmail: 'personal@m-m.co.at',
     logoUrl: '/brand/MM_Connect_Logo_weiss.svg',
     departments: [...DEFAULT_DEPARTMENTS],
     dressCodeTemplates: [...DEFAULT_DRESS_CODES],
@@ -465,6 +465,9 @@ export function loadWorkspace(): WorkspaceState {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<WorkspaceState>;
       const mergedSettings = { ...INITIAL_STATE.settings, ...(parsed.settings || {}) };
+      if (mergedSettings.hoursReportEmail.trim().toLowerCase() === 'stunden@m-m.co.at') {
+        mergedSettings.hoursReportEmail = 'personal@m-m.co.at';
+      }
       mergedSettings.departments = mergedSettings.departments.filter((d) => d.toLowerCase() !== 'hostess');
       if (mergedSettings.departments.length === 0) mergedSettings.departments = [...DEFAULT_DEPARTMENTS];
       const rawStaff = Array.isArray(parsed.staff) ? parsed.staff : INITIAL_STATE.staff;
@@ -481,16 +484,31 @@ export function loadWorkspace(): WorkspaceState {
       const hasCurrentWeekPlans =
         Boolean(currentWeekStart) && existingPlans.some((p) => p.weekStart === currentWeekStart);
       const mergedPlans = hasCurrentWeekPlans ? existingPlans : [...defaultAvail, ...existingPlans];
+      const cleanedNotices = Array.isArray(parsed.notices)
+        ? parsed.notices.map((n) =>
+            n.body.includes('stunden@m-m.co.at')
+              ? { ...n, body: n.body.replace(/stunden@m-m\.co\.at/gi, 'personal@m-m.co.at') }
+              : n
+          )
+        : INITIAL_STATE.notices;
+      const cleanedAuditLogs = Array.isArray(parsed.auditLogs)
+        ? parsed.auditLogs.map((a) =>
+            a.details.includes('stunden@m-m.co.at')
+              ? { ...a, details: a.details.replace(/stunden@m-m\.co\.at/gi, 'personal@m-m.co.at') }
+              : a
+          )
+        : INITIAL_STATE.auditLogs;
 
       return {
         ...INITIAL_STATE,
         ...parsed,
         staff: cleanedStaff,
+        notices: cleanedNotices,
         availabilityPlans: mergedPlans,
         workerMessages: Array.isArray(parsed.workerMessages)
           ? parsed.workerMessages
           : INITIAL_STATE.workerMessages,
-        auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : INITIAL_STATE.auditLogs,
+        auditLogs: cleanedAuditLogs,
         checkIns: Array.isArray(parsed.checkIns) ? parsed.checkIns : INITIAL_STATE.checkIns,
         settings: mergedSettings,
       };

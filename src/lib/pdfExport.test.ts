@@ -9,7 +9,7 @@ import type { CompanySettings, MandatoryNotice, ShiftItem, StaffUser } from '../
 
 const TEST_SETTINGS: CompanySettings = {
   companyName: 'M&M Connect',
-  hoursReportEmail: 'stunden@m-m.co.at',
+  hoursReportEmail: 'personal@m-m.co.at',
   logoUrl: '/brand/MM_Connect_Logo_weiss.svg',
   departments: ['Service', 'Koch', 'Logistik'],
   dressCodeTemplates: ['Schwarze Stoffhose, weißes Hemd'],
