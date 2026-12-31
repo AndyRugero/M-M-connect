@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { extractShiftTaskAndWarning, openCateringDayPdf, openPersonalShiftsPdf } from './pdfExport';
+import {
+  extractShiftTaskAndWarning,
+  openAdminKwSchedulePdf,
+  openCateringDayPdf,
+  openPersonalShiftsPdf,
+} from './pdfExport';
 import type { CompanySettings, MandatoryNotice, ShiftItem, StaffUser } from '../types/mmTypes';
 
 const TEST_SETTINGS: CompanySettings = {
@@ -180,6 +185,64 @@ describe('pdfExport (real jsPDF downloads)', () => {
     });
 
     expect(bytes.length).toBeGreaterThan(2000);
+    const header = new TextDecoder().decode(bytes.slice(0, 5));
+    expect(header).toBe('%PDF-');
+  });
+
+  it('generates Admin KW Dienstplan PDF with stacked workers and distinct shift colors', () => {
+    const worker2: StaffUser = {
+      ...TEST_WORKER,
+      id: '33333333-3333-4333-8333-333333333333',
+      username: 'berrin',
+      email: 'berrin.erpolat@m-m.co.at',
+      firstName: 'Berrin',
+      lastName: 'Erpolat',
+    };
+    const shifts: ShiftItem[] = [
+      {
+        id: 'sh-adm-1',
+        company: 'management',
+        date: '2027-01-08',
+        startTime: '10:00',
+        endTimeApprox: '00:00',
+        client: "Walter's Restaurant · DON Catering",
+        location: "Walter's Restaurant, Wien",
+        mapsUrl: 'https://www.google.com/maps',
+        contactPerson: 'BACKOFFICE M&M',
+        contactPhone: '+43 664 461 3282',
+        dressCode: 'Schwarze Stoffhose, weißes Hemd',
+        department: 'Service',
+        assignedStaffIds: [TEST_WORKER.id, worker2.id],
+        updatedAt: '2026-12-31T10:00:00Z',
+      },
+      {
+        id: 'sh-adm-2',
+        company: 'management',
+        date: '2027-01-08',
+        startTime: '14:00',
+        endTimeApprox: '22:00',
+        client: "Walter's Restaurant · DON Catering",
+        location: "Walter's Restaurant, Wien",
+        mapsUrl: 'https://www.google.com/maps',
+        contactPerson: 'BACKOFFICE M&M',
+        contactPhone: '+43 664 461 3282',
+        dressCode: 'Kochjacke, schwarze Hose',
+        department: 'Koch',
+        assignedStaffIds: [TEST_WORKER.id],
+        updatedAt: '2026-12-31T10:00:00Z',
+      },
+    ];
+
+    const bytes = openAdminKwSchedulePdf({
+      shifts,
+      staff: [TEST_WORKER, worker2],
+      settings: TEST_SETTINGS,
+      lang: 'de',
+      kwYear: 2027,
+      kwNum: 1,
+    });
+
+    expect(bytes.length).toBeGreaterThan(3000);
     const header = new TextDecoder().decode(bytes.slice(0, 5));
     expect(header).toBe('%PDF-');
   });

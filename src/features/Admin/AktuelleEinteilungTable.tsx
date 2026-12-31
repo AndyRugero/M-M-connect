@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  Download,
   Edit3,
   FileText,
   LayoutGrid,
@@ -24,9 +25,15 @@ import {
 } from '../../types/mmTypes';
 import { CompanyBadge, renderMmText } from '../../components/MmBrand';
 import { isNextDayTime } from '../../components/TimePicker24';
+import {
+  WORKER_COLOR_COUNT,
+  assignDistinctThemesForCell,
+  getBaseDepartmentTheme,
+  hashWorkerColorSlot,
+} from '../../lib/colorPalette';
 import { localizeDepartment } from '../../lib/i18n';
 import { buildKwWeek, getIsoWeek, getIsoWeekFromIso, listKwWeeksForYear } from '../../lib/kwUtils';
-import { openCateringDayPdf } from '../../lib/pdfExport';
+import { openAdminKwSchedulePdf, openCateringDayPdf } from '../../lib/pdfExport';
 import { getTodayIso } from '../Calendar/calendarUtils';
 import './AktuelleEinteilungTable.css';
 
@@ -46,42 +53,6 @@ interface AktuelleEinteilungTableProps {
 
 const WEEKDAY_SHORT_DE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const WEEKDAY_SHORT_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-function getDepartmentTone(dept: string): 'kitchen' | 'specialty' | 'service' | 'logistics' | 'neutral' {
-  const d = dept.toLowerCase();
-  if (d.includes('halal') || d.includes('patisserie') || d.includes('bäckerei') || d.includes('pre-cut') || d.includes('pat')) {
-    return 'specialty';
-  }
-  if (d.includes('küche') || d.includes('koch') || d.includes('produktion') || d.includes('kantine')) {
-    return 'kitchen';
-  }
-  if (
-    d.includes('service') ||
-    d.includes('catering') ||
-    d.includes('bar') ||
-    d.includes('lounge') ||
-    d.includes('café') ||
-    d.includes('salon') ||
-    d.includes('vip') ||
-    d.includes('event')
-  ) {
-    return 'service';
-  }
-  if (d.includes('logistik') || d.includes('fahrer') || d.includes('abwasch') || d.includes('lager') || d.includes('aufbau') || d.includes('dispatch')) {
-    return 'logistics';
-  }
-  return 'neutral';
-}
-
-/** FNV-1a fallback hash for distinct worker color slots (0..7) */
-function hashWorkerSlot(key: string): number {
-  let hash = 2166136261;
-  for (let i = 0; i < key.length; i += 1) {
-    hash ^= key.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0) % 8;
-}
 
 function normalizeVenueKey(client: string, location: string): string {
   const cleanClient = client.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -118,18 +89,18 @@ export default function AktuelleEinteilungTable({
   const [companyFilter, setCompanyFilter] = useState<'all' | MmCompanyId>('all');
   const [staffFilter, setStaffFilter] = useState<string>('all');
 
-  // Guaranteed distinct color slot (0..7) per worker based on stable sorted staff order
+  // Guaranteed distinct color slot (0..15) per worker from curated 16-color palette
   const workerColorMap = useMemo(() => {
     const map = new Map<string, number>();
     const sorted = [...staff].sort((a, b) => fullName(a).localeCompare(fullName(b), 'de'));
     sorted.forEach((u, idx) => {
-      map.set(u.id, idx % 8);
+      map.set(u.id, idx % WORKER_COLOR_COUNT);
     });
     return map;
   }, [staff]);
 
   const getWorkerColorSlot = (u: StaffUser): number =>
-    workerColorMap.get(u.id) ?? hashWorkerSlot(`${u.firstName}|${u.lastName}|${u.id}`);
+    workerColorMap.get(u.id) ?? hashWorkerColorSlot(`${u.firstName}|${u.lastName}|${u.id}`);
 
   // Available KWs present in shifts (sorted chronologically)
   const kwSummaryList = useMemo(() => {
@@ -335,6 +306,33 @@ export default function AktuelleEinteilungTable({
     });
   };
 
+  const handleDownloadAdminKwPdf = () => {
+    if (viewMode === 'matrix') {
+      openAdminKwSchedulePdf({
+        shifts: matrixShifts,
+        staff,
+        settings,
+        lang,
+        kwYear: selectedKwYear,
+        kwNum: selectedKwNum,
+        titleLabel: `${activeWeek.label} (${formatDayShort(activeWeek.startIso)}–${formatDayShort(activeWeek.endIso)})`,
+      });
+      return;
+    }
+    openAdminKwSchedulePdf({
+      shifts: listShifts,
+      staff,
+      settings,
+      lang,
+      titleLabel:
+        listKwFilter !== 'all'
+          ? kwSummaryList.find((k) => `${k.year}-${k.kw}` === listKwFilter)?.label
+          : lang === 'de'
+            ? 'Kompletter Dienstplan'
+            : 'Complete Schedule',
+    });
+  };
+
   return (
     <section className="card mm-et-card">
       {/* COMPACT TOP HEADER BAR */}
@@ -351,6 +349,17 @@ export default function AktuelleEinteilungTable({
           </div>
 
           <div className="mm-et-head-right">
+            <button
+              type="button"
+              className="mm-et-pdf-btn"
+              disabled={shownShiftCount === 0}
+              onClick={handleDownloadAdminKwPdf}
+              title={lang === 'de' ? 'Aktuellen Dienstplan als PDF herunterladen' : 'Download current schedule as PDF'}
+            >
+              <Download size={12} aria-hidden="true" />
+              <span>{lang === 'de' ? 'Dienstplan PDF' : 'Download PDF'}</span>
+            </button>
+
             <div className="mm-et-view-switch" role="tablist">
               <button
                 type="button"
@@ -574,6 +583,7 @@ export default function AktuelleEinteilungTable({
 
                     {activeWeek.dates.map((iso) => {
                       const cellShifts = row.byDate[iso] ?? [];
+                      const cellThemes = assignDistinctThemesForCell(cellShifts);
                       const isToday = iso === todayIso;
                       return (
                         <td
@@ -584,14 +594,14 @@ export default function AktuelleEinteilungTable({
                             <span className="mm-et-dash" aria-hidden="true" />
                           ) : (
                             <div className="mm-et-cell-stack">
-                              {cellShifts.map((s) => {
+                              {cellShifts.map((s, sIdx) => {
                                 const workers = resolveWorkers(s.assignedStaffIds);
-                                const tone = getDepartmentTone(s.department);
+                                const theme = cellThemes[sIdx];
                                 return (
                                   <button
                                     key={s.id}
                                     type="button"
-                                    className={`mm-et-slot mm-et-slot--${tone}`}
+                                    className={`mm-et-slot mm-et-theme--${theme}`}
                                     onClick={() => onEditShift({ ...s })}
                                     title={`${s.client} · ${s.startTime}–${s.endTimeApprox} · ${s.department} · ${workers.map((w) => fullName(w)).join(', ')}`}
                                   >
@@ -603,7 +613,7 @@ export default function AktuelleEinteilungTable({
                                         {localizeDepartment(s.department, lang)}
                                       </span>
                                     </div>
-                                    <div className="mm-et-slot-people">
+                                    <div className="mm-et-slot-people mm-et-slot-people--vertical">
                                       {workers.length === 0 ? (
                                         <span className="mm-et-open-tag">
                                           {lang === 'de' ? 'Offen' : 'Open'}
@@ -615,7 +625,7 @@ export default function AktuelleEinteilungTable({
                                           return (
                                             <span
                                               key={w.id}
-                                              className={`mm-et-person mm-et-person--c${slot} ${isHit ? 'is-hit' : ''}`}
+                                              className={`mm-et-person mm-et-person--row mm-et-person--c${slot} ${isHit ? 'is-hit' : ''}`}
                                               title={fullName(w)}
                                             >
                                               {compactWorkerName(w)}
@@ -660,7 +670,7 @@ export default function AktuelleEinteilungTable({
                 {listShifts.map((s) => {
                   const kw = getIsoWeekFromIso(s.date);
                   const comp = s.company || 'catering';
-                  const tone = getDepartmentTone(s.department);
+                  const theme = getBaseDepartmentTheme(s.department);
                   const isToday = s.date === todayIso;
                   const isPast = s.date < todayIso;
                   const workers = resolveWorkers(s.assignedStaffIds);
@@ -691,7 +701,7 @@ export default function AktuelleEinteilungTable({
                       </td>
 
                       <td className="mm-et-lt-dept">
-                        <span className={`mm-et-dept-badge mm-et-dept-badge--${tone}`}>
+                        <span className={`mm-et-dept-badge mm-et-theme--${theme}`}>
                           {localizeDepartment(s.department, lang)}
                         </span>
                       </td>

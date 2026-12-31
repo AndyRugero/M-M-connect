@@ -19,6 +19,13 @@ import {
 } from '../types/mmTypes';
 import { localizeDepartment } from './i18n';
 import { buildKwWeek, getIsoWeek, getIsoWeekFromIso } from './kwUtils';
+import {
+  SHIFT_BOX_THEMES,
+  WORKER_BADGE_PDF_COLORS,
+  WORKER_COLOR_COUNT,
+  assignDistinctThemesForCell,
+  hashWorkerColorSlot,
+} from './colorPalette';
 
 /**
  * Strip non-WinAnsi characters (like emojis) so jsPDF built-in Helvetica
@@ -1303,4 +1310,568 @@ export function openPersonalShiftsPdf({
     lang,
     weekLabel: periodLabel,
   });
+}
+
+/**
+ * Admin KW Dienstplan PDF (Landscape A4):
+ * Mirrors the exact green Aktuelle Einteilung KW Matrix with:
+ * - Venue rows & M&M company left stripes
+ * - Distinct color-coded boxes per department & time slot (clean space between boxes)
+ * - Every assigned Mitarbeiter stacked vertically on their own color-coded row
+ * - Automatic row growth & multi-page continuation + compact roster details below
+ */
+export function openAdminKwSchedulePdf({
+  shifts,
+  staff,
+  settings,
+  lang,
+  kwYear,
+  kwNum,
+  titleLabel,
+}: {
+  shifts: ShiftItem[];
+  staff: StaffUser[];
+  settings: CompanySettings;
+  lang: AppLanguage;
+  kwYear?: number;
+  kwNum?: number;
+  titleLabel?: string;
+}): Uint8Array {
+  const sorted = [...shifts].sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
+
+  // Stable 16-color slot map per worker matching AktuelleEinteilungTable
+  const workerColorMap = new Map<string, number>();
+  [...staff]
+    .sort((a, b) => fullName(a).localeCompare(fullName(b), 'de'))
+    .forEach((u, idx) => {
+      workerColorMap.set(u.id, idx % WORKER_COLOR_COUNT);
+    });
+
+  const getWorkerSlot = (u: StaffUser): number =>
+    workerColorMap.get(u.id) ?? hashWorkerColorSlot(`${u.firstName}|${u.lastName}|${u.id}`);
+
+  const compactName = (u: StaffUser): string => {
+    const lastInit = u.lastName?.trim() ? ` ${u.lastName.trim()[0]}.` : '';
+    return pdfText(`${u.firstName}${lastInit}`);
+  };
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth(); // 297
+  const margin = 14;
+  const contentWidth = pageWidth - margin * 2; // 269
+  const venueColW = 59; // 59 + 7*30 = 269 exact
+  const dayColW = (contentWidth - venueColW) / 7; // 30mm each
+  const headerH = 9.2;
+  const wdLabels =
+    lang === 'de' ? ['MO', 'DI', 'MI', 'DO', 'FR', 'SA', 'SO'] : ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+  const totalAssigned = sorted.reduce((sum, s) => sum + s.assignedStaffIds.length, 0);
+
+  // Determine KW groups to render
+  const kwGroupMap = new Map<string, { year: number; kw: number; sortKey: string; items: ShiftItem[] }>();
+  if (kwYear !== undefined && kwNum !== undefined) {
+    const key = `${kwYear}-${kwNum}`;
+    kwGroupMap.set(key, {
+      year: kwYear,
+      kw: kwNum,
+      sortKey: `${kwYear}-${String(kwNum).padStart(2, '0')}`,
+      items: sorted,
+    });
+  } else {
+    for (const s of sorted) {
+      const info = getIsoWeekFromIso(s.date);
+      const key = `${info.year}-${info.kw}`;
+      const existing = kwGroupMap.get(key);
+      if (existing) existing.items.push(s);
+      else {
+        kwGroupMap.set(key, {
+          year: info.year,
+          kw: info.kw,
+          sortKey: `${info.year}-${String(info.kw).padStart(2, '0')}`,
+          items: [s],
+        });
+      }
+    }
+    if (kwGroupMap.size === 0) {
+      const cur = getIsoWeek(new Date());
+      kwGroupMap.set(`${cur.year}-${cur.kw}`, {
+        year: cur.year,
+        kw: cur.kw,
+        sortKey: `${cur.year}-${String(cur.kw).padStart(2, '0')}`,
+        items: [],
+      });
+    }
+  }
+
+  const kwGroups = Array.from(kwGroupMap.values()).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+  const firstKw = buildKwWeek(kwGroups[0].year, kwGroups[0].kw);
+  const resolvedTitle =
+    titleLabel ||
+    (kwGroups.length === 1
+      ? `${firstKw.label} (${formatPdfDayMonth(firstKw.startIso)}-${formatPdfDayMonth(firstKw.endIso)})`
+      : `${firstKw.label} - ${buildKwWeek(kwGroups[kwGroups.length - 1].year, kwGroups[kwGroups.length - 1].kw).label}`);
+
+  const drawAdminHeader = (isContinuation = false): number => {
+    const segW = pageWidth / 4;
+    doc.setFillColor(47, 93, 107);
+    doc.rect(0, 0, segW, 3.2, 'F');
+    doc.setFillColor(184, 85, 58);
+    doc.rect(segW, 0, segW, 3.2, 'F');
+    doc.setFillColor(252, 106, 34);
+    doc.rect(segW * 2, 0, segW, 3.2, 'F');
+    doc.setFillColor(40, 123, 112);
+    doc.rect(segW * 3, 0, segW, 3.2, 'F');
+
+    if (isContinuation) return 11;
+
+    const badgeText = lang === 'de' ? 'ADMIN DIENSTPLAN' : 'ADMIN SCHEDULE';
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    const badgeW = doc.getTextWidth(badgeText) + 6;
+    doc.setFillColor(22, 101, 52);
+    doc.roundedRect(margin, 7.2, badgeW, 5.4, 1.5, 1.5, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.text(badgeText, margin + 3, 11);
+
+    const heading = pdfText(lang === 'de' ? 'Aktuelle Einteilung' : 'Current Schedule');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.setTextColor(20, 22, 25);
+    doc.text(heading, margin + badgeW + 3.5, 11.4);
+
+    // Shifts & Assigned count pill
+    const countPill = pdfText(
+      `${sorted.length} ${lang === 'de' ? 'Dienste' : 'Shifts'} · ${totalAssigned} ${lang === 'de' ? 'Eingeteilt' : 'Assigned'}`
+    );
+    const headW = doc.getTextWidth(heading);
+    const pillX = margin + badgeW + 3.5 + headW + 3.5;
+    doc.setFontSize(7.5);
+    const pillW = doc.getTextWidth(countPill) + 6;
+    doc.setFillColor(232, 245, 237);
+    doc.setDrawColor(22, 101, 52);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(pillX, 7.4, pillW, 5, 2.2, 2.2, 'FD');
+    doc.setTextColor(22, 101, 52);
+    doc.text(countPill, pillX + 3, 10.9);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.2);
+    doc.setTextColor(92, 98, 109);
+    doc.text(pdfText(`${settings.companyName} · M&M Unternehmensgruppe`), margin, 16.8);
+
+    const dateStr = new Date().toLocaleDateString(lang === 'de' ? 'de-AT' : 'en-GB');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.2);
+    doc.setTextColor(22, 101, 52);
+    doc.text(pdfText(resolvedTitle), pageWidth - margin, 11.2, { align: 'right' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(102, 108, 117);
+    doc.text(pdfText(`${lang === 'de' ? 'Stand' : 'Generated'}: ${dateStr}`), pageWidth - margin, 16.5, {
+      align: 'right',
+    });
+
+    doc.setDrawColor(22, 101, 52);
+    doc.setLineWidth(0.6);
+    doc.line(margin, 19.6, margin + contentWidth, 19.6);
+    return 23.5;
+  };
+
+  let y = drawAdminHeader(false);
+
+  const drawAdminKwHeaderRow = (
+    topY: number,
+    kwInfo: ReturnType<typeof buildKwWeek>,
+    kwItems: ShiftItem[]
+  ): number => {
+    doc.setFillColor(22, 101, 52);
+    doc.rect(margin, topY, contentWidth, headerH, 'F');
+
+    doc.setFillColor(52, 128, 82);
+    doc.roundedRect(margin + 2.5, topY + 2, 13.2, 5.2, 1.2, 1.2, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.2);
+    doc.setTextColor(255, 255, 255);
+    doc.text(kwInfo.label, margin + 9.1, topY + 5.6, { align: 'center' });
+
+    doc.setFontSize(8.2);
+    doc.text(pdfText(lang === 'de' ? 'Kunde / Ort' : 'Client / Place'), margin + 17.5, topY + 5.8);
+
+    kwInfo.dates.forEach((iso, idx) => {
+      const colX = margin + venueColW + idx * dayColW;
+      doc.setDrawColor(56, 130, 84);
+      doc.setLineWidth(0.25);
+      doc.line(colX, topY, colX, topY + headerH);
+
+      const dayCount = kwItems.filter((it) => it.date === iso).length;
+      const dayLabel = `${wdLabels[idx]} ${formatPdfDayMonth(iso)}`;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.7);
+      doc.setTextColor(255, 255, 255);
+
+      if (dayCount > 0) {
+        const textW = doc.getTextWidth(dayLabel);
+        const totalW = textW + 5.2;
+        const startX = colX + (dayColW - totalW) / 2;
+        doc.text(dayLabel, startX, topY + 5.8);
+
+        const cx = startX + textW + 3;
+        const cy = topY + 4.7;
+        doc.setFillColor(56, 136, 88);
+        doc.circle(cx, cy, 2.05, 'F');
+        doc.setFontSize(6.5);
+        doc.text(String(dayCount), cx, cy + 0.9, { align: 'center' });
+      } else {
+        doc.text(dayLabel, colX + dayColW / 2, topY + 5.8, { align: 'center' });
+      }
+    });
+
+    return topY + headerH;
+  };
+
+  for (const group of kwGroups) {
+    const kwInfo = buildKwWeek(group.year, group.kw);
+
+    // Group shifts by venue (client + location), sorted A-Z
+    const venueMap = new Map<
+      string,
+      {
+        client: string;
+        location: string;
+        company: MmCompanyId;
+        byDate: Record<string, ShiftItem[]>;
+      }
+    >();
+
+    for (const s of group.items) {
+      const vKey = `${s.client.trim().toLowerCase()}|${s.location.trim().toLowerCase()}`;
+      let row = venueMap.get(vKey);
+      if (!row) {
+        row = {
+          client: s.client,
+          location: s.location,
+          company: s.company ?? 'catering',
+          byDate: {},
+        };
+        venueMap.set(vKey, row);
+      }
+      if (!row.byDate[s.date]) row.byDate[s.date] = [];
+      row.byDate[s.date].push(s);
+    }
+
+    for (const row of venueMap.values()) {
+      for (const list of Object.values(row.byDate)) {
+        list.sort((a, b) => a.startTime.localeCompare(b.startTime));
+      }
+    }
+
+    const venueRows = Array.from(venueMap.values()).sort((a, b) => a.client.localeCompare(b.client, 'de'));
+
+    if (y + 38 > doc.internal.pageSize.getHeight() - 16) {
+      doc.addPage();
+      y = drawAdminHeader(true);
+    }
+
+    const blockStartY = y;
+    doc.setFillColor(242, 248, 244);
+    doc.rect(margin, y, contentWidth, 6.8, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.2);
+    doc.setTextColor(20, 83, 45);
+    doc.text(
+      pdfText(`${kwInfo.label} (${formatPdfDayMonth(kwInfo.startIso)}-${formatPdfDayMonth(kwInfo.endIso)})`),
+      margin + 3,
+      y + 4.6
+    );
+    const groupAssigned = group.items.reduce((sum, s) => sum + s.assignedStaffIds.length, 0);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(70, 96, 80);
+    doc.text(
+      pdfText(
+        `${group.items.length} ${lang === 'de' ? 'Dienste' : 'Shifts'} · ${groupAssigned} ${lang === 'de' ? 'Eingeteilt' : 'Assigned'}`
+      ),
+      margin + contentWidth - 3,
+      y + 4.6,
+      { align: 'right' }
+    );
+    y += 6.8;
+
+    y = drawAdminKwHeaderRow(y, kwInfo, group.items);
+    let currentFrameTop = blockStartY;
+
+    if (venueRows.length === 0) {
+      const emptyH = 16;
+      doc.setFillColor(255, 255, 255);
+      doc.rect(margin, y, contentWidth, emptyH, 'F');
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(110, 116, 125);
+      doc.text(
+        pdfText(lang === 'de' ? `Keine Dienste in ${kwInfo.label}.` : `No shifts in ${kwInfo.label}.`),
+        margin + contentWidth / 2,
+        y + 9.5,
+        { align: 'center' }
+      );
+      y += emptyH;
+    } else {
+      venueRows.forEach((row, rowIdx) => {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        const clientLines = doc.splitTextToSize(pdfText(row.client), venueColW - 8).slice(0, 2);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(6.6);
+        const locLines = doc.splitTextToSize(pdfText(row.location), venueColW - 8).slice(0, 2);
+
+        const venueContentH = 4 + clientLines.length * 3.6 + 5.2 + locLines.length * 3 + 3;
+
+        // Measure tallest day cell in this venue row (workers stacked vertically, separate boxes with gap!)
+        let maxDayH = 0;
+        const measuredByDate: Record<
+          string,
+          Array<{
+            shift: ShiftItem;
+            themeId: keyof typeof SHIFT_BOX_THEMES;
+            deptLines: string[];
+            workers: StaffUser[];
+            boxH: number;
+          }>
+        > = {};
+
+        for (const iso of kwInfo.dates) {
+          const dayItems = row.byDate[iso] ?? [];
+          const themes = assignDistinctThemesForCell(dayItems);
+          let cellH = 3.2;
+          const slotList: Array<{
+            shift: ShiftItem;
+            themeId: keyof typeof SHIFT_BOX_THEMES;
+            deptLines: string[];
+            workers: StaffUser[];
+            boxH: number;
+          }> = [];
+
+          dayItems.forEach((s, sIdx) => {
+            const workers = s.assignedStaffIds
+              .map((id) => staff.find((u) => u.id === id))
+              .filter((u): u is StaffUser => Boolean(u));
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(6.6);
+            const deptLabel = pdfText(localizeDepartment(s.department, lang));
+            const deptLines = doc.splitTextToSize(deptLabel, dayColW - 6.6).slice(0, 2);
+            const workerRows = Math.max(1, workers.length);
+            const boxH = 5.4 + deptLines.length * 2.9 + workerRows * 4.3 + 1.8;
+            slotList.push({
+              shift: s,
+              themeId: themes[sIdx],
+              deptLines,
+              workers,
+              boxH,
+            });
+            cellH += boxH + 2.2;
+          });
+
+          measuredByDate[iso] = slotList;
+          if (dayItems.length > 0 && cellH + 1.2 > maxDayH) {
+            maxDayH = cellH + 1.2;
+          }
+        }
+
+        const rowH = Math.max(22, venueContentH, maxDayH);
+
+        if (y + rowH > doc.internal.pageSize.getHeight() - 16) {
+          doc.setDrawColor(22, 101, 52);
+          doc.setLineWidth(0.6);
+          doc.rect(margin, currentFrameTop, contentWidth, y - currentFrameTop, 'S');
+          doc.setFillColor(22, 101, 52);
+          doc.rect(margin, currentFrameTop, contentWidth, 1.1, 'F');
+
+          doc.addPage();
+          y = drawAdminHeader(true);
+          currentFrameTop = y;
+          y = drawAdminKwHeaderRow(y, kwInfo, group.items);
+        }
+
+        doc.setFillColor(rowIdx % 2 === 1 ? 250 : 255, rowIdx % 2 === 1 ? 251 : 255, rowIdx % 2 === 1 ? 250 : 255);
+        doc.rect(margin, y, contentWidth, rowH, 'F');
+
+        const compRgb = getPdfCompanyRgb(row.company);
+        doc.setFillColor(compRgb[0], compRgb[1], compRgb[2]);
+        doc.rect(margin, y, 2.1, rowH, 'F');
+
+        let vy = y + 5.1;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        doc.setTextColor(20, 22, 25);
+        doc.text(clientLines, margin + 4.2, vy);
+        vy += clientLines.length * 3.6 + 0.6;
+
+        const compLabel =
+          row.company === 'management' ? 'MANAGEMENT' : row.company === 'foodworks' ? 'FOODWORKS' : 'CATERING';
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.7);
+        const tagW = doc.getTextWidth(compLabel) + 3.4;
+        doc.setFillColor(compRgb[0], compRgb[1], compRgb[2]);
+        doc.roundedRect(margin + 4.2, vy - 2.3, tagW, 3.6, 0.8, 0.8, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.text(compLabel, margin + 5.9, vy + 0.3);
+        vy += 4.2;
+
+        if (locLines.length > 0) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(6.6);
+          doc.setTextColor(96, 102, 112);
+          doc.text(locLines, margin + 4.2, vy);
+        }
+
+        doc.setDrawColor(220, 226, 222);
+        doc.setLineWidth(0.25);
+        doc.line(margin, y + rowH, margin + contentWidth, y + rowH);
+        doc.line(margin + venueColW, y, margin + venueColW, y + rowH);
+
+        kwInfo.dates.forEach((iso, dayIdx) => {
+          const colX = margin + venueColW + dayIdx * dayColW;
+          if (dayIdx > 0) {
+            doc.setDrawColor(228, 232, 229);
+            doc.setLineWidth(0.2);
+            doc.line(colX, y, colX, y + rowH);
+          }
+
+          const slots = measuredByDate[iso] ?? [];
+          if (slots.length === 0) {
+            doc.setDrawColor(200, 206, 202);
+            doc.setLineWidth(0.3);
+            const midX = colX + dayColW / 2;
+            const midY = y + rowH / 2;
+            doc.line(midX - 1.8, midY, midX + 1.8, midY);
+            return;
+          }
+
+          let slotY = y + 2.2;
+          for (const slot of slots) {
+            const { shift, themeId, deptLines, workers, boxH } = slot;
+            const theme = SHIFT_BOX_THEMES[themeId];
+            const bx = colX + 1.4;
+            const bw = dayColW - 2.8;
+
+            // Colored box with crisp border + left accent bar
+            doc.setFillColor(theme.pdfFill[0], theme.pdfFill[1], theme.pdfFill[2]);
+            doc.setDrawColor(theme.pdfBorder[0], theme.pdfBorder[1], theme.pdfBorder[2]);
+            doc.setLineWidth(0.38);
+            doc.roundedRect(bx, slotY, bw, boxH, 1.4, 1.4, 'FD');
+
+            doc.setFillColor(theme.pdfBorder[0], theme.pdfBorder[1], theme.pdfBorder[2]);
+            doc.rect(bx, slotY + 0.8, 1.1, boxH - 1.6, 'F');
+
+            // Time on 1 line
+            const nextDayTag = shift.endTimeApprox <= shift.startTime ? ' +1' : '';
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7.4);
+            doc.setTextColor(20, 22, 25);
+            doc.text(`${shift.startTime}-${shift.endTimeApprox}${nextDayTag}`, bx + 2.3, slotY + 4);
+
+            // Department label
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(6.5);
+            doc.setTextColor(theme.pdfAccentText[0], theme.pdfAccentText[1], theme.pdfAccentText[2]);
+            doc.text(deptLines, bx + 2.3, slotY + 7.2);
+
+            // Vertically stacked Mitarbeiter pills (1 worker per row!)
+            let wy = slotY + 7.2 + deptLines.length * 2.9 - 1.3;
+            if (workers.length === 0) {
+              doc.setFont('helvetica', 'bold');
+              doc.setFontSize(6.3);
+              doc.setTextColor(180, 83, 9);
+              doc.text(lang === 'de' ? 'Offen' : 'Open', bx + 2.3, wy + 2.8);
+            } else {
+              for (const w of workers) {
+                const c = WORKER_BADGE_PDF_COLORS[getWorkerSlot(w)];
+                const px = bx + 2;
+                const pw = bw - 3.2;
+                const ph = 3.6;
+                doc.setFillColor(c.fill[0], c.fill[1], c.fill[2]);
+                doc.setDrawColor(c.border[0], c.border[1], c.border[2]);
+                doc.setLineWidth(0.22);
+                doc.roundedRect(px, wy, pw, ph, 0.9, 0.9, 'FD');
+
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(6.3);
+                doc.setTextColor(c.text[0], c.text[1], c.text[2]);
+                const nameFit = doc.splitTextToSize(compactName(w), pw - 2)[0] || '';
+                doc.text(nameFit, px + 1.3, wy + 2.55);
+                wy += 4.3;
+              }
+            }
+
+            slotY += boxH + 2.2;
+          }
+        });
+
+        y += rowH;
+      });
+    }
+
+    doc.setDrawColor(22, 101, 52);
+    doc.setLineWidth(0.65);
+    doc.rect(margin, currentFrameTop, contentWidth, y - currentFrameTop, 'S');
+    doc.setFillColor(22, 101, 52);
+    doc.rect(margin, currentFrameTop, contentWidth, 1.2, 'F');
+
+    y += 6;
+  }
+
+  // Compact Roster Summary below the KW Calendar Matrix
+  if (sorted.length > 0) {
+    y = ensureSpace(doc, y, 28);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(22, 101, 52);
+    doc.text(
+      pdfText(lang === 'de' ? 'EINSATZ- & TEAM-ÜBERSICHT' : 'SHIFT & STAFF SUMMARY'),
+      margin,
+      y + 2.5
+    );
+
+    autoTable(doc, {
+      startY: y + 4.5,
+      margin: { left: margin, right: margin },
+      styles: { fontSize: 7.6, cellPadding: 2.1, textColor: [32, 35, 40], overflow: 'linebreak' },
+      headStyles: { fillColor: [22, 101, 52], textColor: [255, 255, 255], fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [248, 250, 249] },
+      head: [
+        [
+          lang === 'de' ? 'KW / Datum' : 'KW / Date',
+          lang === 'de' ? 'Zeit' : 'Time',
+          lang === 'de' ? 'Kunde & Ort' : 'Client & Location',
+          lang === 'de' ? 'Abteilung' : 'Department',
+          lang === 'de' ? 'Eingeteilte Mitarbeiter' : 'Assigned Staff',
+          lang === 'de' ? 'Kleidung / Hinweis' : 'Dress / Notes',
+        ],
+      ],
+      body: sorted.map((s) => {
+        const kw = getIsoWeekFromIso(s.date).label;
+        const nextDay = s.endTimeApprox <= s.startTime ? ' (+1)' : '';
+        const names = s.assignedStaffIds
+          .map((id) => staff.find((u) => u.id === id))
+          .filter((u): u is StaffUser => Boolean(u))
+          .map((u) => pdfText(fullName(u)));
+        const extras = [s.dressCode, s.contactPerson, s.notes].map(pdfText).filter(Boolean);
+        return [
+          `${kw} · ${pdfText(formatShortDate(s.date, lang))}`,
+          `${s.startTime}-${s.endTimeApprox}${nextDay}`,
+          `${pdfText(s.client)}\n${pdfText(s.location)}`,
+          pdfText(localizeDepartment(s.department, lang)),
+          names.length > 0 ? names.join('\n') : lang === 'de' ? 'Offen' : 'Open',
+          extras.join('\n') || '-',
+        ];
+      }),
+    });
+  }
+
+  drawFooterOnAllPages(doc, settings, lang);
+  return downloadPdfDoc(
+    doc,
+    `MM_Connect_Admin_Dienstplan_${safeFilename(resolvedTitle) || new Date().toISOString().slice(0, 10)}.pdf`
+  );
 }
