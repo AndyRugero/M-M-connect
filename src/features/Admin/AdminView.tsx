@@ -118,7 +118,7 @@ interface AdminViewProps {
     notes: string;
     adminUnlocked: boolean;
   }) => void;
-  onCreateShift: (shift: Omit<ShiftItem, 'id' | 'updatedAt'>, notifyTeam: boolean) => void;
+  onCreateShift: (shift: Omit<ShiftItem, 'id' | 'updatedAt'>, notifyTeam: boolean) => string | void;
   onUpdateShift: (shiftId: string, patch: Partial<ShiftItem>) => void;
   onDeleteShift: (shiftId: string) => void;
   onUpdateHours: (entryId: string, patch: Partial<HoursEntry>) => void;

@@ -1060,58 +1060,6 @@ export function openWorkerSchedulePdf({
     y += 6;
   }
 
-  // Compact Details & Dress Code / Contact Reference below the Calendar Grid
-  if (sorted.length > 0) {
-    y = ensureSpace(doc, y, 28);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(22, 101, 52);
-    doc.text(
-      pdfText(
-        lang === 'de'
-          ? 'DETAILS, ARBEITSKLEIDUNG & ANSPRECHPARTNER'
-          : 'SHIFT DETAILS, DRESS CODE & CONTACTS'
-      ),
-      margin,
-      y + 2.5
-    );
-
-    autoTable(doc, {
-      startY: y + 4.5,
-      margin: { left: margin, right: margin },
-      styles: { fontSize: 7.8, cellPadding: 2.2, textColor: [32, 35, 40], overflow: 'linebreak' },
-      headStyles: { fillColor: [22, 101, 52], textColor: [255, 255, 255], fontStyle: 'bold' },
-      alternateRowStyles: { fillColor: [248, 250, 249] },
-      head: [
-        [
-          lang === 'de' ? 'KW / Datum' : 'KW / Date',
-          lang === 'de' ? 'Zeit' : 'Time',
-          lang === 'de' ? 'Kunde & Adresse' : 'Client & Address',
-          lang === 'de' ? 'Bereich' : 'Department',
-          lang === 'de' ? 'Arbeitskleidung' : 'Dress Code',
-          lang === 'de' ? 'Kontakt & Hinweis' : 'Contact & Notes',
-        ],
-      ],
-      body: sorted.map((e) => {
-        const kw = getIsoWeekFromIso(e.date).label;
-        const nextDay = e.endTimeApprox <= e.startTime ? ` (+1)` : '';
-        const deptCell = e.specialTask
-          ? `${pdfText(localizeDepartment(e.department, lang))} [${pdfText(e.specialTask)}]`
-          : pdfText(localizeDepartment(e.department, lang));
-        const contactParts = [e.contactPerson, e.notes].map(pdfText).filter(Boolean);
-        return [
-          `${kw} · ${pdfText(formatShortDate(e.date, lang))}`,
-          `${e.startTime}-${e.endTimeApprox}${nextDay}`,
-          `${pdfText(e.client)}\n${pdfText(e.location)}`,
-          deptCell,
-          pdfText(e.dressCode) || '-',
-          contactParts.join('\n') || '-',
-        ];
-      }),
-    });
-    y = getLastTableY(doc, y + 24);
-  }
-
   const specialTasks: SpecialTaskPdfItem[] = sorted
     .filter((e) => Boolean(e.specialTask && e.specialTask.trim()))
     .map((e) => ({
@@ -1819,54 +1767,6 @@ export function openAdminKwSchedulePdf({
     doc.rect(margin, currentFrameTop, contentWidth, 1.2, 'F');
 
     y += 6;
-  }
-
-  // Compact Roster Summary below the KW Calendar Matrix
-  if (sorted.length > 0) {
-    y = ensureSpace(doc, y, 28);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(22, 101, 52);
-    doc.text(
-      pdfText(lang === 'de' ? 'EINSATZ- & TEAM-ÜBERSICHT' : 'SHIFT & STAFF SUMMARY'),
-      margin,
-      y + 2.5
-    );
-
-    autoTable(doc, {
-      startY: y + 4.5,
-      margin: { left: margin, right: margin },
-      styles: { fontSize: 7.6, cellPadding: 2.1, textColor: [32, 35, 40], overflow: 'linebreak' },
-      headStyles: { fillColor: [22, 101, 52], textColor: [255, 255, 255], fontStyle: 'bold' },
-      alternateRowStyles: { fillColor: [248, 250, 249] },
-      head: [
-        [
-          lang === 'de' ? 'KW / Datum' : 'KW / Date',
-          lang === 'de' ? 'Zeit' : 'Time',
-          lang === 'de' ? 'Kunde & Ort' : 'Client & Location',
-          lang === 'de' ? 'Abteilung' : 'Department',
-          lang === 'de' ? 'Eingeteilte Mitarbeiter' : 'Assigned Staff',
-          lang === 'de' ? 'Kleidung / Hinweis' : 'Dress / Notes',
-        ],
-      ],
-      body: sorted.map((s) => {
-        const kw = getIsoWeekFromIso(s.date).label;
-        const nextDay = s.endTimeApprox <= s.startTime ? ' (+1)' : '';
-        const names = s.assignedStaffIds
-          .map((id) => staff.find((u) => u.id === id))
-          .filter((u): u is StaffUser => Boolean(u))
-          .map((u) => pdfText(fullName(u)));
-        const extras = [s.dressCode, s.contactPerson, s.notes].map(pdfText).filter(Boolean);
-        return [
-          `${kw} · ${pdfText(formatShortDate(s.date, lang))}`,
-          `${s.startTime}-${s.endTimeApprox}${nextDay}`,
-          `${pdfText(s.client)}\n${pdfText(s.location)}`,
-          pdfText(localizeDepartment(s.department, lang)),
-          names.length > 0 ? names.join('\n') : lang === 'de' ? 'Offen' : 'Open',
-          extras.join('\n') || '-',
-        ];
-      }),
-    });
   }
 
   drawFooterOnAllPages(doc, settings, lang);

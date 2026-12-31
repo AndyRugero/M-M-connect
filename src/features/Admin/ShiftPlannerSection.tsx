@@ -43,7 +43,7 @@ import { openCateringDayPdf, openWorkerSchedulePdf } from '../../lib/pdfExport';
 import { findWorkerOverlap } from '../../lib/shiftConflictUtils';
 import { getNextWeekPlanningWindow } from '../Availability/availabilityUtils';
 import AktuelleEinteilungTable from './AktuelleEinteilungTable';
-import KwDienstplanBuilder from './KwDienstplanBuilder';
+import KwDienstplanBuilder, { type AutoSaveBatchInfo } from './KwDienstplanBuilder';
 import MitarbeiterVerfuegbarkeitPanel from './MitarbeiterVerfuegbarkeitPanel';
 
 type PlannerMode = 'kw_plan' | 'availability' | 'single_worker' | 'catering_day';
@@ -96,7 +96,7 @@ interface ShiftPlannerSectionProps {
   vacations: VacationRequest[];
   availabilityPlans: WeeklyAvailabilityPlan[];
   settings: CompanySettings;
-  onCreateShift: (shift: Omit<ShiftItem, 'id' | 'updatedAt'>, notifyTeam: boolean) => void;
+  onCreateShift: (shift: Omit<ShiftItem, 'id' | 'updatedAt'>, notifyTeam: boolean) => string | void;
   onUpdateShift: (shiftId: string, patch: Partial<ShiftItem>) => void;
   onDeleteShift: (shiftId: string) => void;
   onSendNotice: (notice: {
@@ -140,18 +140,14 @@ export default function ShiftPlannerSection({
   const [toast, setToast] = useState<string | null>(null);
   const [conflictAlert, setConflictAlert] = useState<string | null>(null);
   const kwPlannerRef = useRef<HTMLDivElement>(null);
-  const kwSaveRef = useRef<(() => void) | null>(null);
+  const kwPushNotifyRef = useRef<(() => void) | null>(null);
+  const kwNewSlotRef = useRef<(() => void) | null>(null);
   const kwFocusEditorRef = useRef<(() => void) | null>(null);
-  const [draftPreviewShifts, setDraftPreviewShifts] = useState<ShiftItem[]>([]);
-  const [draftPreviewKw, setDraftPreviewKw] = useState<{ year: number; kw: number } | null>(null);
+  const [autoSaveInfo, setAutoSaveInfo] = useState<AutoSaveBatchInfo | null>(null);
 
-  const handleDraftShiftsChange = useCallback(
-    (drafts: ShiftItem[], kw: { year: number; kw: number } | null) => {
-      setDraftPreviewShifts(drafts);
-      setDraftPreviewKw(kw);
-    },
-    []
-  );
+  const handleAutoSaveChange = useCallback((info: AutoSaveBatchInfo | null) => {
+    setAutoSaveInfo(info);
+  }, []);
 
   // ==================== MODE 1: SINGLE WORKER BY CALENDAR DAYS ====================
   const [weekOffset, setWeekOffset] = useState(0);
@@ -582,10 +578,10 @@ export default function ShiftPlannerSection({
     <AktuelleEinteilungTable
       lang={lang}
       shifts={shifts}
-      draftShifts={draftPreviewShifts}
-      draftKw={draftPreviewKw}
-      onSaveDraftPlan={() => kwSaveRef.current?.()}
-      onChangeDraftPlan={() => {
+      autoSaveInfo={autoSaveInfo}
+      onSendPushNotifications={() => kwPushNotifyRef.current?.()}
+      onStartNewShiftSlot={() => kwNewSlotRef.current?.()}
+      onChangePlan={() => {
         if (kwFocusEditorRef.current) kwFocusEditorRef.current();
         else kwPlannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }}
@@ -681,10 +677,13 @@ export default function ShiftPlannerSection({
               shifts={shifts}
               availabilityPlans={availabilityPlans}
               settings={settings}
-              onDraftShiftsChange={handleDraftShiftsChange}
-              saveActionRef={kwSaveRef}
+              onAutoSaveChange={handleAutoSaveChange}
+              pushNotifyActionRef={kwPushNotifyRef}
+              newSlotActionRef={kwNewSlotRef}
               focusEditorRef={kwFocusEditorRef}
               onCreateShift={onCreateShift}
+              onUpdateShift={onUpdateShift}
+              onDeleteShift={onDeleteShift}
               onSendNotice={onSendNotice}
             />
           </div>
@@ -706,9 +705,11 @@ export default function ShiftPlannerSection({
         />
       )}
 
-      {/* ==================== SINGLE WORKER CALENDAR DAYS (OPENED FROM AVAILABILITY POPUP) ==================== */}
+      {/* ==================== SINGLE WORKER CALENDAR DAYS (LIVE CALENDAR ABOVE + WORKER SHIFT CREATOR BELOW) ==================== */}
       {mode === 'single_worker' && (
-        <section className="card">
+        <>
+          {einteilungSection}
+          <section className="card">
           <div className="ui-card-head" style={{ flexWrap: 'wrap', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <button
@@ -1183,6 +1184,7 @@ export default function ShiftPlannerSection({
             </div>
           </div>
         </section>
+        </>
       )}
 
       {/* ==================== MODE 2: CATERING DAY / EVENT ROSTER ==================== */}
@@ -1723,8 +1725,8 @@ export default function ShiftPlannerSection({
         </section>
       )}
 
-      {/* Show live Einteilung table below secondary planner modes too */}
-      {(mode === 'single_worker' || mode === 'catering_day') && einteilungSection}
+      {/* Show live Einteilung table below Catering Day mode too */}
+      {mode === 'catering_day' && einteilungSection}
 
       {/* Quick Edit Shift Modal */}
       {editingShift && (() => {

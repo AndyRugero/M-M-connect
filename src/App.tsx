@@ -630,7 +630,7 @@ export default function App() {
     if (!isDemo) apiFetch(`/admin/availability/${plan.userId}`, { method: 'PATCH', body: plan });
   };
 
-  const handleCreateShift = (shift: Omit<ShiftItem, 'id' | 'updatedAt'>, notifyTeam: boolean) => {
+  const handleCreateShift = (shift: Omit<ShiftItem, 'id' | 'updatedAt'>, notifyTeam: boolean): string => {
     const now = new Date().toISOString();
     const created: ShiftItem = { ...shift, id: createClientId('sh'), updatedAt: now };
     setWorkspace((prev) => {
@@ -665,6 +665,7 @@ export default function App() {
         }
       });
     }
+    return created.id;
   };
 
   const handleUpdateShift = (shiftId: string, patch: Partial<ShiftItem>) => {

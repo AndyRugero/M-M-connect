@@ -891,6 +891,16 @@
   background: linear-gradient(90deg, rgba(232, 91, 42, 0.2) 0%, rgba(252, 106, 34, 0.08) 100%);
 }
 
+.mm-et-draft-bar.is-autosaved {
+  border-top-color: #166534;
+  background: linear-gradient(90deg, rgba(22, 101, 52, 0.09) 0%, rgba(232, 91, 42, 0.04) 100%);
+}
+
+:root[data-theme='dark'] .mm-et-draft-bar.is-autosaved {
+  border-top-color: #2ea86f;
+  background: linear-gradient(90deg, rgba(22, 101, 52, 0.22) 0%, rgba(232, 91, 42, 0.08) 100%);
+}
+
 .mm-et-draft-bar-info {
   display: inline-flex;
   align-items: center;

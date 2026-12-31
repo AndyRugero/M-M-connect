@@ -758,6 +758,26 @@
   gap: 10px;
 }
 
+.mm-kw-autosave-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(22, 101, 52, 0.35);
+  background: rgba(22, 101, 52, 0.1);
+  color: #166534;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+:root[data-theme='dark'] .mm-kw-autosave-pill {
+  border-color: rgba(46, 168, 111, 0.45);
+  background: rgba(46, 168, 111, 0.18);
+  color: #86efac;
+}
+
 /* Live unsaved draft shift pill inside green M&M Calendar */
 .mm-cal-shift-pill--draft {
   background: rgba(232, 91, 42, 0.14) !important;

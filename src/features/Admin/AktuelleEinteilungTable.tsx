@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Check,
+  BellRing,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -13,6 +14,7 @@ import {
   MapPin,
   Plus,
   Search,
+  Send,
   Trash2,
 } from 'lucide-react';
 import { formatShortDate, type AppLanguage } from '@mm/shared';
@@ -38,14 +40,16 @@ import { openAdminKwSchedulePdf, openCateringDayPdf } from '../../lib/pdfExport'
 import { getTodayIso } from '../Calendar/calendarUtils';
 import './AktuelleEinteilungTable.css';
 
+import type { AutoSaveBatchInfo } from './KwDienstplanBuilder';
+
 interface AktuelleEinteilungTableProps {
   lang: AppLanguage;
   shifts: ShiftItem[];
-  /** Live unsaved preview shifts from KwDienstplanBuilder shown immediately before Save */
-  draftShifts?: ShiftItem[];
-  draftKw?: { year: number; kw: number } | null;
-  onSaveDraftPlan?: () => void;
-  onChangeDraftPlan?: () => void;
+  /** Live auto-save status from KwDienstplanBuilder */
+  autoSaveInfo?: AutoSaveBatchInfo | null;
+  onSendPushNotifications?: () => void;
+  onStartNewShiftSlot?: () => void;
+  onChangePlan?: () => void;
   staff: StaffUser[];
   activeStaff: StaffUser[];
   settings: CompanySettings;
@@ -79,10 +83,10 @@ function formatDayShort(iso: string): string {
 export default function AktuelleEinteilungTable({
   lang,
   shifts,
-  draftShifts = [],
-  draftKw = null,
-  onSaveDraftPlan,
-  onChangeDraftPlan,
+  autoSaveInfo = null,
+  onSendPushNotifications,
+  onStartNewShiftSlot,
+  onChangePlan,
   staff,
   activeStaff,
   settings,
@@ -174,13 +178,13 @@ export default function AktuelleEinteilungTable({
     }
   }, [didAutoSnap, shifts, todayIso]);
 
-  // Auto-snap Aktuelle Einteilung to the KW being actively drafted so changes appear IMMEDIATELY!
+  // Auto-snap Aktuelle Einteilung to the KW being actively auto-saved below so changes appear IMMEDIATELY!
   useEffect(() => {
-    if (draftKw && draftShifts.length > 0) {
-      setSelectedKwYear(draftKw.year);
-      setSelectedKwNum(draftKw.kw);
+    if (autoSaveInfo && autoSaveInfo.shiftCount > 0) {
+      setSelectedKwYear(autoSaveInfo.kwYear);
+      setSelectedKwNum(autoSaveInfo.kwNum);
     }
-  }, [draftKw?.year, draftKw?.kw, draftShifts.length]);
+  }, [autoSaveInfo?.kwYear, autoSaveInfo?.kwNum, autoSaveInfo?.shiftCount]);
 
   const stepKw = (delta: number) => {
     let nextYear = selectedKwYear;
@@ -226,22 +230,11 @@ export default function AktuelleEinteilungTable({
       .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
   }, [shifts, staff, search, companyFilter, staffFilter]);
 
-  // Shifts in the selected KW for the compact KW Matrix (merged with live unsaved draft preview!)
+  // Shifts in the selected KW for the compact KW Matrix
   const activeWeekDateSet = useMemo(() => new Set(activeWeek.dates), [activeWeek.dates]);
-  const savedMatrixShifts = useMemo(
+  const matrixShifts = useMemo(
     () => baseFilteredShifts.filter((s) => activeWeekDateSet.has(s.date)),
     [baseFilteredShifts, activeWeekDateSet]
-  );
-  const draftMatrixShifts = useMemo(
-    () => draftShifts.filter((s) => activeWeekDateSet.has(s.date)),
-    [draftShifts, activeWeekDateSet]
-  );
-  const matrixShifts = useMemo(
-    () =>
-      [...savedMatrixShifts, ...draftMatrixShifts].sort((a, b) =>
-        `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`)
-      ),
-    [savedMatrixShifts, draftMatrixShifts]
   );
 
   // Group matrix rows by (Client + Location + Company) so multiple days at e.g. Rainer Hotel share ONE compact row!
@@ -626,34 +619,22 @@ export default function AktuelleEinteilungTable({
                               {cellShifts.map((s, sIdx) => {
                                 const workers = resolveWorkers(s.assignedStaffIds);
                                 const theme = cellThemes[sIdx];
-                                const isDraft = s.id.startsWith('draft-kw-');
                                 return (
                                   <button
                                     key={s.id}
                                     type="button"
-                                    className={`mm-et-slot mm-et-theme--${theme} ${isDraft ? 'mm-et-slot--draft' : ''}`}
-                                    onClick={() => (isDraft ? onChangeDraftPlan?.() : onEditShift({ ...s }))}
-                                    title={`${isDraft ? (lang === 'de' ? '[Vorschau] ' : '[Draft] ') : ''}${s.client} · ${s.startTime}–${s.endTimeApprox} · ${s.department} · ${workers.map((w) => fullName(w)).join(', ')}`}
+                                    className={`mm-et-slot mm-et-theme--${theme}`}
+                                    onClick={() => onEditShift({ ...s })}
+                                    title={`${s.client} · ${s.startTime}–${s.endTimeApprox} · ${s.department} · ${workers.map((w) => fullName(w)).join(', ')}`}
                                   >
                                     <div className="mm-et-slot-top">
                                       <span className="mm-et-slot-time">
                                         {s.startTime}–{s.endTimeApprox}
                                       </span>
-                                      {isDraft ? (
-                                        <span className="mm-et-draft-pill">
-                                          {lang === 'de' ? 'Vorschau' : 'Draft'}
-                                        </span>
-                                      ) : (
-                                        <span className="mm-et-slot-dept">
-                                          {localizeDepartment(s.department, lang)}
-                                        </span>
-                                      )}
-                                    </div>
-                                    {isDraft && (
                                       <span className="mm-et-slot-dept">
                                         {localizeDepartment(s.department, lang)}
                                       </span>
-                                    )}
+                                    </div>
                                     <div className="mm-et-slot-people mm-et-slot-people--vertical">
                                       {workers.length === 0 ? (
                                         <span className="mm-et-open-tag">
@@ -790,42 +771,63 @@ export default function AktuelleEinteilungTable({
         </div>
       )}
 
-      {/* LIVE DRAFT PREVIEW BAR — Orange "Save Plan" & "Change Plan" directly on the Calendar! */}
-      {draftShifts.length > 0 && (
-        <div className="mm-et-draft-bar" role="region" aria-label={lang === 'de' ? 'Dienstplan-Vorschau' : 'Schedule Preview'}>
+      {/* LIVE AUTO-SAVED BAR — shows live auto-save status + Orange Push Notification Send button */}
+      {(autoSaveInfo || (onSendPushNotifications && matrixShifts.length > 0)) && (
+        <div
+          className={`mm-et-draft-bar ${autoSaveInfo ? 'is-autosaved' : ''}`}
+          role="region"
+          aria-label={lang === 'de' ? 'Dienstplan Status' : 'Schedule Status'}
+        >
           <div className="mm-et-draft-bar-info">
-            <span className="mm-et-draft-dot" aria-hidden="true" />
-            <span>
-              <strong>
-                {lang === 'de'
-                  ? `Live-Vorschau: ${draftShifts.length} ${draftShifts.length === 1 ? 'neuer Dienst' : 'neue Dienste'}`
-                  : `Live Preview: ${draftShifts.length} draft ${draftShifts.length === 1 ? 'shift' : 'shifts'}`}
-              </strong>{' '}
-              <span className="mm-et-draft-sub">
-                {lang === 'de' ? '(noch nicht gespeichert)' : '(not saved yet)'}
-              </span>
-            </span>
+            {autoSaveInfo ? (
+              <>
+                <CheckCircle2 size={15} style={{ color: '#166534', flexShrink: 0 }} aria-hidden="true" />
+                <span>
+                  <strong>
+                    {lang === 'de'
+                      ? `Automatisch gespeichert · ${autoSaveInfo.shiftCount} ${autoSaveInfo.shiftCount === 1 ? 'Dienst' : 'Dienste'} (${autoSaveInfo.kwLabel})`
+                      : `Auto-saved live · ${autoSaveInfo.shiftCount} ${autoSaveInfo.shiftCount === 1 ? 'shift' : 'shifts'} (${autoSaveInfo.kwLabel})`}
+                  </strong>
+                </span>
+              </>
+            ) : (
+              <>
+                <BellRing size={14} style={{ color: '#e85b2a', flexShrink: 0 }} aria-hidden="true" />
+                <span>
+                  <strong>{activeWeek.label}</strong>{' '}
+                  <span className="mm-et-draft-sub">
+                    {lang === 'de'
+                      ? `${matrixShifts.length} Dienste gespeichert · bereit für Push-Benachrichtigung`
+                      : `${matrixShifts.length} shifts saved · ready to send push notification`}
+                  </span>
+                </span>
+              </>
+            )}
           </div>
 
           <div className="mm-et-draft-bar-actions">
-            {onChangeDraftPlan && (
-              <button
-                type="button"
-                className="btn btn--secondary btn--sm"
-                onClick={onChangeDraftPlan}
-              >
+            {autoSaveInfo && onChangePlan && (
+              <button type="button" className="btn btn--secondary btn--sm" onClick={onChangePlan}>
                 <Edit3 size={13} aria-hidden="true" />
                 <span>{lang === 'de' ? 'Plan ändern' : 'Change Plan'}</span>
               </button>
             )}
-            {onSaveDraftPlan && (
+            {autoSaveInfo && onStartNewShiftSlot && (
+              <button type="button" className="btn btn--secondary btn--sm" onClick={onStartNewShiftSlot}>
+                <Plus size={13} aria-hidden="true" />
+                <span>{lang === 'de' ? 'Neuer Dienst' : 'New Shift'}</span>
+              </button>
+            )}
+            {onSendPushNotifications && (
               <button
                 type="button"
                 className="btn btn--orange btn--sm mm-et-draft-save-btn"
-                onClick={onSaveDraftPlan}
+                onClick={onSendPushNotifications}
               >
-                <Check size={14} strokeWidth={3} aria-hidden="true" />
-                <span>{lang === 'de' ? 'Plan speichern' : 'Save Plan'}</span>
+                <Send size={13} aria-hidden="true" />
+                <span>
+                  {lang === 'de' ? 'Push-Benachrichtigung senden' : 'Send Push Notification'}
+                </span>
               </button>
             )}
           </div>
