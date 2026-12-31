@@ -5,6 +5,7 @@ import {
   findExistingOverlapKeys,
   findWorkerOverlap,
   getShiftTimeOfDay,
+  suggestNextShiftSlot,
 } from './shiftConflictUtils';
 
 function makeShift(partial: Partial<ShiftItem> & Pick<ShiftItem, 'id' | 'date' | 'startTime' | 'endTimeApprox' | 'client' | 'assignedStaffIds'>): ShiftItem {
@@ -114,5 +115,60 @@ describe('shiftConflictUtils (double-booking prevention)', () => {
         { date: '2026-12-29', startTime: '06:00', endTimeApprox: '14:00' }
       )
     ).toBe(false);
+  });
+
+  it('suggests non-overlapping evening hours (17:00–22:00) when Lukas works morning 06:00–16:00', () => {
+    const existing = [
+      makeShift({
+        id: 'sh-lukas-am',
+        date: '2027-01-04',
+        startTime: '06:00',
+        endTimeApprox: '16:00',
+        client: 'DO & CO · DMG (Dampfmühlgasse)',
+        department: 'Warme Küche',
+        assignedStaffIds: [lukas],
+      }),
+    ];
+
+    const slot = suggestNextShiftSlot(['2027-01-04'], [lukas], existing);
+    expect(slot).toEqual({ startTime: '17:00', endTimeApprox: '22:00' });
+    expect(
+      findWorkerOverlap(lukas, { date: '2027-01-04', ...slot }, existing)
+    ).toBeNull();
+  });
+
+  it('skips 17:00–22:00 and suggests 18:00–23:00 if morning shift runs until 17:30', () => {
+    const existing = [
+      makeShift({
+        id: 'sh-lukas-long',
+        date: '2027-01-04',
+        startTime: '06:00',
+        endTimeApprox: '17:30',
+        client: 'DO & CO · DMG',
+        assignedStaffIds: [lukas],
+      }),
+    ];
+
+    const slot = suggestNextShiftSlot(['2027-01-04'], [lukas], existing);
+    expect(slot).toEqual({ startTime: '18:00', endTimeApprox: '23:00' });
+    expect(
+      findWorkerOverlap(lukas, { date: '2027-01-04', ...slot }, existing)
+    ).toBeNull();
+  });
+
+  it('suggests daytime hours (06:00–14:00) when only an evening shift is booked', () => {
+    const existing = [
+      makeShift({
+        id: 'sh-berrin-pm',
+        date: '2026-12-29',
+        startTime: '17:00',
+        endTimeApprox: '21:00',
+        client: 'Rainer Hotel Management GmbH',
+        assignedStaffIds: [berrin],
+      }),
+    ];
+
+    const slot = suggestNextShiftSlot(['2026-12-29'], [berrin], existing);
+    expect(slot).toEqual({ startTime: '06:00', endTimeApprox: '14:00' });
   });
 });

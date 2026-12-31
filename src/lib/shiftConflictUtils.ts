@@ -128,11 +128,97 @@ export function findExistingOverlapKeys(shifts: ShiftItem[]): Map<string, ShiftI
   return conflictMap;
 }
 
-/** Classify a shift's time of day for clean visual separation (Früh / Mittag / Abend / Nacht). */
+/** Classify a shift's time of day for clean visual separation. */
 export function getShiftTimeOfDay(startTime: string): 'morning' | 'midday' | 'evening' | 'night' {
   const mins = timeToMinutes(startTime);
   if (mins >= 300 && mins < 690) return 'morning'; // 05:00–11:29
   if (mins >= 690 && mins < 960) return 'midday'; // 11:30–15:59
   if (mins >= 960 && mins < 1320) return 'evening'; // 16:00–21:59
   return 'night'; // 22:00–04:59
+}
+
+export interface TimeSlotPreset {
+  startTime: string;
+  endTimeApprox: string;
+}
+
+/** Clean 1-click 24h time presets for fast morning/day/evening scheduling. */
+export const SHIFT_TIME_PRESETS: ReadonlyArray<TimeSlotPreset> = [
+  { startTime: '06:00', endTimeApprox: '14:00' },
+  { startTime: '06:00', endTimeApprox: '16:00' },
+  { startTime: '11:00', endTimeApprox: '17:00' },
+  { startTime: '17:00', endTimeApprox: '22:00' },
+  { startTime: '18:00', endTimeApprox: '00:00' },
+];
+
+const EVENING_FIRST_CANDIDATES: ReadonlyArray<TimeSlotPreset> = [
+  { startTime: '17:00', endTimeApprox: '22:00' },
+  { startTime: '18:00', endTimeApprox: '23:00' },
+  { startTime: '18:00', endTimeApprox: '00:00' },
+  { startTime: '19:00', endTimeApprox: '23:30' },
+  { startTime: '16:00', endTimeApprox: '21:00' },
+  { startTime: '14:00', endTimeApprox: '20:00' },
+  { startTime: '20:00', endTimeApprox: '00:00' },
+  { startTime: '22:00', endTimeApprox: '02:00' },
+  { startTime: '06:00', endTimeApprox: '14:00' },
+  { startTime: '06:00', endTimeApprox: '12:00' },
+];
+
+const DAYTIME_FIRST_CANDIDATES: ReadonlyArray<TimeSlotPreset> = [
+  { startTime: '06:00', endTimeApprox: '14:00' },
+  { startTime: '06:00', endTimeApprox: '16:00' },
+  { startTime: '08:00', endTimeApprox: '14:00' },
+  { startTime: '10:00', endTimeApprox: '16:00' },
+  { startTime: '11:00', endTimeApprox: '16:00' },
+  { startTime: '12:00', endTimeApprox: '17:00' },
+  { startTime: '18:00', endTimeApprox: '00:00' },
+  { startTime: '22:00', endTimeApprox: '02:00' },
+];
+
+/**
+ * Pick a clean, non-overlapping 2nd shift time slot on the given date(s) for the chosen worker(s).
+ * - If a morning/day shift already exists (e.g. 06:00–16:00), suggests evening hours (17:00–22:00).
+ * - If only an evening shift exists (e.g. 17:00–21:00), suggests daytime hours (06:00–14:00).
+ * - If the day is completely free, returns fallbackStart / fallbackEnd (06:00–16:00).
+ */
+export function suggestNextShiftSlot(
+  dates: string[],
+  staffIds: string[],
+  existingShifts: ShiftItem[],
+  fallbackStart = '06:00',
+  fallbackEnd = '16:00'
+): TimeSlotPreset {
+  if (dates.length === 0) {
+    return { startTime: fallbackStart, endTimeApprox: fallbackEnd };
+  }
+
+  const dateSet = new Set(dates);
+  const relevantShifts = existingShifts.filter((s) => {
+    if (!dateSet.has(s.date)) return false;
+    if (staffIds.length === 0) return true;
+    return s.assignedStaffIds.some((id) => staffIds.includes(id));
+  });
+
+  if (relevantShifts.length === 0) {
+    return { startTime: fallbackStart, endTimeApprox: fallbackEnd };
+  }
+
+  const hasDaytimeShift = relevantShifts.some((s) => timeToMinutes(s.startTime) < 15 * 60);
+  const candidates = hasDaytimeShift ? EVENING_FIRST_CANDIDATES : DAYTIME_FIRST_CANDIDATES;
+
+  for (const cand of candidates) {
+    const overlapsAny = dates.some((date) =>
+      relevantShifts.some((s) =>
+        doIntervalsOverlap(
+          { date, startTime: cand.startTime, endTimeApprox: cand.endTimeApprox },
+          s
+        )
+      )
+    );
+    if (!overlapsAny) {
+      return cand;
+    }
+  }
+
+  return { startTime: '17:00', endTimeApprox: '22:00' };
 }

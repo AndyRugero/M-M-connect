@@ -429,6 +429,85 @@
   color: #090a0d;
 }
 
+/* 1-click 24h Time Presets row */
+.mm-kw-time-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius-tile);
+  border: 1.5px solid rgba(232, 91, 42, 0.25);
+  background: rgba(232, 91, 42, 0.04);
+}
+
+:root[data-theme='dark'] .mm-kw-time-chips {
+  border-color: rgba(240, 101, 52, 0.32);
+  background: rgba(232, 91, 42, 0.09);
+}
+
+.mm-kw-time-chip {
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(232, 91, 42, 0.35);
+  background: var(--canvas);
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+.mm-kw-time-chip:hover {
+  border-color: #e85b2a;
+  background: rgba(232, 91, 42, 0.1);
+}
+
+.mm-kw-time-chip.is-active {
+  background: #e85b2a;
+  border-color: #c2410c;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(232, 91, 42, 0.26);
+}
+
+:root[data-theme='dark'] .mm-kw-time-chip {
+  border-color: rgba(240, 101, 52, 0.42);
+}
+
+:root[data-theme='dark'] .mm-kw-time-chip.is-active {
+  background: #e85b2a;
+  border-color: #fb923c;
+  color: #ffffff;
+}
+
+.mm-kw-second-shift-btn {
+  border-color: rgba(22, 101, 52, 0.45) !important;
+  background: rgba(22, 101, 52, 0.1) !important;
+  color: #14532d !important;
+  font-weight: 800 !important;
+}
+
+.mm-kw-second-shift-btn:hover {
+  background: #166534 !important;
+  border-color: #166534 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .mm-kw-second-shift-btn {
+  border-color: rgba(46, 168, 111, 0.5) !important;
+  background: rgba(46, 168, 111, 0.18) !important;
+  color: #86efac !important;
+}
+
+:root[data-theme='dark'] .mm-kw-second-shift-btn:hover {
+  background: #1d7a46 !important;
+  border-color: #2ea86f !important;
+  color: #ffffff !important;
+}
+
 .mm-kw-extra-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

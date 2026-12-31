@@ -36,7 +36,12 @@ import {
   groupCellsIntoKwRows,
   listKwWeeksForYear,
 } from '../../lib/kwUtils';
-import { findWorkerOverlap, type ShiftOverlapConflict } from '../../lib/shiftConflictUtils';
+import {
+  SHIFT_TIME_PRESETS,
+  findWorkerOverlap,
+  suggestNextShiftSlot,
+  type ShiftOverlapConflict,
+} from '../../lib/shiftConflictUtils';
 import {
   buildMonthGrid,
   formatMonthTitle,
@@ -76,6 +81,7 @@ interface KwDienstplanBuilderProps {
   onAutoSaveChange?: (info: AutoSaveBatchInfo | null) => void;
   pushNotifyActionRef?: React.MutableRefObject<(() => void) | null>;
   newSlotActionRef?: React.MutableRefObject<(() => void) | null>;
+  addSecondShiftActionRef?: React.MutableRefObject<(() => void) | null>;
   focusEditorRef?: React.MutableRefObject<(() => void) | null>;
   onCreateShift: (shift: Omit<ShiftItem, 'id' | 'updatedAt'>, notifyTeam: boolean) => string | void;
   onUpdateShift: (shiftId: string, patch: Partial<ShiftItem>) => void;
@@ -104,6 +110,7 @@ export default function KwDienstplanBuilder({
   onAutoSaveChange,
   pushNotifyActionRef,
   newSlotActionRef,
+  addSecondShiftActionRef,
   focusEditorRef,
   onCreateShift,
   onUpdateShift,
@@ -112,6 +119,7 @@ export default function KwDienstplanBuilder({
 }: KwDienstplanBuilderProps) {
   const step3Ref = useRef<HTMLDivElement>(null);
   const autoSavedIdsRef = useRef<string[]>([]);
+  const [batchNonce, setBatchNonce] = useState(0);
   const shiftsRef = useRef<ShiftItem[]>(shifts);
   shiftsRef.current = shifts;
   // Default to next calendar week (or KW 01 of next year if at year boundary)
@@ -341,7 +349,7 @@ export default function KwDienstplanBuilder({
   // Shifts excluding the ones currently auto-saved/managed by this active batch (so live edits never conflict with themselves!)
   const otherShifts = useMemo(
     () => shifts.filter((s) => !autoSavedIdsRef.current.includes(s.id)),
-    [shifts]
+    [shifts, batchNonce]
   );
 
   // Check time-overlap conflict for any worker against OTHER existing shifts (using that worker's effective Ab/Bis!)
@@ -404,6 +412,18 @@ export default function KwDienstplanBuilder({
       const next: Record<string, WorkerOverride> = {};
       for (const [uid, cfg] of Object.entries(prev)) {
         next[uid] = { ...cfg, department: nextDept };
+      }
+      return next;
+    });
+  };
+
+  const handleApplyTimePresetToAll = (nextStart: string, nextEnd: string) => {
+    setStartTime(nextStart);
+    setEndTimeApprox(nextEnd);
+    setWorkerOverrides((prev) => {
+      const next: Record<string, WorkerOverride> = {};
+      for (const [uid, cfg] of Object.entries(prev)) {
+        next[uid] = { ...cfg, startTime: nextStart, endTimeApprox: nextEnd };
       }
       return next;
     });
@@ -566,16 +586,40 @@ export default function KwDienstplanBuilder({
     step3Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, []);
 
-  // Lock current auto-saved shifts permanently & start a fresh shift slot (e.g. second time/venue on same day)
+  // Lock current auto-saved shifts permanently & start a fresh shift slot (e.g. different workers/venue)
   const handleStartNewSlot = useCallback(() => {
     autoSavedIdsRef.current = [];
     lastSyncedSigRef.current = '[]';
+    setBatchNonce((n) => n + 1);
     setSelectedStaffIds([]);
     setWorkerOverrides({});
     setSendConflictWarning(null);
     crudRef.current.onAutoSaveChange?.(null);
     step3Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, []);
+
+  // Lock current morning/day shift & immediately open a 2nd non-overlapping shift (e.g. evening) on the SAME day(s) for the SAME worker(s)
+  const handleAddSecondShiftSameDay = useCallback(() => {
+    const suggested = suggestNextShiftSlot(selectedDates, selectedStaffIds, shiftsRef.current, '17:00', '22:00');
+    autoSavedIdsRef.current = [];
+    lastSyncedSigRef.current = '[]';
+    setBatchNonce((n) => n + 1);
+    setStartTime(suggested.startTime);
+    setEndTimeApprox(suggested.endTimeApprox);
+    setWorkerOverrides((prev) => {
+      const next: Record<string, WorkerOverride> = {};
+      for (const [uid, cfg] of Object.entries(prev)) {
+        next[uid] = {
+          ...cfg,
+          startTime: suggested.startTime,
+          endTimeApprox: suggested.endTimeApprox,
+        };
+      }
+      return next;
+    });
+    setSendConflictWarning(null);
+    step3Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [selectedDates, selectedStaffIds]);
 
   // Send Push Notification / mandatory pop-up to every worker in the auto-saved plan (or active KW!)
   const handleSendPushNotifications = () => {
@@ -646,6 +690,7 @@ export default function KwDienstplanBuilder({
     // Lock auto-saved shifts permanently and ready planner for next batch
     autoSavedIdsRef.current = [];
     lastSyncedSigRef.current = '[]';
+    setBatchNonce((n) => n + 1);
     setSelectedStaffIds([]);
     setWorkerOverrides({});
     crudRef.current.onAutoSaveChange?.(null);
@@ -653,16 +698,20 @@ export default function KwDienstplanBuilder({
 
   const pushRef = useRef(handleSendPushNotifications);
   pushRef.current = handleSendPushNotifications;
+  const secondShiftRef = useRef(handleAddSecondShiftSameDay);
+  secondShiftRef.current = handleAddSecondShiftSameDay;
   useEffect(() => {
     if (pushNotifyActionRef) pushNotifyActionRef.current = () => pushRef.current();
     if (newSlotActionRef) newSlotActionRef.current = () => handleStartNewSlot();
+    if (addSecondShiftActionRef) addSecondShiftActionRef.current = () => secondShiftRef.current();
     if (focusEditorRef) focusEditorRef.current = () => handleFocusEditor();
     return () => {
       if (pushNotifyActionRef) pushNotifyActionRef.current = null;
       if (newSlotActionRef) newSlotActionRef.current = null;
+      if (addSecondShiftActionRef) addSecondShiftActionRef.current = null;
       if (focusEditorRef) focusEditorRef.current = null;
     };
-  }, [pushNotifyActionRef, newSlotActionRef, focusEditorRef, handleStartNewSlot, handleFocusEditor]);
+  }, [pushNotifyActionRef, newSlotActionRef, addSecondShiftActionRef, focusEditorRef, handleStartNewSlot, handleFocusEditor]);
 
   return (
     <section className="card card--accent-orange mm-kw-builder">
@@ -1103,6 +1152,27 @@ export default function KwDienstplanBuilder({
             </div>
           </div>
 
+          {/* 1-Click 24h Time Presets for fast morning/day/evening slot switching */}
+          <div className="mm-kw-time-chips">
+            <span className="mm-kw-dept-chips-label">
+              {lang === 'de' ? 'Schnellwahl Zeit:' : 'Quick Hours:'}
+            </span>
+            {SHIFT_TIME_PRESETS.map((preset) => {
+              const active =
+                startTime === preset.startTime && endTimeApprox === preset.endTimeApprox;
+              return (
+                <button
+                  key={`${preset.startTime}-${preset.endTimeApprox}`}
+                  type="button"
+                  className={`mm-kw-time-chip ${active ? 'is-active' : ''}`}
+                  onClick={() => handleApplyTimePresetToAll(preset.startTime, preset.endTimeApprox)}
+                >
+                  {preset.startTime}–{preset.endTimeApprox}
+                </button>
+              );
+            })}
+          </div>
+
           {/* Instant 1-Click Venue Abteilung Chips (e.g. DO & CO DMG -> Warme Küche, Halal, Patisserie, Pre-Cut) */}
           {venueAbteilungen.length > 0 && (
             <div className="mm-kw-dept-chips">
@@ -1391,6 +1461,22 @@ export default function KwDienstplanBuilder({
                 <CheckCircle2 size={14} aria-hidden="true" />
                 {lang === 'de' ? 'Automatisch gespeichert' : 'Auto-saved live'}
               </span>
+            )}
+
+            {desiredBatchShifts.length > 0 && (
+              <button
+                type="button"
+                className="btn btn--secondary btn--lg mm-kw-second-shift-btn"
+                onClick={handleAddSecondShiftSameDay}
+                title={
+                  lang === 'de'
+                    ? 'Weiteren Dienst am selben Tag (z.B. Abendschicht) für dieselben Mitarbeiter hinzufügen'
+                    : 'Add a 2nd shift on the same day (e.g. evening shift) for the same staff'
+                }
+              >
+                <Plus size={15} aria-hidden="true" />
+                {lang === 'de' ? '2. Dienst (selber Tag)' : '2nd Shift (Same Day)'}
+              </button>
             )}
 
             {desiredBatchShifts.length > 0 && (

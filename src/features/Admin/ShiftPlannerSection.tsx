@@ -38,11 +38,12 @@ import KundenPicker from '../../components/KundenPicker';
 import MitarbeiterPicker from '../../components/MitarbeiterPicker';
 import StandortInput from '../../components/StandortInput';
 import TimePicker24, { isNextDayTime } from '../../components/TimePicker24';
+import { getAbteilungenForKunde } from '../../data/kundenList';
 import { localizeDepartment, t } from '../../lib/i18n';
 import { openCateringDayPdf, openWorkerSchedulePdf } from '../../lib/pdfExport';
-import { findWorkerOverlap } from '../../lib/shiftConflictUtils';
+import { SHIFT_TIME_PRESETS, findWorkerOverlap, suggestNextShiftSlot } from '../../lib/shiftConflictUtils';
 import { getNextWeekPlanningWindow } from '../Availability/availabilityUtils';
-import AktuelleEinteilungTable from './AktuelleEinteilungTable';
+import AktuelleEinteilungTable, { type QuickAddShiftSeed } from './AktuelleEinteilungTable';
 import KwDienstplanBuilder, { type AutoSaveBatchInfo } from './KwDienstplanBuilder';
 import MitarbeiterVerfuegbarkeitPanel from './MitarbeiterVerfuegbarkeitPanel';
 
@@ -86,6 +87,20 @@ interface SpecialTaskEntry {
   task: string;
   workerIds: string[];
   detail: string;
+}
+
+interface QuickAddShiftDraft {
+  date: string;
+  company: MmCompanyId;
+  client: string;
+  location: string;
+  department: string;
+  startTime: string;
+  endTimeApprox: string;
+  assignedStaffIds: string[];
+  dressCode: string;
+  notes: string;
+  isSameDaySecondShift: boolean;
 }
 
 interface ShiftPlannerSectionProps {
@@ -142,6 +157,7 @@ export default function ShiftPlannerSection({
   const kwPlannerRef = useRef<HTMLDivElement>(null);
   const kwPushNotifyRef = useRef<(() => void) | null>(null);
   const kwNewSlotRef = useRef<(() => void) | null>(null);
+  const kwAddSecondShiftRef = useRef<(() => void) | null>(null);
   const kwFocusEditorRef = useRef<(() => void) | null>(null);
   const [autoSaveInfo, setAutoSaveInfo] = useState<AutoSaveBatchInfo | null>(null);
 
@@ -198,8 +214,28 @@ export default function ShiftPlannerSection({
   const [cateringNotify, setCateringNotify] = useState(true);
   const [cateringRoster, setCateringRoster] = useState<CateringWorkerAssignment[]>([]);
 
-  // Quick edit existing shift modal state
+  // Quick edit existing shift & Quick-add same-day shift modal state
   const [editingShift, setEditingShift] = useState<ShiftItem | null>(null);
+  const [quickAddShift, setQuickAddShift] = useState<QuickAddShiftDraft | null>(null);
+
+  const openQuickAddShift = useCallback(
+    (seed: QuickAddShiftSeed) => {
+      setQuickAddShift({
+        date: seed.date,
+        company: seed.company,
+        client: seed.client,
+        location: seed.location,
+        department: seed.department,
+        startTime: seed.startTime,
+        endTimeApprox: seed.endTimeApprox,
+        assignedStaffIds: [...seed.assignedStaffIds],
+        dressCode: settings.dressCodeTemplates[0] || '',
+        notes: '',
+        isSameDaySecondShift: seed.isSameDaySecondShift,
+      });
+    },
+    [settings.dressCodeTemplates]
+  );
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -581,10 +617,12 @@ export default function ShiftPlannerSection({
       autoSaveInfo={autoSaveInfo}
       onSendPushNotifications={() => kwPushNotifyRef.current?.()}
       onStartNewShiftSlot={() => kwNewSlotRef.current?.()}
+      onAddSecondShiftSameDay={() => kwAddSecondShiftRef.current?.()}
       onChangePlan={() => {
         if (kwFocusEditorRef.current) kwFocusEditorRef.current();
         else kwPlannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }}
+      onQuickAddShift={openQuickAddShift}
       staff={staff}
       activeStaff={activeStaff}
       settings={settings}
@@ -680,6 +718,7 @@ export default function ShiftPlannerSection({
               onAutoSaveChange={handleAutoSaveChange}
               pushNotifyActionRef={kwPushNotifyRef}
               newSlotActionRef={kwNewSlotRef}
+              addSecondShiftActionRef={kwAddSecondShiftRef}
               focusEditorRef={kwFocusEditorRef}
               onCreateShift={onCreateShift}
               onUpdateShift={onUpdateShift}
@@ -1893,7 +1932,40 @@ export default function ShiftPlannerSection({
                     paddingTop: 4,
                   }}
                 >
-                  <div style={{ display: 'flex', gap: 6 }}>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--sm mm-et-second-shift-btn"
+                      title={
+                        lang === 'de'
+                          ? 'Weiteren Dienst am selben Tag hinzufügen (z.B. Abendschicht für dieselben Mitarbeiter)'
+                          : 'Add a 2nd shift on the same day (e.g. evening shift for the same staff)'
+                      }
+                      onClick={() => {
+                        const base = editingShift;
+                        const suggested = suggestNextShiftSlot(
+                          [base.date],
+                          base.assignedStaffIds,
+                          shifts,
+                          '17:00',
+                          '22:00'
+                        );
+                        setEditingShift(null);
+                        openQuickAddShift({
+                          date: base.date,
+                          company: base.company || 'catering',
+                          client: base.client,
+                          location: base.location,
+                          department: base.department,
+                          startTime: suggested.startTime,
+                          endTimeApprox: suggested.endTimeApprox,
+                          assignedStaffIds: [...base.assignedStaffIds],
+                          isSameDaySecondShift: true,
+                        });
+                      }}
+                    >
+                      <Plus size={13} /> {lang === 'de' ? '2. Dienst' : '2nd Shift'}
+                    </button>
                     <button
                       type="button"
                       className="btn btn--secondary btn--sm"
@@ -1960,6 +2032,341 @@ export default function ShiftPlannerSection({
                       <Check size={14} /> {lang === 'de' ? 'Speichern' : 'Save'}
                     </button>
                   </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Quick-Add Same-Day / Evening Shift Modal (triggered via + in calendar cell or + 2. Dienst in Edit Modal) */}
+      {quickAddShift && (() => {
+        const qaConflicts = quickAddShift.assignedStaffIds
+          .map((uid) => {
+            const hit = findWorkerOverlap(
+              uid,
+              {
+                date: quickAddShift.date,
+                startTime: quickAddShift.startTime,
+                endTimeApprox: quickAddShift.endTimeApprox,
+              },
+              shifts
+            );
+            return hit ? { uid, hit } : null;
+          })
+          .filter((x): x is { uid: string; hit: ShiftItem } => Boolean(x));
+
+        const existingSameDay = shifts
+          .filter(
+            (s) =>
+              s.date === quickAddShift.date &&
+              (quickAddShift.assignedStaffIds.length === 0 ||
+                s.assignedStaffIds.some((id) => quickAddShift.assignedStaffIds.includes(id)))
+          )
+          .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+        const qaVenueDepts = getAbteilungenForKunde(quickAddShift.client, settings.departments).venueSpecific;
+
+        return (
+          <div className="mm-modal-scrim" role="dialog" aria-modal="true" onClick={() => setQuickAddShift(null)}>
+            <div className="mm-modal-box" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
+              <div className="ui-card-head">
+                <div>
+                  <h3 className="ui-section-title">
+                    {quickAddShift.isSameDaySecondShift
+                      ? lang === 'de'
+                        ? `Weiterer Dienst · ${formatShortDate(quickAddShift.date, 'de')}`
+                        : `2nd Shift · ${formatShortDate(quickAddShift.date, 'en')}`
+                      : lang === 'de'
+                        ? `Neuer Dienst · ${formatShortDate(quickAddShift.date, 'de')}`
+                        : `New Shift · ${formatShortDate(quickAddShift.date, 'en')}`}
+                  </h3>
+                  <span className="ui-caption">
+                    {lang === 'de'
+                      ? 'Gleicher oder anderer Betrieb · andere Uhrzeit am selben Tag'
+                      : 'Same or different venue · non-overlapping hours on the same day'}
+                  </span>
+                </div>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setQuickAddShift(null)}>
+                  <X size={16} />
+                </button>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (qaConflicts.length > 0 || quickAddShift.assignedStaffIds.length === 0) return;
+                  const cleanClient = quickAddShift.client.trim() || 'M&M Catering';
+                  const cleanLocation = quickAddShift.location.trim() || 'Marktstraße 5, 2331 Vösendorf';
+                  onCreateShift(
+                    {
+                      company: quickAddShift.company,
+                      date: quickAddShift.date,
+                      startTime: quickAddShift.startTime,
+                      endTimeApprox: quickAddShift.endTimeApprox,
+                      client: cleanClient,
+                      location: cleanLocation,
+                      mapsUrl: buildGoogleMapsSearchUrl(cleanLocation),
+                      contactPerson: fullName(me),
+                      contactPhone: me.phone || '+43 664 461 3282',
+                      contactEmail: 'office@m-m.co.at',
+                      dressCode: quickAddShift.dressCode,
+                      department: quickAddShift.department || 'Service',
+                      assignedStaffIds: [...quickAddShift.assignedStaffIds],
+                      notes: quickAddShift.notes.trim(),
+                    },
+                    false
+                  );
+                  showToast(
+                    lang === 'de'
+                      ? `Dienst (${quickAddShift.startTime}–${quickAddShift.endTimeApprox} · ${cleanClient}) hinzugefügt.`
+                      : `Shift (${quickAddShift.startTime}–${quickAddShift.endTimeApprox} · ${cleanClient}) added.`
+                  );
+                  setQuickAddShift(null);
+                }}
+                style={{ padding: 'var(--space-5) var(--space-6)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}
+              >
+                {existingSameDay.length > 0 && (
+                  <div
+                    style={{
+                      gridColumn: '1 / -1',
+                      padding: '8px 11px',
+                      borderRadius: 10,
+                      border: '1px solid rgba(22, 101, 52, 0.28)',
+                      background: 'rgba(22, 101, 52, 0.06)',
+                      fontSize: 12,
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '4px 10px',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <strong style={{ color: '#166534' }}>
+                      {lang === 'de' ? 'Bereits an diesem Tag:' : 'Already on this day:'}
+                    </strong>
+                    {existingSameDay.map((s) => (
+                      <span key={s.id} style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
+                        {s.startTime}–{s.endTimeApprox} ({s.client})
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {qaConflicts.length > 0 && (
+                  <div
+                    className="ui-alert ui-alert--danger"
+                    role="alert"
+                    style={{ gridColumn: '1 / -1', justifyContent: 'space-between', alignItems: 'center' }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12.5 }}>
+                      <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+                      <div>
+                        <strong>
+                          {lang === 'de' ? 'Gleiche Uhrzeit belegt:' : 'Same hours booked:'}
+                        </strong>{' '}
+                        {qaConflicts
+                          .map(({ uid, hit }) => {
+                            const u = staff.find((s) => s.id === uid);
+                            return `${u ? fullName(u) : uid} (${hit.startTime}–${hit.endTimeApprox} ${hit.client})`;
+                          })
+                          .join(' · ')}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--sm"
+                      onClick={() => {
+                        const free = suggestNextShiftSlot(
+                          [quickAddShift.date],
+                          quickAddShift.assignedStaffIds,
+                          shifts,
+                          '17:00',
+                          '22:00'
+                        );
+                        setQuickAddShift({
+                          ...quickAddShift,
+                          startTime: free.startTime,
+                          endTimeApprox: free.endTimeApprox,
+                        });
+                      }}
+                    >
+                      {lang === 'de' ? 'Freie Zeit' : 'Free Slot'}
+                    </button>
+                  </div>
+                )}
+
+                {/* 1-Click Time Preset Chips */}
+                <div className="mm-kw-time-chips" style={{ gridColumn: '1 / -1' }}>
+                  <span className="mm-kw-dept-chips-label">
+                    {lang === 'de' ? 'Zeit:' : 'Hours:'}
+                  </span>
+                  {SHIFT_TIME_PRESETS.map((preset) => {
+                    const active =
+                      quickAddShift.startTime === preset.startTime &&
+                      quickAddShift.endTimeApprox === preset.endTimeApprox;
+                    return (
+                      <button
+                        key={`${preset.startTime}-${preset.endTimeApprox}`}
+                        type="button"
+                        className={`mm-kw-time-chip ${active ? 'is-active' : ''}`}
+                        onClick={() =>
+                          setQuickAddShift({
+                            ...quickAddShift,
+                            startTime: preset.startTime,
+                            endTimeApprox: preset.endTimeApprox,
+                          })
+                        }
+                      >
+                        {preset.startTime}–{preset.endTimeApprox}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Ab (Uhr)' : 'From (24h)'}</label>
+                  <TimePicker24
+                    value={quickAddShift.startTime}
+                    onChange={(next) => setQuickAddShift({ ...quickAddShift, startTime: next })}
+                    lang={lang}
+                  />
+                </div>
+
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Bis ca. (Uhr)' : 'Until (24h)'}</label>
+                  <TimePicker24
+                    value={quickAddShift.endTimeApprox}
+                    onChange={(next) => setQuickAddShift({ ...quickAddShift, endTimeApprox: next })}
+                    compareStartTime={quickAddShift.startTime}
+                    lang={lang}
+                  />
+                </div>
+
+                <div className="mm-auth-field">
+                  <label>{t(lang, 'date')}</label>
+                  <input
+                    className="ui-input"
+                    type="date"
+                    value={quickAddShift.date}
+                    onChange={(e) => setQuickAddShift({ ...quickAddShift, date: e.target.value })}
+                  />
+                </div>
+
+                <div className="mm-auth-field">
+                  <label>{lang === 'de' ? 'Abteilung' : 'Department'}</label>
+                  <AbteilungPicker
+                    value={quickAddShift.department}
+                    onChange={(next) => setQuickAddShift({ ...quickAddShift, department: next })}
+                    selectedClient={quickAddShift.client}
+                    extraDepartments={settings.departments}
+                    lang={lang}
+                  />
+                </div>
+
+                {qaVenueDepts.length > 0 && (
+                  <div className="mm-kw-dept-chips" style={{ gridColumn: '1 / -1' }}>
+                    {qaVenueDepts.map((dept) => {
+                      const active = quickAddShift.department.toLowerCase() === dept.toLowerCase();
+                      return (
+                        <button
+                          key={dept}
+                          type="button"
+                          className={`mm-kw-dept-chip ${active ? 'is-active' : ''}`}
+                          onClick={() => setQuickAddShift({ ...quickAddShift, department: dept })}
+                        >
+                          {dept}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
+                  <label>{t(lang, 'client')}</label>
+                  <KundenPicker
+                    value={quickAddShift.client}
+                    onChange={(next) => setQuickAddShift({ ...quickAddShift, client: next })}
+                    onSelectEntry={(entry) =>
+                      setQuickAddShift({
+                        ...quickAddShift,
+                        client: entry.client,
+                        company: entry.company,
+                        ...(entry.address ? { location: entry.address } : {}),
+                        ...(entry.abteilungen && entry.abteilungen.length > 0
+                          ? { department: entry.abteilungen[0] }
+                          : {}),
+                      })
+                    }
+                    extraEntries={shifts.map((s) => ({ client: s.client, address: s.location, company: s.company }))}
+                    lang={lang}
+                  />
+                </div>
+
+                <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
+                  <label>{t(lang, 'location')}</label>
+                  <StandortInput
+                    value={quickAddShift.location}
+                    onChange={(next) => setQuickAddShift({ ...quickAddShift, location: next })}
+                    selectedClient={quickAddShift.client}
+                    lang={lang}
+                  />
+                </div>
+
+                <div className="mm-auth-field" style={{ gridColumn: '1 / -1' }}>
+                  <label>
+                    {lang === 'de'
+                      ? `Mitarbeiter (${quickAddShift.assignedStaffIds.length})`
+                      : `Staff (${quickAddShift.assignedStaffIds.length})`}
+                  </label>
+                  <MitarbeiterPicker
+                    staff={activeStaff.filter((u) => u.role !== 'admin')}
+                    selectedIds={quickAddShift.assignedStaffIds}
+                    onToggle={(uid) =>
+                      setQuickAddShift({
+                        ...quickAddShift,
+                        assignedStaffIds: quickAddShift.assignedStaffIds.includes(uid)
+                          ? quickAddShift.assignedStaffIds.filter((id) => id !== uid)
+                          : [...quickAddShift.assignedStaffIds, uid],
+                      })
+                    }
+                    onSelectIds={(ids) => setQuickAddShift({ ...quickAddShift, assignedStaffIds: ids })}
+                    getAvailableMatchCount={(uid) => (isWorkerAvailableOnDate(uid, quickAddShift.date) ? 1 : 0)}
+                    getConflictLabel={(uid) => {
+                      const hit = findWorkerOverlap(
+                        uid,
+                        {
+                          date: quickAddShift.date,
+                          startTime: quickAddShift.startTime,
+                          endTimeApprox: quickAddShift.endTimeApprox,
+                        },
+                        shifts
+                      );
+                      return hit ? `${hit.startTime}–${hit.endTimeApprox} ${hit.client}` : null;
+                    }}
+                    selectedDateCount={1}
+                    lang={lang}
+                  />
+                </div>
+
+                <div
+                  style={{
+                    gridColumn: '1 / -1',
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    gap: 8,
+                    paddingTop: 4,
+                  }}
+                >
+                  <button type="button" className="btn btn--secondary" onClick={() => setQuickAddShift(null)}>
+                    {lang === 'de' ? 'Abbrechen' : 'Cancel'}
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn--orange"
+                    disabled={qaConflicts.length > 0 || quickAddShift.assignedStaffIds.length === 0}
+                  >
+                    <Plus size={14} /> {lang === 'de' ? 'Dienst hinzufügen' : 'Add Shift'}
+                  </button>
                 </div>
               </form>
             </div>

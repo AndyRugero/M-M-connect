@@ -37,10 +37,23 @@ import {
 import { localizeDepartment } from '../../lib/i18n';
 import { buildKwWeek, getIsoWeek, getIsoWeekFromIso, listKwWeeksForYear } from '../../lib/kwUtils';
 import { openAdminKwSchedulePdf, openCateringDayPdf } from '../../lib/pdfExport';
+import { suggestNextShiftSlot } from '../../lib/shiftConflictUtils';
 import { getTodayIso } from '../Calendar/calendarUtils';
 import './AktuelleEinteilungTable.css';
 
 import type { AutoSaveBatchInfo } from './KwDienstplanBuilder';
+
+export interface QuickAddShiftSeed {
+  date: string;
+  company: MmCompanyId;
+  client: string;
+  location: string;
+  department: string;
+  startTime: string;
+  endTimeApprox: string;
+  assignedStaffIds: string[];
+  isSameDaySecondShift: boolean;
+}
 
 interface AktuelleEinteilungTableProps {
   lang: AppLanguage;
@@ -49,7 +62,9 @@ interface AktuelleEinteilungTableProps {
   autoSaveInfo?: AutoSaveBatchInfo | null;
   onSendPushNotifications?: () => void;
   onStartNewShiftSlot?: () => void;
+  onAddSecondShiftSameDay?: () => void;
   onChangePlan?: () => void;
+  onQuickAddShift?: (seed: QuickAddShiftSeed) => void;
   staff: StaffUser[];
   activeStaff: StaffUser[];
   settings: CompanySettings;
@@ -86,7 +101,9 @@ export default function AktuelleEinteilungTable({
   autoSaveInfo = null,
   onSendPushNotifications,
   onStartNewShiftSlot,
+  onAddSecondShiftSameDay,
   onChangePlan,
+  onQuickAddShift,
   staff,
   activeStaff,
   settings,
@@ -607,13 +624,64 @@ export default function AktuelleEinteilungTable({
                       const cellShifts = row.byDate[iso] ?? [];
                       const cellThemes = assignDistinctThemesForCell(cellShifts);
                       const isToday = iso === todayIso;
+                      const openCellQuickAdd = () => {
+                        if (!onQuickAddShift) return;
+                        const lastShift = cellShifts[cellShifts.length - 1];
+                        const seededStaffIds =
+                          cellShifts.length > 0
+                            ? Array.from(new Set(cellShifts.flatMap((cs) => cs.assignedStaffIds)))
+                            : staffFilter !== 'all'
+                              ? [staffFilter]
+                              : [];
+                        const suggested = suggestNextShiftSlot([iso], seededStaffIds, shifts);
+                        const fallbackDept =
+                          lastShift?.department ||
+                          Object.values(row.byDate)[0]?.[0]?.department ||
+                          settings.departments[0] ||
+                          'Service';
+                        onQuickAddShift({
+                          date: iso,
+                          company: row.company,
+                          client: row.client,
+                          location: row.location,
+                          department: fallbackDept,
+                          startTime: suggested.startTime,
+                          endTimeApprox: suggested.endTimeApprox,
+                          assignedStaffIds: seededStaffIds,
+                          isSameDaySecondShift: cellShifts.length > 0,
+                        });
+                      };
+
                       return (
                         <td
                           key={iso}
                           className={`mm-et-td-day ${isToday ? 'is-today' : ''} ${cellShifts.length === 0 ? 'is-empty' : ''}`}
                         >
                           {cellShifts.length === 0 ? (
-                            <span className="mm-et-dash" aria-hidden="true" />
+                            onQuickAddShift ? (
+                              <button
+                                type="button"
+                                className="mm-et-cell-empty-add"
+                                onClick={openCellQuickAdd}
+                                title={
+                                  lang === 'de'
+                                    ? `Dienst am ${formatDayShort(iso)} bei ${row.client} hinzufügen`
+                                    : `Add shift on ${formatDayShort(iso)} at ${row.client}`
+                                }
+                                aria-label={
+                                  lang === 'de'
+                                    ? `Dienst am ${formatDayShort(iso)} hinzufügen`
+                                    : `Add shift on ${formatDayShort(iso)}`
+                                }
+                              >
+                                <span className="mm-et-dash" aria-hidden="true" />
+                                <span className="mm-et-empty-plus" aria-hidden="true">
+                                  <Plus size={12} />
+                                </span>
+                              </button>
+                            ) : (
+                              <span className="mm-et-dash" aria-hidden="true" />
+                            )
                           ) : (
                             <div className="mm-et-cell-stack">
                               {cellShifts.map((s, sIdx) => {
@@ -659,6 +727,22 @@ export default function AktuelleEinteilungTable({
                                   </button>
                                 );
                               })}
+
+                              {onQuickAddShift && (
+                                <button
+                                  type="button"
+                                  className="mm-et-cell-add-btn"
+                                  onClick={openCellQuickAdd}
+                                  title={
+                                    lang === 'de'
+                                      ? 'Weiteren Dienst am selben Tag hinzufügen (z.B. Abendschicht)'
+                                      : 'Add another shift on the same day (e.g. evening shift)'
+                                  }
+                                >
+                                  <Plus size={11} aria-hidden="true" />
+                                  <span>{lang === 'de' ? '2. Dienst' : '2nd Shift'}</span>
+                                </button>
+                              )}
                             </div>
                           )}
                         </td>
@@ -748,6 +832,29 @@ export default function AktuelleEinteilungTable({
 
                       <td className="mm-et-lt-actions">
                         <div className="mm-et-act-btns">
+                          {onQuickAddShift && (
+                            <button
+                              type="button"
+                              className="mm-et-icon-btn mm-et-icon-btn--add"
+                              title={lang === 'de' ? 'Weiteren Dienst am selben Tag hinzufügen' : 'Add another shift on the same day'}
+                              onClick={() => {
+                                const suggested = suggestNextShiftSlot([s.date], s.assignedStaffIds, shifts);
+                                onQuickAddShift({
+                                  date: s.date,
+                                  company: s.company || 'catering',
+                                  client: s.client,
+                                  location: s.location,
+                                  department: s.department,
+                                  startTime: suggested.startTime,
+                                  endTimeApprox: suggested.endTimeApprox,
+                                  assignedStaffIds: [...s.assignedStaffIds],
+                                  isSameDaySecondShift: true,
+                                });
+                              }}
+                            >
+                              <Plus size={12} />
+                            </button>
+                          )}
                           <button type="button" className="mm-et-icon-btn" title="PDF" onClick={() => exportShiftPdf(s)}>
                             <FileText size={12} />
                           </button>
@@ -806,6 +913,21 @@ export default function AktuelleEinteilungTable({
           </div>
 
           <div className="mm-et-draft-bar-actions">
+            {autoSaveInfo && onAddSecondShiftSameDay && (
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm mm-et-second-shift-btn"
+                onClick={onAddSecondShiftSameDay}
+                title={
+                  lang === 'de'
+                    ? 'Weiteren Dienst am selben Tag für dieselben Mitarbeiter (z.B. Abendschicht) anlegen'
+                    : 'Add a 2nd shift on the same day for the same staff (e.g. evening shift)'
+                }
+              >
+                <Plus size={13} aria-hidden="true" />
+                <span>{lang === 'de' ? '2. Dienst (selber Tag)' : '2nd Shift (Same Day)'}</span>
+              </button>
+            )}
             {autoSaveInfo && onChangePlan && (
               <button type="button" className="btn btn--secondary btn--sm" onClick={onChangePlan}>
                 <Edit3 size={13} aria-hidden="true" />
