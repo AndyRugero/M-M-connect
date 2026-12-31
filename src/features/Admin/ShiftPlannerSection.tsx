@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -140,6 +140,18 @@ export default function ShiftPlannerSection({
   const [toast, setToast] = useState<string | null>(null);
   const [conflictAlert, setConflictAlert] = useState<string | null>(null);
   const kwPlannerRef = useRef<HTMLDivElement>(null);
+  const kwSaveRef = useRef<(() => void) | null>(null);
+  const kwFocusEditorRef = useRef<(() => void) | null>(null);
+  const [draftPreviewShifts, setDraftPreviewShifts] = useState<ShiftItem[]>([]);
+  const [draftPreviewKw, setDraftPreviewKw] = useState<{ year: number; kw: number } | null>(null);
+
+  const handleDraftShiftsChange = useCallback(
+    (drafts: ShiftItem[], kw: { year: number; kw: number } | null) => {
+      setDraftPreviewShifts(drafts);
+      setDraftPreviewKw(kw);
+    },
+    []
+  );
 
   // ==================== MODE 1: SINGLE WORKER BY CALENDAR DAYS ====================
   const [weekOffset, setWeekOffset] = useState(0);
@@ -570,6 +582,13 @@ export default function ShiftPlannerSection({
     <AktuelleEinteilungTable
       lang={lang}
       shifts={shifts}
+      draftShifts={draftPreviewShifts}
+      draftKw={draftPreviewKw}
+      onSaveDraftPlan={() => kwSaveRef.current?.()}
+      onChangeDraftPlan={() => {
+        if (kwFocusEditorRef.current) kwFocusEditorRef.current();
+        else kwPlannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }}
       staff={staff}
       activeStaff={activeStaff}
       settings={settings}
@@ -662,6 +681,9 @@ export default function ShiftPlannerSection({
               shifts={shifts}
               availabilityPlans={availabilityPlans}
               settings={settings}
+              onDraftShiftsChange={handleDraftShiftsChange}
+              saveActionRef={kwSaveRef}
+              focusEditorRef={kwFocusEditorRef}
               onCreateShift={onCreateShift}
               onSendNotice={onSendNotice}
             />

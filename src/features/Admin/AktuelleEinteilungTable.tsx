@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -40,6 +41,11 @@ import './AktuelleEinteilungTable.css';
 interface AktuelleEinteilungTableProps {
   lang: AppLanguage;
   shifts: ShiftItem[];
+  /** Live unsaved preview shifts from KwDienstplanBuilder shown immediately before Save */
+  draftShifts?: ShiftItem[];
+  draftKw?: { year: number; kw: number } | null;
+  onSaveDraftPlan?: () => void;
+  onChangeDraftPlan?: () => void;
   staff: StaffUser[];
   activeStaff: StaffUser[];
   settings: CompanySettings;
@@ -73,6 +79,10 @@ function formatDayShort(iso: string): string {
 export default function AktuelleEinteilungTable({
   lang,
   shifts,
+  draftShifts = [],
+  draftKw = null,
+  onSaveDraftPlan,
+  onChangeDraftPlan,
   staff,
   activeStaff,
   settings,
@@ -164,6 +174,14 @@ export default function AktuelleEinteilungTable({
     }
   }, [didAutoSnap, shifts, todayIso]);
 
+  // Auto-snap Aktuelle Einteilung to the KW being actively drafted so changes appear IMMEDIATELY!
+  useEffect(() => {
+    if (draftKw && draftShifts.length > 0) {
+      setSelectedKwYear(draftKw.year);
+      setSelectedKwNum(draftKw.kw);
+    }
+  }, [draftKw?.year, draftKw?.kw, draftShifts.length]);
+
   const stepKw = (delta: number) => {
     let nextYear = selectedKwYear;
     let nextKw = selectedKwNum + delta;
@@ -208,11 +226,22 @@ export default function AktuelleEinteilungTable({
       .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
   }, [shifts, staff, search, companyFilter, staffFilter]);
 
-  // Shifts in the selected KW for the compact KW Matrix
+  // Shifts in the selected KW for the compact KW Matrix (merged with live unsaved draft preview!)
   const activeWeekDateSet = useMemo(() => new Set(activeWeek.dates), [activeWeek.dates]);
-  const matrixShifts = useMemo(
+  const savedMatrixShifts = useMemo(
     () => baseFilteredShifts.filter((s) => activeWeekDateSet.has(s.date)),
     [baseFilteredShifts, activeWeekDateSet]
+  );
+  const draftMatrixShifts = useMemo(
+    () => draftShifts.filter((s) => activeWeekDateSet.has(s.date)),
+    [draftShifts, activeWeekDateSet]
+  );
+  const matrixShifts = useMemo(
+    () =>
+      [...savedMatrixShifts, ...draftMatrixShifts].sort((a, b) =>
+        `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`)
+      ),
+    [savedMatrixShifts, draftMatrixShifts]
   );
 
   // Group matrix rows by (Client + Location + Company) so multiple days at e.g. Rainer Hotel share ONE compact row!
@@ -597,22 +626,34 @@ export default function AktuelleEinteilungTable({
                               {cellShifts.map((s, sIdx) => {
                                 const workers = resolveWorkers(s.assignedStaffIds);
                                 const theme = cellThemes[sIdx];
+                                const isDraft = s.id.startsWith('draft-kw-');
                                 return (
                                   <button
                                     key={s.id}
                                     type="button"
-                                    className={`mm-et-slot mm-et-theme--${theme}`}
-                                    onClick={() => onEditShift({ ...s })}
-                                    title={`${s.client} · ${s.startTime}–${s.endTimeApprox} · ${s.department} · ${workers.map((w) => fullName(w)).join(', ')}`}
+                                    className={`mm-et-slot mm-et-theme--${theme} ${isDraft ? 'mm-et-slot--draft' : ''}`}
+                                    onClick={() => (isDraft ? onChangeDraftPlan?.() : onEditShift({ ...s }))}
+                                    title={`${isDraft ? (lang === 'de' ? '[Vorschau] ' : '[Draft] ') : ''}${s.client} · ${s.startTime}–${s.endTimeApprox} · ${s.department} · ${workers.map((w) => fullName(w)).join(', ')}`}
                                   >
                                     <div className="mm-et-slot-top">
                                       <span className="mm-et-slot-time">
                                         {s.startTime}–{s.endTimeApprox}
                                       </span>
+                                      {isDraft ? (
+                                        <span className="mm-et-draft-pill">
+                                          {lang === 'de' ? 'Vorschau' : 'Draft'}
+                                        </span>
+                                      ) : (
+                                        <span className="mm-et-slot-dept">
+                                          {localizeDepartment(s.department, lang)}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {isDraft && (
                                       <span className="mm-et-slot-dept">
                                         {localizeDepartment(s.department, lang)}
                                       </span>
-                                    </div>
+                                    )}
                                     <div className="mm-et-slot-people mm-et-slot-people--vertical">
                                       {workers.length === 0 ? (
                                         <span className="mm-et-open-tag">
@@ -746,6 +787,48 @@ export default function AktuelleEinteilungTable({
               </tbody>
             </table>
           )}
+        </div>
+      )}
+
+      {/* LIVE DRAFT PREVIEW BAR — Orange "Save Plan" & "Change Plan" directly on the Calendar! */}
+      {draftShifts.length > 0 && (
+        <div className="mm-et-draft-bar" role="region" aria-label={lang === 'de' ? 'Dienstplan-Vorschau' : 'Schedule Preview'}>
+          <div className="mm-et-draft-bar-info">
+            <span className="mm-et-draft-dot" aria-hidden="true" />
+            <span>
+              <strong>
+                {lang === 'de'
+                  ? `Live-Vorschau: ${draftShifts.length} ${draftShifts.length === 1 ? 'neuer Dienst' : 'neue Dienste'}`
+                  : `Live Preview: ${draftShifts.length} draft ${draftShifts.length === 1 ? 'shift' : 'shifts'}`}
+              </strong>{' '}
+              <span className="mm-et-draft-sub">
+                {lang === 'de' ? '(noch nicht gespeichert)' : '(not saved yet)'}
+              </span>
+            </span>
+          </div>
+
+          <div className="mm-et-draft-bar-actions">
+            {onChangeDraftPlan && (
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={onChangeDraftPlan}
+              >
+                <Edit3 size={13} aria-hidden="true" />
+                <span>{lang === 'de' ? 'Plan ändern' : 'Change Plan'}</span>
+              </button>
+            )}
+            {onSaveDraftPlan && (
+              <button
+                type="button"
+                className="btn btn--orange btn--sm mm-et-draft-save-btn"
+                onClick={onSaveDraftPlan}
+              >
+                <Check size={14} strokeWidth={3} aria-hidden="true" />
+                <span>{lang === 'de' ? 'Plan speichern' : 'Save Plan'}</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
     </section>

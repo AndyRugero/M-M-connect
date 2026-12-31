@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BellRing,
@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Edit3,
   LayoutGrid,
   List,
   Search,
@@ -64,6 +65,9 @@ interface KwDienstplanBuilderProps {
   shifts: ShiftItem[];
   availabilityPlans: WeeklyAvailabilityPlan[];
   settings: CompanySettings;
+  onDraftShiftsChange?: (drafts: ShiftItem[], kw: { year: number; kw: number } | null) => void;
+  saveActionRef?: React.MutableRefObject<(() => void) | null>;
+  focusEditorRef?: React.MutableRefObject<(() => void) | null>;
   onCreateShift: (shift: Omit<ShiftItem, 'id' | 'updatedAt'>, notifyTeam: boolean) => void;
   onSendNotice: (notice: {
     company?: MmCompanyId;
@@ -86,9 +90,13 @@ export default function KwDienstplanBuilder({
   shifts,
   availabilityPlans,
   settings,
+  onDraftShiftsChange,
+  saveActionRef,
+  focusEditorRef,
   onCreateShift,
   onSendNotice,
 }: KwDienstplanBuilderProps) {
+  const step3Ref = useRef<HTMLDivElement>(null);
   // Default to next calendar week (or KW 01 of next year if at year boundary)
   const initialKw = useMemo(() => {
     const nextWeekDate = new Date();
@@ -265,7 +273,23 @@ export default function KwDienstplanBuilder({
   };
 
   const getWorkerConfig = (userId: string): WorkerOverride => {
-    return (
+    // Expose Save & Change actions to Aktuelle Einteilung's live preview bar
+  const dispatchRef = useRef(handleDispatchDienstplan);
+  dispatchRef.current = handleDispatchDienstplan;
+  useEffect(() => {
+    if (saveActionRef) {
+      saveActionRef.current = () => dispatchRef.current();
+    }
+    if (focusEditorRef) {
+      focusEditorRef.current = () => handleResetOrChangePlan();
+    }
+    return () => {
+      if (saveActionRef) saveActionRef.current = null;
+      if (focusEditorRef) focusEditorRef.current = null;
+    };
+  }, [saveActionRef, focusEditorRef, handleResetOrChangePlan]);
+
+  return (
       workerOverrides[userId] || {
         department: abteilung,
         startTime,
@@ -294,7 +318,23 @@ export default function KwDienstplanBuilder({
         if (staffFilter === 'selected' && !selectedStaffIds.includes(u.id)) return false;
         if (staffFilter === 'available' && availableMatchCount(u.id) === 0) return false;
         if (!q) return true;
-        return (
+        // Expose Save & Change actions to Aktuelle Einteilung's live preview bar
+  const dispatchRef = useRef(handleDispatchDienstplan);
+  dispatchRef.current = handleDispatchDienstplan;
+  useEffect(() => {
+    if (saveActionRef) {
+      saveActionRef.current = () => dispatchRef.current();
+    }
+    if (focusEditorRef) {
+      focusEditorRef.current = () => handleResetOrChangePlan();
+    }
+    return () => {
+      if (saveActionRef) saveActionRef.current = null;
+      if (focusEditorRef) focusEditorRef.current = null;
+    };
+  }, [saveActionRef, focusEditorRef, handleResetOrChangePlan]);
+
+  return (
           fullName(u).toLowerCase().includes(q) ||
           u.username.toLowerCase().includes(q) ||
           u.departments.some((d) => d.toLowerCase().includes(q))
@@ -378,6 +418,124 @@ export default function KwDienstplanBuilder({
       return next;
     });
   };
+
+  // Live unsaved draft preview shifts — updates IMMEDIATELY as days, hours, client, dept, or staff change!
+  const draftPreviewShifts = useMemo<ShiftItem[]>(() => {
+    if (selectedDates.length === 0 || selectedStaffIds.length === 0) return [];
+    const cleanClient = client.trim() || 'M&M Catering';
+    const cleanLocation = location.trim() || 'Marktstraße 5, 2331 Vösendorf';
+    const chosenWorkers = activeStaff.filter((u) => selectedStaffIds.includes(u.id));
+    if (chosenWorkers.length === 0) return [];
+
+    const groupMap = new Map<
+      string,
+      {
+        date: string;
+        department: string;
+        startTime: string;
+        endTimeApprox: string;
+        staffIds: string[];
+      }
+    >();
+
+    for (const date of [...selectedDates].sort()) {
+      for (const worker of chosenWorkers) {
+        const cfg = workerOverrides[worker.id] || {
+          department: abteilung,
+          startTime,
+          endTimeApprox,
+        };
+        const dept = cfg.department.trim() || abteilung || 'Service';
+        const key = `${date}|${dept}|${cfg.startTime}|${cfg.endTimeApprox}`;
+        const existing = groupMap.get(key);
+        if (existing) {
+          existing.staffIds.push(worker.id);
+        } else {
+          groupMap.set(key, {
+            date,
+            department: dept,
+            startTime: cfg.startTime,
+            endTimeApprox: cfg.endTimeApprox,
+            staffIds: [worker.id],
+          });
+        }
+      }
+    }
+
+    const result: ShiftItem[] = [];
+    let idx = 0;
+    for (const grp of groupMap.values()) {
+      const grpKw = getIsoWeekFromIso(grp.date);
+      result.push({
+        id: `draft-kw-${idx}-${grp.date}-${grp.startTime}`,
+        company,
+        date: grp.date,
+        startTime: grp.startTime,
+        endTimeApprox: grp.endTimeApprox,
+        client: cleanClient,
+        location: cleanLocation,
+        mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanLocation)}`,
+        contactPerson: fullName(me),
+        contactPhone: me.phone || '+43 664 461 3282',
+        contactEmail: 'office@m-m.co.at',
+        dressCode,
+        department: grp.department,
+        assignedStaffIds: grp.staffIds,
+        notes: notes.trim() ? `${grpKw.label} · ${notes.trim()}` : `${grpKw.label} · ${grp.department}`,
+        updatedAt: 'draft',
+      });
+      idx += 1;
+    }
+    return result;
+  }, [
+    selectedDates,
+    selectedStaffIds,
+    client,
+    location,
+    company,
+    abteilung,
+    startTime,
+    endTimeApprox,
+    workerOverrides,
+    activeStaff,
+    me,
+    dressCode,
+    notes,
+  ]);
+
+  const draftPreviewByDate = useMemo(() => {
+    const map: Record<string, ShiftItem[]> = {};
+    for (const s of draftPreviewShifts) {
+      if (!map[s.date]) map[s.date] = [];
+      map[s.date].push(s);
+    }
+    return map;
+  }, [draftPreviewShifts]);
+
+  const onDraftChangeRef = useRef(onDraftShiftsChange);
+  onDraftChangeRef.current = onDraftShiftsChange;
+
+  // Push live draft preview immediately to Aktuelle Einteilung above
+  useEffect(() => {
+    const cb = onDraftChangeRef.current;
+    if (!cb) return;
+    if (draftPreviewShifts.length === 0) {
+      cb([], null);
+      return;
+    }
+    const firstKw = getIsoWeekFromIso(draftPreviewShifts[0].date);
+    cb(draftPreviewShifts, { year: firstKw.year, kw: firstKw.kw });
+  }, [draftPreviewShifts]);
+
+  useEffect(() => {
+    return () => {
+      onDraftChangeRef.current?.([], null);
+    };
+  }, []);
+
+  const handleResetOrChangePlan = useCallback(() => {
+    step3Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, []);
 
   const handleDispatchDienstplan = () => {
     const cleanClient = client.trim() || 'M&M Catering';
@@ -491,6 +649,22 @@ export default function KwDienstplanBuilder({
     setWorkerOverrides({});
   };
 
+  // Expose Save & Change actions to Aktuelle Einteilung's live preview bar
+  const dispatchRef = useRef(handleDispatchDienstplan);
+  dispatchRef.current = handleDispatchDienstplan;
+  useEffect(() => {
+    if (saveActionRef) {
+      saveActionRef.current = () => dispatchRef.current();
+    }
+    if (focusEditorRef) {
+      focusEditorRef.current = () => handleResetOrChangePlan();
+    }
+    return () => {
+      if (saveActionRef) saveActionRef.current = null;
+      if (focusEditorRef) focusEditorRef.current = null;
+    };
+  }, [saveActionRef, focusEditorRef, handleResetOrChangePlan]);
+
   return (
     <section className="card card--accent-orange mm-kw-builder">
       {/* ==================== STEP 1: KALENDERWOCHE (KW 01, KW 02, KW 03 ...) ==================== */}
@@ -551,7 +725,23 @@ export default function KwDienstplanBuilder({
           <div ref={kwStripRef} className="mm-kw-strip" role="listbox" aria-label="Kalenderwochen">
             {yearWeeks.map((wk) => {
               const active = wk.kw === activeWeek.kw && wk.year === activeWeek.year;
-              return (
+              // Expose Save & Change actions to Aktuelle Einteilung's live preview bar
+  const dispatchRef = useRef(handleDispatchDienstplan);
+  dispatchRef.current = handleDispatchDienstplan;
+  useEffect(() => {
+    if (saveActionRef) {
+      saveActionRef.current = () => dispatchRef.current();
+    }
+    if (focusEditorRef) {
+      focusEditorRef.current = () => handleResetOrChangePlan();
+    }
+    return () => {
+      if (saveActionRef) saveActionRef.current = null;
+      if (focusEditorRef) focusEditorRef.current = null;
+    };
+  }, [saveActionRef, focusEditorRef, handleResetOrChangePlan]);
+
+  return (
                 <button
                   key={`${wk.year}-${wk.kw}`}
                   type="button"
@@ -636,7 +826,23 @@ export default function KwDienstplanBuilder({
                 const availCount = activeStaff.filter((u) => isStaffAvailableOnDate(u.id, iso)).length;
                 const weekday = lang === 'de' ? WEEKDAY_LABELS_DE[idx] : WEEKDAY_LABELS_EN[idx];
                 const dayShifts = shiftsByDate[iso] ?? [];
-                return (
+                // Expose Save & Change actions to Aktuelle Einteilung's live preview bar
+  const dispatchRef = useRef(handleDispatchDienstplan);
+  dispatchRef.current = handleDispatchDienstplan;
+  useEffect(() => {
+    if (saveActionRef) {
+      saveActionRef.current = () => dispatchRef.current();
+    }
+    if (focusEditorRef) {
+      focusEditorRef.current = () => handleResetOrChangePlan();
+    }
+    return () => {
+      if (saveActionRef) saveActionRef.current = null;
+      if (focusEditorRef) focusEditorRef.current = null;
+    };
+  }, [saveActionRef, focusEditorRef, handleResetOrChangePlan]);
+
+  return (
                   <button
                     key={iso}
                     type="button"
@@ -716,7 +922,23 @@ export default function KwDienstplanBuilder({
                   const rowIsos = row.days.map((d) => d.isoDate);
                   const isActiveRow = row.year === activeWeek.year && row.kw === activeWeek.kw;
                   const allRowSelected = rowIsos.every((iso) => selectedDates.includes(iso));
-                  return (
+                  // Expose Save & Change actions to Aktuelle Einteilung's live preview bar
+  const dispatchRef = useRef(handleDispatchDienstplan);
+  dispatchRef.current = handleDispatchDienstplan;
+  useEffect(() => {
+    if (saveActionRef) {
+      saveActionRef.current = () => dispatchRef.current();
+    }
+    if (focusEditorRef) {
+      focusEditorRef.current = () => handleResetOrChangePlan();
+    }
+    return () => {
+      if (saveActionRef) saveActionRef.current = null;
+      if (focusEditorRef) focusEditorRef.current = null;
+    };
+  }, [saveActionRef, focusEditorRef, handleResetOrChangePlan]);
+
+  return (
                     <div key={`${row.year}-${row.kw}`} className="mm-cal-kw-row-fragment">
                       <button
                         type="button"
@@ -745,7 +967,23 @@ export default function KwDienstplanBuilder({
                           .filter(Boolean)
                           .join(' ');
 
-                        return (
+                        // Expose Save & Change actions to Aktuelle Einteilung's live preview bar
+  const dispatchRef = useRef(handleDispatchDienstplan);
+  dispatchRef.current = handleDispatchDienstplan;
+  useEffect(() => {
+    if (saveActionRef) {
+      saveActionRef.current = () => dispatchRef.current();
+    }
+    if (focusEditorRef) {
+      focusEditorRef.current = () => handleResetOrChangePlan();
+    }
+    return () => {
+      if (saveActionRef) saveActionRef.current = null;
+      if (focusEditorRef) focusEditorRef.current = null;
+    };
+  }, [saveActionRef, focusEditorRef, handleResetOrChangePlan]);
+
+  return (
                           <button
                             key={cell.isoDate}
                             type="button"
@@ -771,8 +1009,29 @@ export default function KwDienstplanBuilder({
                               ) : null}
                             </div>
 
-                            {dayShifts.length > 0 && (
+                            {(dayShifts.length > 0 || (draftPreviewByDate[cell.isoDate]?.length ?? 0) > 0) && (
                               <div className="mm-cal-shifts">
+                                {(draftPreviewByDate[cell.isoDate] ?? []).map((ds) => {
+                                  const wNames = ds.assignedStaffIds
+                                    .map((id) => activeStaff.find((u) => u.id === id)?.firstName)
+                                    .filter(Boolean)
+                                    .join(', ');
+                                  return (
+                                    <div
+                                      key={ds.id}
+                                      className="mm-cal-shift-pill mm-cal-shift-pill--draft"
+                                      title={`${lang === 'de' ? 'Vorschau' : 'Draft'}: ${ds.startTime}–${ds.endTimeApprox} · ${ds.client} (${ds.department}) · ${wNames}`}
+                                    >
+                                      <span className="mm-cal-shift-time">
+                                        {ds.startTime}–{ds.endTimeApprox}
+                                      </span>
+                                      <span className="mm-cal-shift-client">
+                                        {ds.client} · {ds.department}
+                                        {wNames ? ` (${wNames})` : ''}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
                                 {dayShifts.slice(0, 2).map((s) => (
                                   <div
                                     key={s.id}
@@ -820,7 +1079,7 @@ export default function KwDienstplanBuilder({
         </div>
 
         {/* ==================== STEP 3: FIRMA, KUNDE, ADRESSE & ABTEILUNG ==================== */}
-        <div className="mm-kw-section">
+        <div ref={step3Ref} className="mm-kw-section">
           <div className="mm-kw-section-label">
             <span>
               {lang === 'de'
@@ -938,7 +1197,23 @@ export default function KwDienstplanBuilder({
               </span>
               {venueAbteilungen.map((dept) => {
                 const active = abteilung.toLowerCase() === dept.toLowerCase();
-                return (
+                // Expose Save & Change actions to Aktuelle Einteilung's live preview bar
+  const dispatchRef = useRef(handleDispatchDienstplan);
+  dispatchRef.current = handleDispatchDienstplan;
+  useEffect(() => {
+    if (saveActionRef) {
+      saveActionRef.current = () => dispatchRef.current();
+    }
+    if (focusEditorRef) {
+      focusEditorRef.current = () => handleResetOrChangePlan();
+    }
+    return () => {
+      if (saveActionRef) saveActionRef.current = null;
+      if (focusEditorRef) focusEditorRef.current = null;
+    };
+  }, [saveActionRef, focusEditorRef, handleResetOrChangePlan]);
+
+  return (
                   <button
                     key={dept}
                     type="button"
@@ -1079,7 +1354,23 @@ export default function KwDienstplanBuilder({
                   const cfg = getWorkerConfig(worker.id);
                   const conflict = getWorkerFirstConflict(worker.id);
 
-                  return (
+                  // Expose Save & Change actions to Aktuelle Einteilung's live preview bar
+  const dispatchRef = useRef(handleDispatchDienstplan);
+  dispatchRef.current = handleDispatchDienstplan;
+  useEffect(() => {
+    if (saveActionRef) {
+      saveActionRef.current = () => dispatchRef.current();
+    }
+    if (focusEditorRef) {
+      focusEditorRef.current = () => handleResetOrChangePlan();
+    }
+    return () => {
+      if (saveActionRef) saveActionRef.current = null;
+      if (focusEditorRef) focusEditorRef.current = null;
+    };
+  }, [saveActionRef, focusEditorRef, handleResetOrChangePlan]);
+
+  return (
                     <div
                       key={worker.id}
                       className={`mm-kw-staff-row ${checked ? 'is-selected' : ''}`}
@@ -1212,17 +1503,30 @@ export default function KwDienstplanBuilder({
             </span>
           </label>
 
-          <button
-            type="button"
-            className="btn btn--orange btn--lg mm-kw-send-btn"
-            disabled={selectedDates.length === 0 || selectedStaffIds.length === 0}
-            onClick={handleDispatchDienstplan}
-          >
-            <Send size={16} aria-hidden="true" />
-            {lang === 'de'
-              ? `Dienstplan schicken (${selectedStaffIds.length} Mitarbeiter · ${selectedDates.length} ${selectedDates.length === 1 ? 'Tag' : 'Tage'})`
-              : `Send Schedule (${selectedStaffIds.length} workers · ${selectedDates.length} ${selectedDates.length === 1 ? 'day' : 'days'})`}
-          </button>
+          <div className="mm-kw-submit-actions">
+            {draftPreviewShifts.length > 0 && (
+              <button
+                type="button"
+                className="btn btn--secondary btn--lg"
+                onClick={handleResetOrChangePlan}
+              >
+                <Edit3 size={15} aria-hidden="true" />
+                {lang === 'de' ? 'Plan ändern' : 'Change Plan'}
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="btn btn--orange btn--lg mm-kw-send-btn"
+              disabled={selectedDates.length === 0 || selectedStaffIds.length === 0}
+              onClick={handleDispatchDienstplan}
+            >
+              <Send size={16} aria-hidden="true" />
+              {lang === 'de'
+                ? `Plan speichern (${selectedStaffIds.length} Mitarbeiter · ${selectedDates.length} ${selectedDates.length === 1 ? 'Tag' : 'Tage'})`
+                : `Save Plan (${selectedStaffIds.length} workers · ${selectedDates.length} ${selectedDates.length === 1 ? 'day' : 'days'})`}
+            </button>
+          </div>
         </div>
       </div>
     </section>

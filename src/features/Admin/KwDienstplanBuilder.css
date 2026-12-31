@@ -748,7 +748,41 @@
 }
 
 .mm-kw-send-btn {
-  min-width: 260px;
+  min-width: 240px;
+}
+
+.mm-kw-submit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Live unsaved draft shift pill inside green M&M Calendar */
+.mm-cal-shift-pill--draft {
+  background: rgba(232, 91, 42, 0.14) !important;
+  border: 1.5px dashed #e85b2a !important;
+  color: #9a3412 !important;
+}
+
+.mm-cal-shift-pill--draft .mm-cal-shift-time {
+  color: #c2410c !important;
+  font-weight: 800;
+}
+
+.mm-cal-shift-pill--draft .mm-cal-shift-client {
+  color: #7c2d12 !important;
+}
+
+:root[data-theme='dark'] .mm-cal-shift-pill--draft {
+  background: rgba(232, 91, 42, 0.24) !important;
+  border-color: #fb923c !important;
+  color: #ffedd5 !important;
+}
+
+:root[data-theme='dark'] .mm-cal-shift-pill--draft .mm-cal-shift-time,
+:root[data-theme='dark'] .mm-cal-shift-pill--draft .mm-cal-shift-client {
+  color: #ffedd5 !important;
 }
 
 @media (max-width: 639px) {
@@ -756,6 +790,11 @@
     padding-left: 14px;
   }
 
+  .mm-kw-submit-actions {
+    width: 100%;
+  }
+
+  .mm-kw-submit-actions .btn,
   .mm-kw-send-btn {
     width: 100%;
   }

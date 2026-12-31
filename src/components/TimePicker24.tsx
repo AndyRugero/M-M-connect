@@ -16,6 +16,49 @@ export function parseTime24(value: string): { hh: string; mm: string } {
   return { hh: String(h).padStart(2, '0'), mm: String(m).padStart(2, '0') };
 }
 
+/**
+ * Parse flexible user-typed 24h strings ("14:30", "14.30", "1430", "630", "6", "17")
+ * into normalized "HH:mm", or null if incomplete/invalid.
+ */
+export function parseTypedTime24(raw: string): string | null {
+  const cleaned = raw.trim().replace(/[.,; ]+/g, ':');
+  if (!cleaned) return null;
+
+  const colonMatch = /^(\d{1,2}):(\d{1,2})$/.exec(cleaned);
+  if (colonMatch) {
+    const h = Number(colonMatch[1]);
+    const m = Number(colonMatch[2]);
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+    return null;
+  }
+
+  const digits = cleaned.replace(/\D/g, '');
+  if (digits.length === 1 || digits.length === 2) {
+    const h = Number(digits);
+    if (h >= 0 && h <= 23) return `${String(h).padStart(2, '0')}:00`;
+    return null;
+  }
+  if (digits.length === 3) {
+    const h = Number(digits.slice(0, 1));
+    const m = Number(digits.slice(1, 3));
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+    return null;
+  }
+  if (digits.length === 4) {
+    const h = Number(digits.slice(0, 2));
+    const m = Number(digits.slice(2, 4));
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+    return null;
+  }
+  return null;
+}
+
 export function isNextDayTime(startTime?: string, endTime?: string): boolean {
   if (!startTime || !endTime) return false;
   const s = parseTime24(startTime);
@@ -49,13 +92,25 @@ export default function TimePicker24({
   const [showAllMinutes, setShowAllMinutes] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
 
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const { hh, mm } = useMemo(() => parseTime24(value), [value]);
+  const formatted = `${hh}:${mm}`;
+  const [draftText, setDraftText] = useState(formatted);
+  const isEditingRef = useRef(false);
+
+  // Keep visible input synced when external value changes (e.g. clicking scroll options or switching shifts)
+  useEffect(() => {
+    if (!isEditingRef.current) {
+      setDraftText(formatted);
+    }
+  }, [formatted]);
+
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const hourColRef = useRef<HTMLDivElement>(null);
   const minColRef = useRef<HTMLDivElement>(null);
 
-  const { hh, mm } = useMemo(() => parseTime24(value), [value]);
-  const nextDay = useMemo(() => isNextDayTime(compareStartTime, `${hh}:${mm}`), [compareStartTime, hh, mm]);
+  const nextDay = useMemo(() => isNextDayTime(compareStartTime, formatted), [compareStartTime, formatted]);
 
   const minuteOptions = useMemo(() => {
     if (showAllMinutes) return ALL_MINUTES;
@@ -64,7 +119,7 @@ export default function TimePicker24({
   }, [showAllMinutes, mm]);
 
   const updatePosition = () => {
-    const el = triggerRef.current;
+    const el = wrapperRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const popW = 248;
@@ -89,20 +144,20 @@ export default function TimePicker24({
     };
     const frame = window.requestAnimationFrame(scrollSelected);
     return () => window.cancelAnimationFrame(frame);
-  }, [open, showAllMinutes]);
+  }, [open, showAllMinutes, hh, mm]);
 
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node;
-      if (!popoverRef.current?.contains(target) && !triggerRef.current?.contains(target)) {
+      if (!popoverRef.current?.contains(target) && !wrapperRef.current?.contains(target)) {
         setOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(false);
-        triggerRef.current?.focus();
+        inputRef.current?.blur();
       }
     };
     const onScrollOrResize = () => updatePosition();
@@ -119,31 +174,97 @@ export default function TimePicker24({
     };
   }, [open]);
 
+  const handleTextChange = (raw: string) => {
+    const filtered = raw.replace(/[^0-9:.,]/g, '').slice(0, 5);
+    setDraftText(filtered);
+    // Live-commit complete HH:MM or 4-digit HHMM immediately so calendar previews update in real time!
+    if (/^\d{1,2}[:.]\d{2}$/.test(filtered) || /^\d{4}$/.test(filtered)) {
+      const parsed = parseTypedTime24(filtered);
+      if (parsed && parsed !== formatted) {
+        onChange(parsed);
+      }
+    }
+  };
+
+  const commitTypedValue = () => {
+    isEditingRef.current = false;
+    const parsed = parseTypedTime24(draftText);
+    if (parsed) {
+      setDraftText(parsed);
+      if (parsed !== formatted) onChange(parsed);
+    } else {
+      setDraftText(formatted);
+    }
+  };
+
+  const pickFromScroller = (nextVal: string) => {
+    isEditingRef.current = false;
+    setDraftText(nextVal);
+    onChange(nextVal);
+  };
+
   return (
     <>
-      <button
-        ref={triggerRef}
-        type="button"
-        disabled={disabled}
-        aria-label={ariaLabel || `${hh}:${mm} Uhr`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className={`mm-tp-trigger ${compact ? 'mm-tp-trigger--compact' : ''} ${open ? 'is-open' : ''}`}
-        onClick={() => !disabled && setOpen((o) => !o)}
+      <div
+        ref={wrapperRef}
+        className={`mm-tp-trigger ${compact ? 'mm-tp-trigger--compact' : ''} ${open ? 'is-open' : ''} ${disabled ? 'is-disabled' : ''}`}
       >
-        <span className="mm-tp-trigger-val">
-          <span>
-            {hh}:{mm}
-          </span>
+        <div className="mm-tp-trigger-val">
+          <input
+            ref={inputRef}
+            type="text"
+            inputMode="numeric"
+            disabled={disabled}
+            aria-label={ariaLabel || `${formatted} Uhr`}
+            placeholder="HH:MM"
+            className="mm-tp-input"
+            value={draftText}
+            onFocus={(e) => {
+              if (disabled) return;
+              isEditingRef.current = true;
+              e.currentTarget.select();
+              setOpen(true);
+            }}
+            onClick={() => {
+              if (!disabled) setOpen(true);
+            }}
+            onChange={(e) => handleTextChange(e.target.value)}
+            onBlur={commitTypedValue}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitTypedValue();
+                setOpen(false);
+                inputRef.current?.blur();
+              } else if (e.key === 'Tab') {
+                commitTypedValue();
+                setOpen(false);
+              }
+            }}
+          />
           <span className="mm-tp-uhr">Uhr</span>
           {nextDay && (
             <span className="mm-tp-nextday">
               {lang === 'de' ? '+1 Tag' : '+1 day'}
             </span>
           )}
-        </span>
-        <Clock size={compact ? 13 : 15} aria-hidden="true" style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-      </button>
+        </div>
+
+        <button
+          type="button"
+          tabIndex={-1}
+          disabled={disabled}
+          className="mm-tp-clock-btn"
+          aria-label={lang === 'de' ? 'Uhrzeit-Auswahl öffnen' : 'Open time picker'}
+          aria-expanded={open}
+          onClick={() => {
+            if (disabled) return;
+            setOpen((o) => !o);
+          }}
+        >
+          <Clock size={compact ? 13 : 15} aria-hidden="true" />
+        </button>
+      </div>
 
       {open &&
         createPortal(
@@ -163,7 +284,9 @@ export default function TimePicker24({
                   {lang === 'de' ? 'Nächster Tag (+1)' : 'Next day (+1)'}
                 </span>
               ) : (
-                <span style={{ fontSize: 11, color: '#b5bac3', fontWeight: 600 }}>00:00–23:59</span>
+                <span style={{ fontSize: 10.5, color: '#b5bac3', fontWeight: 600 }}>
+                  {lang === 'de' ? 'Tippen oder scrollen' : 'Type or scroll'}
+                </span>
               )}
             </div>
 
@@ -181,7 +304,8 @@ export default function TimePicker24({
                     role="option"
                     aria-selected={h === hh}
                     className={`mm-tp-opt ${h === hh ? 'is-selected' : ''}`}
-                    onClick={() => onChange(`${h}:${mm}`)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => pickFromScroller(`${h}:${mm}`)}
                   >
                     {h}
                   </button>
@@ -196,7 +320,8 @@ export default function TimePicker24({
                     role="option"
                     aria-selected={m === mm}
                     className={`mm-tp-opt ${m === mm ? 'is-selected' : ''}`}
-                    onClick={() => onChange(`${hh}:${m}`)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => pickFromScroller(`${hh}:${m}`)}
                   >
                     {m}
                   </button>
@@ -208,6 +333,7 @@ export default function TimePicker24({
               <button
                 type="button"
                 className="mm-tp-step-btn"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setShowAllMinutes((v) => !v)}
               >
                 {showAllMinutes
@@ -222,7 +348,10 @@ export default function TimePicker24({
               <button
                 type="button"
                 className="btn btn--primary btn--sm"
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  commitTypedValue();
+                  setOpen(false);
+                }}
               >
                 <Check size={13} /> {lang === 'de' ? 'Fertig' : 'Done'}
               </button>
