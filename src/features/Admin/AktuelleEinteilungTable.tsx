@@ -30,9 +30,9 @@ import { CompanyBadge, renderMmText } from '../../components/MmBrand';
 import { isNextDayTime } from '../../components/TimePicker24';
 import {
   WORKER_COLOR_COUNT,
-  assignDistinctThemesForCell,
-  getBaseDepartmentTheme,
+  assignDistinctThemesForRow,
   hashWorkerColorSlot,
+  pickRandomShiftTheme,
 } from '../../lib/colorPalette';
 import { localizeDepartment } from '../../lib/i18n';
 import { buildKwWeek, getIsoWeek, getIsoWeekFromIso, listKwWeeksForYear } from '../../lib/kwUtils';
@@ -600,7 +600,9 @@ export default function AktuelleEinteilungTable({
                 </tr>
               </thead>
               <tbody>
-                {matrixVenueRows.map((row) => (
+                {matrixVenueRows.map((row) => {
+                  const rowThemesByDate = assignDistinctThemesForRow(row.byDate, activeWeek.dates);
+                  return (
                   <tr key={row.key} className={`mm-et-mrow mm-et-mrow--${row.company}`}>
                     <td className="mm-et-td-venue">
                       <div className="mm-et-venue-name" title={row.client}>
@@ -622,7 +624,7 @@ export default function AktuelleEinteilungTable({
 
                     {activeWeek.dates.map((iso) => {
                       const cellShifts = row.byDate[iso] ?? [];
-                      const cellThemes = assignDistinctThemesForCell(cellShifts);
+                      const cellThemes = rowThemesByDate[iso] ?? [];
                       const isToday = iso === todayIso;
                       const openCellQuickAdd = () => {
                         if (!onQuickAddShift) return;
@@ -749,7 +751,8 @@ export default function AktuelleEinteilungTable({
                       );
                     })}
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -776,7 +779,7 @@ export default function AktuelleEinteilungTable({
                 {listShifts.map((s) => {
                   const kw = getIsoWeekFromIso(s.date);
                   const comp = s.company || 'catering';
-                  const theme = getBaseDepartmentTheme(s.department);
+                  const theme = pickRandomShiftTheme(s);
                   const isToday = s.date === todayIso;
                   const isPast = s.date < todayIso;
                   const workers = resolveWorkers(s.assignedStaffIds);

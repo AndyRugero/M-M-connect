@@ -23,7 +23,7 @@ import {
   SHIFT_BOX_THEMES,
   WORKER_BADGE_PDF_COLORS,
   WORKER_COLOR_COUNT,
-  assignDistinctThemesForCell,
+  assignDistinctThemesForRow,
   hashWorkerColorSlot,
 } from './colorPalette';
 
@@ -1588,9 +1588,10 @@ export function openAdminKwSchedulePdf({
           }>
         > = {};
 
+        const rowThemesByDate = assignDistinctThemesForRow(row.byDate, kwInfo.dates);
         for (const iso of kwInfo.dates) {
           const dayItems = row.byDate[iso] ?? [];
-          const themes = assignDistinctThemesForCell(dayItems);
+          const themes = rowThemesByDate[iso] ?? [];
           let cellH = 3.2;
           const slotList: Array<{
             shift: ShiftItem;

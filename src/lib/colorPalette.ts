@@ -1,21 +1,25 @@
 /**
- * Curated color library for M&M Connect shift boxes (12 themes) & worker chips (16 colors).
+ * Curated color library for M&M Connect shift boxes (16 vibrant themes) & worker chips (16 colors).
  * Shared across the Admin KW Matrix UI and the Landscape A4 Admin & Staff PDF exports
  * so screen colors and downloaded PDFs match 1:1.
  */
 
 export type ShiftThemeId =
-  | 'cobalt'
-  | 'terracotta'
-  | 'amber'
   | 'emerald'
-  | 'rose'
-  | 'teal'
-  | 'violet'
-  | 'sky'
+  | 'yellow'
   | 'indigo'
-  | 'plum'
+  | 'teal'
+  | 'cobalt'
+  | 'violet'
+  | 'amber'
+  | 'sky'
   | 'olive'
+  | 'plum'
+  | 'cyan'
+  | 'mint'
+  | 'fuchsia'
+  | 'terracotta'
+  | 'rose'
   | 'coral';
 
 export interface ShiftBoxTheme {
@@ -29,85 +33,136 @@ export interface ShiftBoxTheme {
 }
 
 export const SHIFT_THEME_ORDER: ShiftThemeId[] = [
-  'cobalt',
-  'terracotta',
   'emerald',
+  'yellow',
+  'indigo',
+  'teal',
+  'cobalt',
   'violet',
   'amber',
-  'rose',
-  'teal',
-  'indigo',
-  'plum',
   'sky',
-  'coral',
   'olive',
+  'plum',
+  'cyan',
+  'mint',
+  'fuchsia',
+  'terracotta',
+  'rose',
+  'coral',
 ];
 
 export const SHIFT_BOX_THEMES: Record<ShiftThemeId, ShiftBoxTheme> = {
-  cobalt: { id: 'cobalt', pdfFill: [236, 243, 254], pdfBorder: [37, 99, 235], pdfAccentText: [30, 64, 175] },
-  terracotta: { id: 'terracotta', pdfFill: [255, 241, 232], pdfBorder: [234, 88, 12], pdfAccentText: [154, 52, 18] },
-  amber: { id: 'amber', pdfFill: [254, 248, 224], pdfBorder: [217, 119, 6], pdfAccentText: [146, 64, 14] },
-  emerald: { id: 'emerald', pdfFill: [234, 248, 240], pdfBorder: [22, 101, 52], pdfAccentText: [20, 83, 45] },
-  rose: { id: 'rose', pdfFill: [255, 238, 242], pdfBorder: [225, 29, 72], pdfAccentText: [159, 18, 57] },
-  teal: { id: 'teal', pdfFill: [232, 250, 248], pdfBorder: [13, 148, 136], pdfAccentText: [17, 94, 89] },
-  violet: { id: 'violet', pdfFill: [244, 238, 255], pdfBorder: [124, 58, 237], pdfAccentText: [91, 33, 182] },
-  sky: { id: 'sky', pdfFill: [233, 246, 255], pdfBorder: [2, 132, 199], pdfAccentText: [7, 89, 133] },
-  indigo: { id: 'indigo', pdfFill: [238, 240, 255], pdfBorder: [79, 70, 229], pdfAccentText: [55, 48, 163] },
-  plum: { id: 'plum', pdfFill: [252, 236, 252], pdfBorder: [162, 28, 175], pdfAccentText: [112, 26, 117] },
-  olive: { id: 'olive', pdfFill: [244, 249, 232], pdfBorder: [101, 163, 13], pdfAccentText: [63, 98, 18] },
-  coral: { id: 'coral', pdfFill: [255, 239, 235], pdfBorder: [184, 85, 58], pdfAccentText: [142, 55, 34] },
+  emerald:    { id: 'emerald',    pdfFill: [232, 249, 238], pdfBorder: [22, 163, 74],  pdfAccentText: [20, 83, 45] },
+  yellow:     { id: 'yellow',     pdfFill: [254, 250, 221], pdfBorder: [202, 138, 4],  pdfAccentText: [133, 77, 14] },
+  indigo:     { id: 'indigo',     pdfFill: [238, 240, 255], pdfBorder: [79, 70, 229],  pdfAccentText: [55, 48, 163] },
+  teal:       { id: 'teal',       pdfFill: [230, 250, 248], pdfBorder: [13, 148, 136], pdfAccentText: [17, 94, 89] },
+  cobalt:     { id: 'cobalt',     pdfFill: [235, 243, 255], pdfBorder: [37, 99, 235],  pdfAccentText: [30, 64, 175] },
+  violet:     { id: 'violet',     pdfFill: [244, 238, 255], pdfBorder: [124, 58, 237], pdfAccentText: [91, 33, 182] },
+  amber:      { id: 'amber',      pdfFill: [254, 245, 222], pdfBorder: [217, 119, 6],  pdfAccentText: [146, 64, 14] },
+  sky:        { id: 'sky',        pdfFill: [232, 246, 255], pdfBorder: [2, 132, 199],  pdfAccentText: [7, 89, 133] },
+  olive:      { id: 'olive',      pdfFill: [242, 249, 228], pdfBorder: [101, 163, 13], pdfAccentText: [63, 98, 18] },
+  plum:       { id: 'plum',       pdfFill: [251, 236, 253], pdfBorder: [162, 28, 175], pdfAccentText: [112, 26, 117] },
+  cyan:       { id: 'cyan',       pdfFill: [230, 250, 254], pdfBorder: [8, 145, 178],  pdfAccentText: [21, 94, 117] },
+  mint:       { id: 'mint',       pdfFill: [232, 250, 243], pdfBorder: [5, 150, 105],  pdfAccentText: [6, 95, 70] },
+  fuchsia:    { id: 'fuchsia',    pdfFill: [253, 238, 252], pdfBorder: [192, 38, 211], pdfAccentText: [134, 25, 143] },
+  terracotta: { id: 'terracotta', pdfFill: [255, 242, 232], pdfBorder: [234, 88, 12],  pdfAccentText: [154, 52, 18] },
+  rose:       { id: 'rose',       pdfFill: [253, 238, 246], pdfBorder: [219, 39, 119], pdfAccentText: [157, 23, 77] },
+  coral:      { id: 'coral',      pdfFill: [255, 240, 234], pdfBorder: [232, 91, 42],  pdfAccentText: [154, 52, 18] },
 };
 
-/** Base department -> cool distinct theme mapping */
+export interface ShiftThemeSeed {
+  id?: string;
+  date?: string;
+  startTime?: string;
+  endTimeApprox?: string;
+  client?: string;
+  department: string;
+}
+
+/** High-avalanche deterministic hash so every shift gets a varied, random-looking color across all 16 themes. */
+function avalancheHash(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  // Murmur3 fmix32 avalanche so adjacent dates/IDs jump to completely different colors
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+/** Pick a varied, random-looking theme from the full 16-color palette for any shift (green, yellow, indigo, teal, violet, sky, etc.). */
+export function pickRandomShiftTheme(shift: ShiftThemeSeed): ShiftThemeId {
+  const key = [
+    shift.id || '',
+    shift.date || '',
+    shift.startTime || '',
+    shift.endTimeApprox || '',
+    shift.department.trim().toLowerCase(),
+    (shift.client || '').trim().toLowerCase(),
+  ].join('|');
+  const idx = avalancheHash(key) % SHIFT_THEME_ORDER.length;
+  return SHIFT_THEME_ORDER[idx];
+}
+
+/** Backwards-compatible helper for department badges when only a department name is available. */
 export function getBaseDepartmentTheme(department: string): ShiftThemeId {
-  const d = department.toLowerCase();
-  if (d.includes('halal')) return 'emerald';
-  if (d.includes('patisserie') || d.includes('bäckerei') || d.includes('pat')) return 'rose';
-  if (d.includes('pre-cut') || d.includes('vorbereitung')) return 'teal';
-  if (d.includes('küchenhilfe')) return 'amber';
-  if (d.includes('koch') || d.includes('warme küche') || d.includes('küche') || d.includes('produktion') || d.includes('kantine')) {
-    return 'terracotta';
-  }
-  if (d.includes('bar') || d.includes('lounge') || d.includes('vip') || d.includes('café') || d.includes('salon')) {
-    return 'plum';
-  }
-  if (d.includes('catering') || d.includes('event')) return 'coral';
-  if (d.includes('service')) return 'cobalt';
-  if (d.includes('abwasch') || d.includes('spüle')) return 'sky';
-  if (d.includes('logistik') || d.includes('fahrer') || d.includes('aufbau') || d.includes('lager') || d.includes('dispatch')) {
-    return 'violet';
-  }
-  if (d.includes('garderobe')) return 'olive';
-  if (d.includes('rezeption') || d.includes('büro') || d.includes('fma')) return 'indigo';
-  return 'indigo';
+  return pickRandomShiftTheme({ department });
 }
 
 /**
- * Pick a distinct ShiftThemeId for each shift box in a day/venue cell.
- * - Different departments get their dedicated distinct color (e.g. Service=cobalt, Koch=terracotta, Halal=emerald).
- * - Multiple shifts in the SAME day/venue with the SAME department at DIFFERENT hours
- *   automatically get a different unused complementary color from the 12-color palette!
+ * Pick a distinct, varied ShiftThemeId for each shift box in a day/venue cell.
+ * - Uses all 16 colors (emerald green, yellow, indigo, teal, cobalt, violet, amber, sky, lime, plum, cyan, mint, etc.)
+ *   with random-looking distribution per shift rather than locking Warme Küche to red/orange.
+ * - Guarantees multiple shifts in the same day/venue NEVER share the same color.
+ * - Optional avoidTheme prevents repeating the immediately preceding day's color on the same row.
  */
-export function assignDistinctThemesForCell<T extends { department: string }>(
-  cellShifts: T[]
+export function assignDistinctThemesForCell<T extends ShiftThemeSeed>(
+  cellShifts: T[],
+  avoidTheme?: ShiftThemeId
 ): ShiftThemeId[] {
   const used = new Set<ShiftThemeId>();
   return cellShifts.map((shift, idx) => {
-    const preferred = getBaseDepartmentTheme(shift.department);
-    if (!used.has(preferred)) {
+    const preferred = pickRandomShiftTheme(shift);
+    if (!used.has(preferred) && (idx > 0 || preferred !== avoidTheme)) {
       used.add(preferred);
       return preferred;
     }
-    const startOffset = (SHIFT_THEME_ORDER.indexOf(preferred) + 1 + idx) % SHIFT_THEME_ORDER.length;
-    for (let step = 0; step < SHIFT_THEME_ORDER.length; step += 1) {
-      const candidate = SHIFT_THEME_ORDER[(startOffset + step) % SHIFT_THEME_ORDER.length];
-      if (!used.has(candidate)) {
+    const baseIdx = SHIFT_THEME_ORDER.indexOf(preferred);
+    // Jump by a coprime stride (5 mod 16) so fallback picks a fresh contrasting hue
+    for (let step = 1; step <= SHIFT_THEME_ORDER.length; step += 1) {
+      const candidate = SHIFT_THEME_ORDER[(baseIdx + step * 5) % SHIFT_THEME_ORDER.length];
+      if (!used.has(candidate) && (idx > 0 || candidate !== avoidTheme)) {
         used.add(candidate);
         return candidate;
       }
     }
     return SHIFT_THEME_ORDER[idx % SHIFT_THEME_ORDER.length];
   });
+}
+
+/** Assign varied distinct themes across an entire 7-day venue row so adjacent days never clash either. */
+export function assignDistinctThemesForRow<T extends ShiftThemeSeed>(
+  byDate: Record<string, T[]>,
+  dates: string[]
+): Record<string, ShiftThemeId[]> {
+  const result: Record<string, ShiftThemeId[]> = {};
+  let prevLastTheme: ShiftThemeId | undefined;
+  for (const iso of dates) {
+    const list = byDate[iso] ?? [];
+    if (list.length === 0) {
+      result[iso] = [];
+      continue;
+    }
+    const themes = assignDistinctThemesForCell(list, prevLastTheme);
+    result[iso] = themes;
+    prevLastTheme = themes[themes.length - 1];
+  }
+  return result;
 }
 
 export interface WorkerBadgePdfColors {

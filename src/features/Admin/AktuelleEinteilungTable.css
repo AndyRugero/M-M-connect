@@ -664,31 +664,39 @@
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
 }
 
-/* 12-Color Curated Shift Box Theme Library (matches colorPalette.ts & PDF export 1:1) */
-.mm-et-theme--cobalt     { background: rgba(37, 99, 235, 0.09);  border-color: rgba(37, 99, 235, 0.5);   border-left-color: #2563eb; color: #1e40af; }
-.mm-et-theme--terracotta { background: rgba(234, 88, 12, 0.1);   border-color: rgba(234, 88, 12, 0.5);   border-left-color: #ea580c; color: #9a3412; }
-.mm-et-theme--amber      { background: rgba(217, 119, 6, 0.11);  border-color: rgba(217, 119, 6, 0.5);   border-left-color: #d97706; color: #92400e; }
-.mm-et-theme--emerald    { background: rgba(22, 101, 52, 0.1);   border-color: rgba(22, 101, 52, 0.5);   border-left-color: #166534; color: #14532d; }
-.mm-et-theme--rose       { background: rgba(225, 29, 72, 0.09);  border-color: rgba(225, 29, 72, 0.46);  border-left-color: #e11d48; color: #9f1239; }
-.mm-et-theme--teal       { background: rgba(13, 148, 136, 0.1);  border-color: rgba(13, 148, 136, 0.48); border-left-color: #0d9488; color: #115e59; }
-.mm-et-theme--violet     { background: rgba(124, 58, 237, 0.09); border-color: rgba(124, 58, 237, 0.48); border-left-color: #7c3aed; color: #5b21b6; }
-.mm-et-theme--sky        { background: rgba(2, 132, 199, 0.09);  border-color: rgba(2, 132, 199, 0.46);  border-left-color: #0284c7; color: #075985; }
-.mm-et-theme--indigo     { background: rgba(79, 70, 229, 0.09);  border-color: rgba(79, 70, 229, 0.46);  border-left-color: #4f46e5; color: #3730a3; }
-.mm-et-theme--plum       { background: rgba(162, 28, 175, 0.09); border-color: rgba(162, 28, 175, 0.46); border-left-color: #a21caf; color: #701a75; }
-.mm-et-theme--olive      { background: rgba(101, 163, 13, 0.11); border-color: rgba(101, 163, 13, 0.48); border-left-color: #65a30d; color: #3f6212; }
-.mm-et-theme--coral      { background: rgba(184, 85, 58, 0.11);  border-color: rgba(184, 85, 58, 0.5);   border-left-color: #b8553a; color: #8e3722; }
+/* 16-Color Curated Shift Box Theme Library (matches colorPalette.ts & PDF export 1:1) */
+.mm-et-theme--emerald    { background: rgba(22, 163, 74, 0.11);  border-color: rgba(22, 163, 74, 0.5);   border-left-color: #16a34a; color: #14532d; }
+.mm-et-theme--yellow     { background: rgba(234, 179, 8, 0.14);  border-color: rgba(202, 138, 4, 0.55);  border-left-color: #ca8a04; color: #854d0e; }
+.mm-et-theme--indigo     { background: rgba(79, 70, 229, 0.1);   border-color: rgba(79, 70, 229, 0.48);  border-left-color: #4f46e5; color: #3730a3; }
+.mm-et-theme--teal       { background: rgba(13, 148, 136, 0.11); border-color: rgba(13, 148, 136, 0.5);  border-left-color: #0d9488; color: #115e59; }
+.mm-et-theme--cobalt     { background: rgba(37, 99, 235, 0.1);   border-color: rgba(37, 99, 235, 0.5);   border-left-color: #2563eb; color: #1e40af; }
+.mm-et-theme--violet     { background: rgba(124, 58, 237, 0.1);  border-color: rgba(124, 58, 237, 0.48); border-left-color: #7c3aed; color: #5b21b6; }
+.mm-et-theme--amber      { background: rgba(217, 119, 6, 0.12);  border-color: rgba(217, 119, 6, 0.5);   border-left-color: #d97706; color: #92400e; }
+.mm-et-theme--sky        { background: rgba(2, 132, 199, 0.1);   border-color: rgba(2, 132, 199, 0.48);  border-left-color: #0284c7; color: #075985; }
+.mm-et-theme--olive      { background: rgba(101, 163, 13, 0.12); border-color: rgba(101, 163, 13, 0.5);  border-left-color: #65a30d; color: #3f6212; }
+.mm-et-theme--plum       { background: rgba(162, 28, 175, 0.1);  border-color: rgba(162, 28, 175, 0.46); border-left-color: #a21caf; color: #701a75; }
+.mm-et-theme--cyan       { background: rgba(8, 145, 178, 0.11);  border-color: rgba(8, 145, 178, 0.48);  border-left-color: #0891b2; color: #155e75; }
+.mm-et-theme--mint       { background: rgba(5, 150, 105, 0.11);  border-color: rgba(5, 150, 105, 0.5);   border-left-color: #059669; color: #065f46; }
+.mm-et-theme--fuchsia    { background: rgba(192, 38, 211, 0.1);  border-color: rgba(192, 38, 211, 0.46); border-left-color: #c026d3; color: #86198f; }
+.mm-et-theme--terracotta { background: rgba(234, 88, 12, 0.1);   border-color: rgba(234, 88, 12, 0.48);  border-left-color: #ea580c; color: #9a3412; }
+.mm-et-theme--rose       { background: rgba(219, 39, 119, 0.09); border-color: rgba(219, 39, 119, 0.46); border-left-color: #db2777; color: #9d174d; }
+.mm-et-theme--coral      { background: rgba(232, 91, 42, 0.1);   border-color: rgba(232, 91, 42, 0.48);  border-left-color: #e85b2a; color: #9a3412; }
 
-:root[data-theme='dark'] .mm-et-theme--cobalt     { background: rgba(59, 130, 246, 0.16); border-color: rgba(59, 130, 246, 0.45); border-left-color: #60a5fa; color: #bfdbfe; }
+:root[data-theme='dark'] .mm-et-theme--emerald    { background: rgba(34, 197, 94, 0.18);  border-color: rgba(34, 197, 94, 0.48);  border-left-color: #4ade80; color: #bbf7d0; }
+:root[data-theme='dark'] .mm-et-theme--yellow     { background: rgba(234, 179, 8, 0.2);   border-color: rgba(234, 179, 8, 0.5);   border-left-color: #facc15; color: #fef08a; }
+:root[data-theme='dark'] .mm-et-theme--indigo     { background: rgba(99, 102, 241, 0.18); border-color: rgba(99, 102, 241, 0.48); border-left-color: #818cf8; color: #c7d2fe; }
+:root[data-theme='dark'] .mm-et-theme--teal       { background: rgba(20, 184, 166, 0.18); border-color: rgba(20, 184, 166, 0.48); border-left-color: #2dd4bf; color: #99f6e4; }
+:root[data-theme='dark'] .mm-et-theme--cobalt     { background: rgba(59, 130, 246, 0.18); border-color: rgba(59, 130, 246, 0.48); border-left-color: #60a5fa; color: #bfdbfe; }
+:root[data-theme='dark'] .mm-et-theme--violet     { background: rgba(139, 92, 246, 0.18); border-color: rgba(139, 92, 246, 0.48); border-left-color: #a78bfa; color: #ddd6fe; }
+:root[data-theme='dark'] .mm-et-theme--amber      { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.48); border-left-color: #fbbf24; color: #fde68a; }
+:root[data-theme='dark'] .mm-et-theme--sky        { background: rgba(14, 165, 233, 0.18); border-color: rgba(14, 165, 233, 0.48); border-left-color: #38bdf8; color: #bae6fd; }
+:root[data-theme='dark'] .mm-et-theme--olive      { background: rgba(132, 204, 22, 0.18); border-color: rgba(132, 204, 22, 0.48); border-left-color: #a3e635; color: #d9f99d; }
+:root[data-theme='dark'] .mm-et-theme--plum       { background: rgba(217, 70, 239, 0.17); border-color: rgba(217, 70, 239, 0.46); border-left-color: #e879f9; color: #f5d0fe; }
+:root[data-theme='dark'] .mm-et-theme--cyan       { background: rgba(6, 182, 212, 0.18);  border-color: rgba(6, 182, 212, 0.48);  border-left-color: #22d3ee; color: #a5f3fc; }
+:root[data-theme='dark'] .mm-et-theme--mint       { background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.48); border-left-color: #34d399; color: #a7f3d0; }
+:root[data-theme='dark'] .mm-et-theme--fuchsia    { background: rgba(232, 121, 249, 0.18); border-color: rgba(232, 121, 249, 0.46); border-left-color: #e879f9; color: #fae8ff; }
 :root[data-theme='dark'] .mm-et-theme--terracotta { background: rgba(249, 115, 22, 0.16); border-color: rgba(249, 115, 22, 0.45); border-left-color: #fb923c; color: #fed7aa; }
-:root[data-theme='dark'] .mm-et-theme--amber      { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45); border-left-color: #fbbf24; color: #fde68a; }
-:root[data-theme='dark'] .mm-et-theme--emerald    { background: rgba(46, 168, 111, 0.16); border-color: rgba(46, 168, 111, 0.45); border-left-color: #34d399; color: #a7f3d0; }
-:root[data-theme='dark'] .mm-et-theme--rose       { background: rgba(244, 63, 94, 0.16);  border-color: rgba(244, 63, 94, 0.45);  border-left-color: #fb7185; color: #fecdd3; }
-:root[data-theme='dark'] .mm-et-theme--teal       { background: rgba(20, 184, 166, 0.16); border-color: rgba(20, 184, 166, 0.45); border-left-color: #2dd4bf; color: #99f6e4; }
-:root[data-theme='dark'] .mm-et-theme--violet     { background: rgba(139, 92, 246, 0.16); border-color: rgba(139, 92, 246, 0.45); border-left-color: #a78bfa; color: #ddd6fe; }
-:root[data-theme='dark'] .mm-et-theme--sky        { background: rgba(14, 165, 233, 0.16); border-color: rgba(14, 165, 233, 0.45); border-left-color: #38bdf8; color: #bae6fd; }
-:root[data-theme='dark'] .mm-et-theme--indigo     { background: rgba(99, 102, 241, 0.16); border-color: rgba(99, 102, 241, 0.45); border-left-color: #818cf8; color: #c7d2fe; }
-:root[data-theme='dark'] .mm-et-theme--plum       { background: rgba(217, 70, 239, 0.16); border-color: rgba(217, 70, 239, 0.45); border-left-color: #e879f9; color: #f5d0fe; }
-:root[data-theme='dark'] .mm-et-theme--olive      { background: rgba(132, 204, 22, 0.16); border-color: rgba(132, 204, 22, 0.45); border-left-color: #a3e635; color: #d9f99d; }
+:root[data-theme='dark'] .mm-et-theme--rose       { background: rgba(236, 72, 153, 0.16); border-color: rgba(236, 72, 153, 0.45); border-left-color: #f472b6; color: #fbcfe8; }
 :root[data-theme='dark'] .mm-et-theme--coral      { background: rgba(232, 91, 42, 0.17);  border-color: rgba(232, 91, 42, 0.48);  border-left-color: #f97316; color: #fed7aa; }
 
 .mm-et-slot-top {
