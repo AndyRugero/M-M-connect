@@ -9,14 +9,14 @@ ALTER TABLE shifts
   ADD COLUMN IF NOT EXISTS special_task TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS warning_note TEXT NOT NULL DEFAULT '';
 
--- Upgrade hours report default email to personal@m-m.co.at
+-- Ensure hours report email is set to personal@m-m.co.at
 ALTER TABLE company_settings
   ALTER COLUMN hours_report_email SET DEFAULT 'personal@m-m.co.at';
 
 UPDATE company_settings
 SET hours_report_email = 'personal@m-m.co.at',
     updated_at = NOW()
-WHERE LOWER(hours_report_email) = 'stunden@m-m.co.at';
+WHERE id = 1 AND (hours_report_email IS NULL OR TRIM(hours_report_email) = '');
 
 -- Track applied SQL migrations cleanly
 CREATE TABLE IF NOT EXISTS schema_migrations (

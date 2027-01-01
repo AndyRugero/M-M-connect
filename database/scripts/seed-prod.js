@@ -70,10 +70,7 @@ async function main() {
       `INSERT INTO company_settings (id, company_name, hours_report_email, allow_self_registration, availability_cutoff_day, availability_cutoff_time)
        VALUES (1, 'M&M Connect', 'personal@m-m.co.at', FALSE, 4, '14:30')
        ON CONFLICT (id) DO UPDATE SET
-         hours_report_email = CASE
-           WHEN LOWER(company_settings.hours_report_email) = 'stunden@m-m.co.at' THEN 'personal@m-m.co.at'
-           ELSE company_settings.hours_report_email
-         END,
+         hours_report_email = COALESCE(NULLIF(TRIM(company_settings.hours_report_email), ''), 'personal@m-m.co.at'),
          updated_at = NOW()`
     );
     console.log('  [OK] Company settings verified (hours_report_email -> personal@m-m.co.at)');
