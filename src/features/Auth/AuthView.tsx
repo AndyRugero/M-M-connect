@@ -297,18 +297,19 @@ export default function AuthView({
                 </div>
               )}
 
-              <form className="mm-auth-form" onSubmit={handleStaffSubmit}>
+              <form className="mm-auth-form" autoComplete="off" onSubmit={handleStaffSubmit}>
                 <div className="mm-auth-field">
                   <label htmlFor="mm-staff-username">
                     {lang === 'de' ? 'Benutzername oder E-Mail' : 'Username or Email'}
                   </label>
                   <input
                     id="mm-staff-username"
+                    name="mm_staff_login"
                     className="ui-input"
                     type="text"
                     required
                     autoFocus
-                    autoComplete="username"
+                    autoComplete="off"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
@@ -329,11 +330,12 @@ export default function AuthView({
                     <input
                       ref={staffPinInputRef}
                       id="mm-staff-pin"
+                      name="mm_staff_pin"
                       className="ui-input mm-pin-input"
                       type={showStaffPin ? 'text' : 'password'}
                       inputMode="numeric"
                       required
-                      autoComplete="current-password"
+                      autoComplete="one-time-code"
                       placeholder="••••••"
                       value={staffPin}
                       onChange={(e) => {
