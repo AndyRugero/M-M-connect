@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AppLanguage } from '@mm/shared';
 import {
   apiFetch,
@@ -50,6 +50,17 @@ function createClientId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function createUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 function generateLocalPin(length = 6): string {
   let out = '';
   for (let i = 0; i < length; i += 1) {
@@ -75,6 +86,18 @@ export default function App() {
   );
   const [collapsed, setCollapsed] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const shiftSyncQueueRef = useRef<Map<string, Promise<unknown>>>(new Map());
+
+  const enqueueShiftSync = (shiftId: string, task: () => Promise<unknown>) => {
+    const prev = shiftSyncQueueRef.current.get(shiftId) ?? Promise.resolve();
+    const next = prev.catch(() => {}).then(task);
+    shiftSyncQueueRef.current.set(shiftId, next);
+    next.finally(() => {
+      if (shiftSyncQueueRef.current.get(shiftId) === next) {
+        shiftSyncQueueRef.current.delete(shiftId);
+      }
+    });
+  };
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -101,81 +124,103 @@ export default function App() {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  // Silent background sync with live backend when online — NEVER logs out on offline/screen-wake/network error!
+  // Silent background sync with live backend when online — refreshes on login, tab focus, phone wake, and every 25s!
   useEffect(() => {
     if (!me || isDemo || !getAuthToken()) return;
 
     let cancelled = false;
+    let inFlight = false;
     const sync = async () => {
-      const meRes = await apiFetch<{ user: StaffUser }>('/auth/me');
-      if (cancelled) return;
-      if (meRes.ok && meRes.data.user) {
-        setSession((prev) => {
-          if (!prev) return prev;
-          const next = { ...prev, user: meRes.data.user };
-          savePersistedSession(next);
-          return next;
-        });
-      } else if (!meRes.ok && (meRes.status === 401 || meRes.status === 403)) {
-        // Clear session if token is invalid/expired or account was deactivated
-        clearPersistedSession();
-        setSession(null);
-        return;
-      }
+      if (inFlight || cancelled || shiftSyncQueueRef.current.size > 0) return;
+      inFlight = true;
+      try {
+        const meRes = await apiFetch<{ user: StaffUser }>('/auth/me');
+        if (cancelled) return;
+        if (meRes.ok && meRes.data.user) {
+          setSession((prev) => {
+            if (!prev) return prev;
+            const next = { ...prev, user: meRes.data.user };
+            savePersistedSession(next);
+            return next;
+          });
+        } else if (!meRes.ok && (meRes.status === 401 || meRes.status === 403)) {
+          // Clear session if token is invalid/expired or account was deactivated
+          clearPersistedSession();
+          setSession(null);
+          return;
+        }
 
-      const [settingsRes, shiftsRes, noticesRes] = await Promise.all([
-        apiFetch<CompanySettings>('/admin/settings'),
-        apiFetch<{ shifts: ShiftItem[] }>('/shifts'),
-        apiFetch<{ notices: MandatoryNotice[] }>('/notices'),
-      ]);
-      if (cancelled) return;
-
-      if (me.role === 'admin') {
-        const [staffRes, availRes, hoursRes, vacRes, auditRes, msgRes] = await Promise.all([
-          apiFetch<{ staff: StaffUser[] }>('/admin/staff'),
-          apiFetch<{ plans: WeeklyAvailabilityPlan[] }>('/admin/availability'),
-          apiFetch<{ hours: HoursEntry[] }>('/admin/hours'),
-          apiFetch<{ vacations: VacationRequest[] }>('/admin/vacations'),
-          apiFetch<{ logs: AuditLogItem[] }>('/admin/audit-logs'),
-          apiFetch<{ messages: WorkerMessage[] }>('/worker-messages'),
+        const [settingsRes, shiftsRes, noticesRes] = await Promise.all([
+          apiFetch<CompanySettings>('/admin/settings'),
+          apiFetch<{ shifts: ShiftItem[] }>('/shifts'),
+          apiFetch<{ notices: MandatoryNotice[] }>('/notices'),
         ]);
         if (cancelled) return;
-        setWorkspace((prev) => ({
-          ...prev,
-          settings: settingsRes.ok ? { ...prev.settings, ...settingsRes.data } : prev.settings,
-          shifts: shiftsRes.ok ? shiftsRes.data.shifts : prev.shifts,
-          notices: noticesRes.ok ? noticesRes.data.notices : prev.notices,
-          staff: staffRes.ok ? ensurePinnedCeo(staffRes.data.staff) : prev.staff,
-          availabilityPlans: availRes.ok ? availRes.data.plans : prev.availabilityPlans,
-          hours: hoursRes.ok ? hoursRes.data.hours : prev.hours,
-          vacations: vacRes.ok ? vacRes.data.vacations : prev.vacations,
-          auditLogs: auditRes.ok ? auditRes.data.logs : prev.auditLogs,
-          workerMessages: msgRes.ok ? msgRes.data.messages : prev.workerMessages,
-        }));
-      } else {
-        const [availRes, hoursRes, vacRes, msgRes] = await Promise.all([
-          apiFetch<{ plans: WeeklyAvailabilityPlan[] }>('/availability'),
-          apiFetch<{ hours: HoursEntry[] }>('/hours'),
-          apiFetch<{ vacations: VacationRequest[] }>('/vacations'),
-          apiFetch<{ messages: WorkerMessage[] }>('/worker-messages'),
-        ]);
-        if (cancelled) return;
-        setWorkspace((prev) => ({
-          ...prev,
-          settings: settingsRes.ok ? { ...prev.settings, ...settingsRes.data } : prev.settings,
-          shifts: shiftsRes.ok ? shiftsRes.data.shifts : prev.shifts,
-          notices: noticesRes.ok ? noticesRes.data.notices : prev.notices,
-          availabilityPlans: availRes.ok ? availRes.data.plans : prev.availabilityPlans,
-          hours: hoursRes.ok ? hoursRes.data.hours : prev.hours,
-          vacations: vacRes.ok ? vacRes.data.vacations : prev.vacations,
-          workerMessages: msgRes.ok ? msgRes.data.messages : prev.workerMessages,
-        }));
+
+        if (me.role === 'admin') {
+          const [staffRes, availRes, hoursRes, vacRes, auditRes, msgRes] = await Promise.all([
+            apiFetch<{ staff: StaffUser[] }>('/admin/staff'),
+            apiFetch<{ plans: WeeklyAvailabilityPlan[] }>('/admin/availability'),
+            apiFetch<{ hours: HoursEntry[] }>('/admin/hours'),
+            apiFetch<{ vacations: VacationRequest[] }>('/admin/vacations'),
+            apiFetch<{ logs: AuditLogItem[] }>('/admin/audit-logs'),
+            apiFetch<{ messages: WorkerMessage[] }>('/worker-messages'),
+          ]);
+          if (cancelled) return;
+          setWorkspace((prev) => ({
+            ...prev,
+            settings: settingsRes.ok ? { ...prev.settings, ...settingsRes.data } : prev.settings,
+            shifts: shiftsRes.ok ? shiftsRes.data.shifts : prev.shifts,
+            notices: noticesRes.ok ? noticesRes.data.notices : prev.notices,
+            staff: staffRes.ok ? ensurePinnedCeo(staffRes.data.staff) : prev.staff,
+            availabilityPlans: availRes.ok ? availRes.data.plans : prev.availabilityPlans,
+            hours: hoursRes.ok ? hoursRes.data.hours : prev.hours,
+            vacations: vacRes.ok ? vacRes.data.vacations : prev.vacations,
+            auditLogs: auditRes.ok ? auditRes.data.logs : prev.auditLogs,
+            workerMessages: msgRes.ok ? msgRes.data.messages : prev.workerMessages,
+          }));
+        } else {
+          const [availRes, hoursRes, vacRes, msgRes] = await Promise.all([
+            apiFetch<{ plans: WeeklyAvailabilityPlan[] }>('/availability'),
+            apiFetch<{ hours: HoursEntry[] }>('/hours'),
+            apiFetch<{ vacations: VacationRequest[] }>('/vacations'),
+            apiFetch<{ messages: WorkerMessage[] }>('/worker-messages'),
+          ]);
+          if (cancelled) return;
+          setWorkspace((prev) => ({
+            ...prev,
+            settings: settingsRes.ok ? { ...prev.settings, ...settingsRes.data } : prev.settings,
+            shifts: shiftsRes.ok ? shiftsRes.data.shifts : prev.shifts,
+            notices: noticesRes.ok ? noticesRes.data.notices : prev.notices,
+            availabilityPlans: availRes.ok ? availRes.data.plans : prev.availabilityPlans,
+            hours: hoursRes.ok ? hoursRes.data.hours : prev.hours,
+            vacations: vacRes.ok ? vacRes.data.vacations : prev.vacations,
+            workerMessages: msgRes.ok ? msgRes.data.messages : prev.workerMessages,
+          }));
+        }
+      } finally {
+        inFlight = false;
       }
     };
 
     sync();
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') sync();
+    };
+    const onFocus = () => sync();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') sync();
+    }, 25000);
+
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onFocus);
+
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onFocus);
     };
   }, [me?.id, me?.role, isDemo]);
 
@@ -632,7 +677,8 @@ export default function App() {
 
   const handleCreateShift = (shift: Omit<ShiftItem, 'id' | 'updatedAt'>, notifyTeam: boolean): string => {
     const now = new Date().toISOString();
-    const created: ShiftItem = { ...shift, id: createClientId('sh'), updatedAt: now };
+    const shiftUuid = createUuid();
+    const created: ShiftItem = { ...shift, id: shiftUuid, updatedAt: now };
     setWorkspace((prev) => {
       const nextNotices = notifyTeam
         ? [
@@ -656,16 +702,14 @@ export default function App() {
     });
     appendAudit('SHIFT_CREATED', `${shift.client} am ${shift.date} (${shift.assignedStaffIds.length} Leute)`);
     if (!isDemo) {
-      apiFetch<{ shift: ShiftItem }>('/admin/shifts', { method: 'POST', body: { ...shift, notifyTeam } }).then((res) => {
-        if (res.ok && res.data.shift) {
-          setWorkspace((prev) => ({
-            ...prev,
-            shifts: prev.shifts.map((s) => (s.id === created.id ? res.data.shift : s)),
-          }));
-        }
-      });
+      enqueueShiftSync(shiftUuid, () =>
+        apiFetch<{ shift: ShiftItem }>('/admin/shifts', {
+          method: 'POST',
+          body: { ...shift, id: shiftUuid, notifyTeam },
+        })
+      );
     }
-    return created.id;
+    return shiftUuid;
   };
 
   const handleUpdateShift = (shiftId: string, patch: Partial<ShiftItem>) => {
@@ -676,13 +720,21 @@ export default function App() {
       ),
     }));
     appendAudit('SHIFT_UPDATED', `Dienst aktualisiert (${shiftId})`);
-    if (!isDemo) apiFetch(`/admin/shifts/${shiftId}`, { method: 'PATCH', body: patch });
+    if (!isDemo) {
+      enqueueShiftSync(shiftId, () =>
+        apiFetch(`/admin/shifts/${shiftId}`, { method: 'PATCH', body: patch })
+      );
+    }
   };
 
   const handleDeleteShift = (shiftId: string) => {
     setWorkspace((prev) => ({ ...prev, shifts: prev.shifts.filter((s) => s.id !== shiftId) }));
     appendAudit('SHIFT_DELETED', `Dienst gelöscht (${shiftId})`);
-    if (!isDemo) apiFetch(`/admin/shifts/${shiftId}`, { method: 'DELETE' });
+    if (!isDemo) {
+      enqueueShiftSync(shiftId, () =>
+        apiFetch(`/admin/shifts/${shiftId}`, { method: 'DELETE' })
+      );
+    }
   };
 
   const handleUpdateHours = (entryId: string, patch: Partial<HoursEntry>) => {

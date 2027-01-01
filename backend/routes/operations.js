@@ -74,7 +74,7 @@ module.exports = (db) => {
     const data = parseOr400(shiftSchema, req.body, res);
     if (!data) return;
     try {
-      const id = crypto.randomUUID();
+      const id = data.id || crypto.randomUUID();
       const mapsUrl = data.mapsUrl || `https://maps.google.com/?q=${encodeURIComponent(data.location)}`;
       const created = await db.get(
         `INSERT INTO shifts (

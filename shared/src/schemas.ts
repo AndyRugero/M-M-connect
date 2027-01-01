@@ -91,6 +91,7 @@ export const createNoticeSchema = z.object({
 });
 
 export const shiftSchema = z.object({
+  id: z.string().uuid().optional(),
   company: companyIdSchema.default('catering'),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
   startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Start time must be HH:mm'),
