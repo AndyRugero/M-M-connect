@@ -144,6 +144,8 @@ function createMockDb() {
           contact_email,
           dress_code,
           department,
+          special_task,
+          warning_note,
           notes,
           created_by,
         ] = params;
@@ -161,6 +163,8 @@ function createMockDb() {
           contact_email,
           dress_code,
           department,
+          special_task,
+          warning_note,
           notes,
           created_by,
           created_at: new Date().toISOString(),

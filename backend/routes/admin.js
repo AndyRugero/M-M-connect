@@ -206,6 +206,10 @@ module.exports = (db) => {
           }
         }
 
+        const isLockedCeo = Boolean(existing.role_locked);
+        const safeRole = isLockedCeo ? existing.role : (data.role ?? null);
+        const safeIsActive = isLockedCeo ? true : (data.isActive ?? null);
+
         const updated = await db.get(
           `UPDATE users SET
              first_name = COALESCE($1, first_name),
@@ -224,10 +228,10 @@ module.exports = (db) => {
             data.firstName ?? null,
             data.lastName ?? null,
             data.phone ?? null,
-            data.role ?? null,
+            safeRole,
             data.departments ?? null,
             data.preferredLanguage ?? null,
-            data.isActive ?? null,
+            safeIsActive,
             normalizedUsername,
             normalizedEmail,
             req.params.id,
@@ -310,6 +314,11 @@ module.exports = (db) => {
       try {
         if (req.params.id === currentUserId(req)) {
           return res.status(400).json({ error: 'You cannot delete your own admin account.' });
+        }
+        const existing = await db.get('SELECT id, role_locked FROM users WHERE id = $1', [req.params.id]);
+        if (!existing) return res.status(404).json({ error: 'Employee not found.' });
+        if (existing.role_locked) {
+          return res.status(403).json({ error: 'Geschäftsführer account is locked and cannot be deleted.' });
         }
         const resDel = await db.run('DELETE FROM users WHERE id = $1', [req.params.id]);
         if (!resDel.changes) return res.status(404).json({ error: 'Employee not found.' });

@@ -25,7 +25,7 @@ async function getTransporter() {
 
 async function sendCompanyEmail({ to, subject, text, html }) {
   const transporter = await getTransporter();
-  const from = process.env.EMAIL_FROM || 'M&M Connect <personal@m-m.co.at>';
+  const from = process.env.EMAIL_FROM || 'M&M Connect <connect@m-m.co.at>';
   return transporter.sendMail({ from, to, subject, text, html });
 }
 

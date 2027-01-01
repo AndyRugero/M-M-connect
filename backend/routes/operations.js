@@ -42,6 +42,8 @@ module.exports = (db) => {
     contactEmail: row.contact_email || '',
     dressCode: row.dress_code || '',
     department: row.department || 'Service',
+    specialTask: row.special_task || '',
+    warningNote: row.warning_note || '',
     assignedStaffIds,
     notes: row.notes || '',
     updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
@@ -77,9 +79,9 @@ module.exports = (db) => {
       const created = await db.get(
         `INSERT INTO shifts (
            id, company, shift_date, start_time, end_time_approx, client, location, maps_url,
-           contact_person, contact_phone, contact_email, dress_code, department, notes, created_by
+           contact_person, contact_phone, contact_email, dress_code, department, special_task, warning_note, notes, created_by
          )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
          RETURNING *`,
         [
           id,
@@ -95,6 +97,8 @@ module.exports = (db) => {
           data.contactEmail,
           data.dressCode,
           data.department,
+          data.specialTask || '',
+          data.warningNote || '',
           data.notes,
           currentUserId(req),
         ]
@@ -155,9 +159,11 @@ module.exports = (db) => {
              contact_email = COALESCE($10, contact_email),
              dress_code = COALESCE($11, dress_code),
              department = COALESCE($12, department),
-             notes = COALESCE($13, notes),
+             special_task = COALESCE($13, special_task),
+             warning_note = COALESCE($14, warning_note),
+             notes = COALESCE($15, notes),
              updated_at = NOW()
-           WHERE id = $14
+           WHERE id = $16
            RETURNING *`,
           [
             data.company ?? null,
@@ -172,6 +178,8 @@ module.exports = (db) => {
             data.contactEmail ?? null,
             data.dressCode ?? null,
             data.department ?? null,
+            data.specialTask ?? null,
+            data.warningNote ?? null,
             data.notes ?? null,
             req.params.id,
           ]

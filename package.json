@@ -14,6 +14,10 @@
     "build": "npm run build:shared && node ./node_modules/vite/bin/vite.js build",
     "preview": "node ./node_modules/vite/bin/vite.js preview",
     "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
+    "db:check": "node database/scripts/check-db.js",
+    "db:migrate": "node database/scripts/migrate.js",
+    "db:seed": "node database/scripts/seed-prod.js",
+    "db:seed:demo": "node database/scripts/seed-prod.js --with-demo-staff",
     "test": "node ./node_modules/vitest/vitest.mjs run",
     "test:backend": "npm run build:shared && node --test \"backend/tests/*.test.js\" \"backend/utils/*.test.js\"",
     "test:all": "npm test && npm run test:backend"

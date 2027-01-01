@@ -66,6 +66,8 @@ const sanitizeUser = (u) => {
     lastName: u.last_name ?? u.lastName ?? '',
     phone: u.phone ?? '',
     role: u.role ?? 'staff',
+    title: u.title ?? '',
+    roleLocked: Boolean(u.role_locked ?? u.roleLocked),
     departments: Array.isArray(u.departments) ? u.departments : ['Service'],
     preferredLanguage: u.preferred_language ?? u.preferredLanguage ?? 'de',
     isActive: u.is_active !== undefined ? Boolean(u.is_active) : true,
